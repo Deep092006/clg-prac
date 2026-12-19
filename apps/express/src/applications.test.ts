@@ -314,3 +314,82 @@ describe("student home", () => {
     expect(res.body.data.upcoming_deadlines.length).toBeGreaterThanOrEqual(1);
   });
 });
+
+describe("upload and download guards", () => {
+  it("oversize resume gives 413", async () => {
+    const big = Buffer.alloc(6 * 1024 * 1024, "x");
+    big.write("%PDF", 0);
+
+    const res = await request(app)
+      .post("/api/v1/student/resumes")
+      .set("Authorization", `Bearer ${studentToken}`)
+      .attach("resume", big, "big.pdf");
+
+    expect(res.status).toBe(413);
+    expect(res.body.error.code).toBe("PAYLOAD_TOO_LARGE");
+  });
+
+  it("bad uuid download gives 404 not 500", async () => {
+    const res = await request(app)
+      .get("/api/v1/files/not-a-uuid/download")
+      .set("Authorization", `Bearer ${studentToken}`);
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("FILE_NOT_FOUND");
+  });
+
+  it("company loses resume access after withdrawal", async () => {
+    const { invitations } = await import("./db/schema/index.js");
+    const { hashToken } = await import("./lib/jwt.js");
+
+    const companyRows = await db
+      .select()
+      .from(companies)
+      .where(eq(companies.name, "TechNova"));
+
+    // invite a company user with a known token
+    const token = `companytok${ts}`;
+    const deptRows = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, "dept@demo.edu"));
+
+    await db.insert(invitations).values({
+      collegeId: deptRows[0].collegeId!,
+      email: `hr-${ts}@technova.com`,
+      role: "COMPANY",
+      companyId: companyRows[0].id,
+      tokenHash: hashToken(token),
+      invitedBy: deptRows[0].id,
+      expiresAt: new Date(Date.now() + 7 * 24 * 3600 * 1000),
+    });
+
+    const accepted = await request(app)
+      .post("/api/v1/auth/accept-invite")
+      .send({
+        token,
+        password: "Company@1234",
+        full_name: "TechNova HR",
+        accept_terms: true,
+      });
+    expect(accepted.status).toBe(200);
+
+    const companyToken = accepted.body.data.access_token;
+
+    // application is active (re-applied earlier): company can download
+    const ok = await request(app)
+      .get(`/api/v1/files/${resumeFileId}/download`)
+      .set("Authorization", `Bearer ${companyToken}`);
+    expect(ok.status).toBe(200);
+
+    // withdraw: company access goes away
+    await request(app)
+      .post(`/api/v1/student/applications/${applicationId}/withdraw`)
+      .set("Authorization", `Bearer ${studentToken}`);
+
+    const blocked = await request(app)
+      .get(`/api/v1/files/${resumeFileId}/download`)
+      .set("Authorization", `Bearer ${companyToken}`);
+    expect(blocked.status).toBe(404);
+  });
+});

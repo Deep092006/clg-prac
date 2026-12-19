@@ -1,6 +1,6 @@
 // file download with access rules
 import { Response } from "express";
-import { eq, and } from "drizzle-orm";
+import { eq, and, ne } from "drizzle-orm";
 import db from "../../db/index.js";
 import { files, applications, drives } from "../../db/schema/index.js";
 import { AppError } from "../../middleware/error.js";
@@ -12,6 +12,13 @@ import { readFile } from "../../lib/storage.js";
 export async function downloadFile(req: AuthRequest, res: Response) {
 
   const id = req.params.id as string;
+
+  // bad uuid shape means not found, not a 500
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+  ) {
+    throw new AppError(404, "FILE_NOT_FOUND", "File not found");
+  }
 
   const rows = await db
     .select()
@@ -44,6 +51,8 @@ export async function downloadFile(req: AuthRequest, res: Response) {
         and(
           eq(applications.studentId, file.ownerId),
           eq(drives.companyId, user.company_id),
+          // withdrawn application means consent is taken back
+          ne(applications.status, "WITHDRAWN"),
         ),
       );
 
@@ -59,9 +68,10 @@ export async function downloadFile(req: AuthRequest, res: Response) {
   const buffer = await readFile(file.storedName);
 
   res.setHeader("Content-Type", file.mimeType);
+  const safeName = file.originalName.replace(/["\r\n]/g, "");
   res.setHeader(
     "Content-Disposition",
-    `attachment; filename="${file.originalName}"`,
+    `attachment; filename="${safeName}"`,
   );
   res.send(buffer);
 }

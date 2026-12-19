@@ -39,10 +39,16 @@ export function errorHandler(
     return;
   }
 
-  // uploaded file bigger than the limit
-  if ((err as { code?: string }).code === "LIMIT_FILE_SIZE") {
-    res.status(413).json({
-      error: { code: "PAYLOAD_TOO_LARGE", message: "File too large, max 5 MB" },
+  // file upload errors from multer
+  if ((err as { name?: string }).name === "MulterError") {
+    if ((err as { code?: string }).code === "LIMIT_FILE_SIZE") {
+      res.status(413).json({
+        error: { code: "PAYLOAD_TOO_LARGE", message: "Resume must be under 5 MB" },
+      });
+      return;
+    }
+    res.status(400).json({
+      error: { code: "INVALID_FILE", message: "Invalid file upload" },
     });
     return;
   }
