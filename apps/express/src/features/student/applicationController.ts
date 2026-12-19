@@ -16,6 +16,9 @@ import {
   studentSkills,
   applications,
   applicationEvents,
+  rounds,
+  roundResults,
+  roundAttendance,
   consents,
   consentTexts,
 } from "../../db/schema/index.js";
@@ -144,9 +147,61 @@ async function buildApplication(app: typeof applications.$inferSelect) {
     whoActsNext = "Nobody";
   }
 
+  // next round waiting for this student, if any
+  let nextRound = null;
+  if (app.status === "SHORTLISTED" || app.status === "IN_ROUNDS") {
+
+    const roundRows = await db
+      .select()
+      .from(rounds)
+      .where(eq(rounds.driveId, drive.id));
+
+    const resultRows = await db
+      .select()
+      .from(roundResults)
+      .where(eq(roundResults.applicationId, app.id));
+
+    const doneRoundIds = new Set(resultRows.map((r) => r.roundId));
+
+    // earliest scheduled first, unscheduled rounds after
+    const upcoming = roundRows
+      .filter((r) => !doneRoundIds.has(r.id))
+      .sort((a, b) => {
+        const at = a.scheduledAt ? a.scheduledAt.getTime() : Infinity;
+        const bt = b.scheduledAt ? b.scheduledAt.getTime() : Infinity;
+        if (at !== bt) return at - bt;
+        return a.createdAt.getTime() - b.createdAt.getTime();
+      });
+
+    if (upcoming.length > 0) {
+
+      const round = upcoming[0];
+
+      const confirmRows = await db
+        .select()
+        .from(roundAttendance)
+        .where(
+          and(
+            eq(roundAttendance.roundId, round.id),
+            eq(roundAttendance.applicationId, app.id),
+          ),
+        );
+
+      nextRound = {
+        id: round.id,
+        name: round.name,
+        scheduled_at_ist: round.scheduledAt
+          ? formatIst(round.scheduledAt)
+          : null,
+        attendance_confirmed: confirmRows.length > 0,
+      };
+    }
+  }
+
   return {
     id: app.id,
     status: app.status,
+    next_round: nextRound,
     drive: {
       id: drive.id,
       title: drive.title,
@@ -498,6 +553,107 @@ export async function studentHome(req: AuthRequest, res: Response) {
       has_active_resume: !!resume,
       application_counts: counts,
       upcoming_deadlines: upcoming,
+    },
+  });
+}
+
+// student confirms they will attend the next round
+export async function confirmAttendance(req: AuthRequest, res: Response) {
+
+  const appId = req.params.id as string;
+  const roundId = req.body.round_id as string;
+
+  if (!looksLikeUuid(appId) || !looksLikeUuid(roundId)) {
+    throw new AppError(404, "NOT_FOUND", "Application not found");
+  }
+
+  const appRows = await db
+    .select()
+    .from(applications)
+    .where(
+      and(
+        eq(applications.id, appId),
+        eq(applications.studentId, req.user!.sub),
+      ),
+    );
+
+  if (appRows.length === 0) {
+    throw new AppError(404, "NOT_FOUND", "Application not found");
+  }
+
+  const app = appRows[0];
+
+  if (app.status !== "SHORTLISTED" && app.status !== "IN_ROUNDS") {
+    throw new AppError(
+      400,
+      "INVALID_STATE",
+      "Attendance can be confirmed only for an active application",
+    );
+  }
+
+  const roundRows = await db
+    .select()
+    .from(rounds)
+    .where(
+      and(eq(rounds.id, roundId), eq(rounds.driveId, app.driveId)),
+    );
+
+  if (roundRows.length === 0) {
+    throw new AppError(404, "NOT_FOUND", "Round not found");
+  }
+
+  const round = roundRows[0];
+
+  // confirming twice is fine, it stays confirmed
+  const existing = await db
+    .select()
+    .from(roundAttendance)
+    .where(
+      and(
+        eq(roundAttendance.roundId, round.id),
+        eq(roundAttendance.applicationId, app.id),
+      ),
+    );
+
+  if (existing.length === 0) {
+
+    await db.insert(roundAttendance).values({
+      roundId: round.id,
+      applicationId: app.id,
+    });
+
+    await addEvent(
+      app.id,
+      "ATTENDANCE_CONFIRMED",
+      `Attendance confirmed for ${round.name}`,
+      req.user!.sub,
+    );
+
+    // tell the placement cell
+    const deptRows = await db
+      .select()
+      .from(users)
+      .where(
+        and(
+          eq(users.collegeId, app.collegeId),
+          eq(users.role, "COLLEGE_DEPARTMENT"),
+        ),
+      );
+
+    for (const dept of deptRows) {
+      await notify(
+        dept.id,
+        "ATTENDANCE_CONFIRMED",
+        `Attendance confirmed for ${round.name}`,
+        "A student confirmed they will attend the round.",
+      );
+    }
+  }
+
+  res.json({
+    data: {
+      round_id: round.id,
+      attendance_confirmed: true,
     },
   });
 }

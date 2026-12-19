@@ -8,7 +8,7 @@ import { asyncHandler } from "../../middleware/error.js";
 import { getProfile, updateProfile, setSkills } from "./studentController.js";
 import { listStudentDrives, getStudentDrive } from "./driveController.js";
 import multer from "multer";
-import { applySchema } from "@placepath/shared";
+import { applySchema, confirmAttendanceSchema } from "@placepath/shared";
 import { uploadResume, listResumes } from "./resumeController.js";
 import {
   applyToDrive,
@@ -16,6 +16,7 @@ import {
   getApplication,
   withdrawApplication,
   studentHome,
+  confirmAttendance,
 } from "./applicationController.js";
 import {
   listNotifications,
@@ -117,6 +118,14 @@ router.post(
   requireRole("STUDENT"),
   termsGate,
   asyncHandler(withdrawApplication),
+);
+router.post(
+  "/student/applications/:id/confirm-attendance",
+  protect,
+  requireRole("STUDENT"),
+  termsGate,
+  validate(confirmAttendanceSchema),
+  asyncHandler(confirmAttendance),
 );
 router.get(
   "/student/home",

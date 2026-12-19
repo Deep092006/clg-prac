@@ -285,6 +285,59 @@ describe("dept operations", () => {
     expect(rows2[0].status).toBe("REJECTED");
   });
 
+  it("student sees next round and confirms attendance", async () => {
+    const round2 = await request(app)
+      .post(`/api/v1/dept/drives/${driveId}/rounds`)
+      .set("Authorization", `Bearer ${deptToken}`)
+      .send({
+        name: "HR Round",
+        scheduled_at: new Date(Date.now() + 2 * 24 * 3600 * 1000).toISOString(),
+      });
+    expect(round2.status).toBe(201);
+    const round2Id = round2.body.data.id;
+
+    const mine = await request(app)
+      .get("/api/v1/student/applications")
+      .set("Authorization", `Bearer ${s1Token}`);
+    expect(mine.status).toBe(200);
+    const myApp = mine.body.data.find(
+      (a: { id: string }) => a.id === app1Id,
+    );
+    expect(myApp.next_round.id).toBe(round2Id);
+    expect(myApp.next_round.name).toBe("HR Round");
+    expect(myApp.next_round.scheduled_at_ist).toContain("IST");
+    expect(myApp.next_round.attendance_confirmed).toBe(false);
+
+    const confirm = await request(app)
+      .post(`/api/v1/student/applications/${app1Id}/confirm-attendance`)
+      .set("Authorization", `Bearer ${s1Token}`)
+      .send({ round_id: round2Id });
+    expect(confirm.status).toBe(200);
+    expect(confirm.body.data.attendance_confirmed).toBe(true);
+
+    // confirming again stays confirmed, no error
+    const again = await request(app)
+      .post(`/api/v1/student/applications/${app1Id}/confirm-attendance`)
+      .set("Authorization", `Bearer ${s1Token}`)
+      .send({ round_id: round2Id });
+    expect(again.status).toBe(200);
+
+    const after = await request(app)
+      .get("/api/v1/student/applications")
+      .set("Authorization", `Bearer ${s1Token}`);
+    const afterApp = after.body.data.find(
+      (a: { id: string }) => a.id === app1Id,
+    );
+    expect(afterApp.next_round.attendance_confirmed).toBe(true);
+
+    // another student's application is not visible
+    const other = await request(app)
+      .post(`/api/v1/student/applications/${app1Id}/confirm-attendance`)
+      .set("Authorization", `Bearer ${s2Token}`)
+      .send({ round_id: round2Id });
+    expect(other.status).toBe(404);
+  });
+
   it("eligibility change flags applications, never auto-rejects", async () => {
     const res = await request(app)
       .patch(`/api/v1/dept/drives/${driveId}`)

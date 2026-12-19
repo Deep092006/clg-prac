@@ -147,6 +147,12 @@ export default function ProfilePage() {
         }
       />
 
+      <p className="-mt-2 mb-6 text-sm">
+        <a href="/student/resumes" className="font-semibold text-accent">
+          My resumes →
+        </a>
+      </p>
+
       {profile.missing_fields.length > 0 && (
         <div className="card mb-4" style={{ borderColor: "var(--warning)" }}>
           <p className="font-semibold text-warning">Still missing</p>

@@ -55,6 +55,26 @@ export const roundResults = pgTable(
   ],
 );
 
+// student confirmed they will attend a round
+export const roundAttendance = pgTable(
+  "round_attendance",
+  {
+    id: uuid("id").primaryKey().$defaultFn(() => uuidv7()),
+    roundId: uuid("round_id")
+      .notNull()
+      .references(() => rounds.id),
+    applicationId: uuid("application_id")
+      .notNull()
+      .references(() => applications.id),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    uniqueIndex("round_attendance_unique").on(t.roundId, t.applicationId),
+  ],
+);
+
 // offers made to students
 export const offers = pgTable(
   "offers",

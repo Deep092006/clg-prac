@@ -36,6 +36,12 @@ export interface ApplicationSummary {
   };
   applied_at: string;
   who_acts_next: string;
+  next_round: {
+    id: string;
+    name: string;
+    scheduled_at_ist: string | null;
+    attendance_confirmed: boolean;
+  } | null;
   timeline?: { type: string; note: string | null; at: string }[];
 }
 

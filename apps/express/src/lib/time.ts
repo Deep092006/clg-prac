@@ -13,7 +13,7 @@ export function formatIst(date: Date) {
     hour12: true,
   }).format(date);
 
-  return `${text} IST`;
+  return `${text.replace("am", "AM").replace("pm", "PM")} IST`;
 }
 
 // "3 days left", "5 hours left", "Deadline passed"
