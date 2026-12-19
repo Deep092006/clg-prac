@@ -39,6 +39,14 @@ export function errorHandler(
     return;
   }
 
+  // uploaded file bigger than the limit
+  if ((err as { code?: string }).code === "LIMIT_FILE_SIZE") {
+    res.status(413).json({
+      error: { code: "PAYLOAD_TOO_LARGE", message: "File too large, max 5 MB" },
+    });
+    return;
+  }
+
   // body bigger than the limit
   if ((err as { type?: string }).type === "entity.too.large") {
     res.status(413).json({

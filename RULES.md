@@ -247,7 +247,16 @@ Roles and invites:
 - Nobody creates a SUPER_ADMIN through the API.
 
 Done since: consent_texts, consents, student_profiles, companies
-(+ users.company_id link). Coming next (Phase 2-4 plan): Phase 3 — resumes + apply flow (P3.1).
+(+ users.company_id link). Phase 3 done: resumes (PDF only, %PDF magic byte, 5 MB, local disk
+uploads/ via lib/storage.ts swap point, unpdf text extract, one active),
+apply flow (prechecks -> DRIVE_SHARE consent -> frozen profile snapshot;
+idempotent per drive+student; withdraw + re-apply), applications list/
+detail with timeline + who_acts_next, student home (readiness +
+upcoming deadlines), notifications, file download rules (owner; own-
+college dept; company only if student applied to its drive).
+Tests run sequentially (fileParallelism false) — files share one db.
+
+Coming next (Phase 2-4 plan): Phase 4 — dept operations (P4.1).
 
 ## 7. Business rules (never break)
 

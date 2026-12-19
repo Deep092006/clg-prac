@@ -7,6 +7,10 @@ import masterRoutes from "./features/masters/masterRoutes.js";
 import studentRoutes from "./features/student/studentRoutes.js";
 import companyRoutes from "./features/department/companyRoutes.js";
 import driveRoutes from "./features/department/driveRoutes.js";
+import { Router } from "express";
+import { protect } from "./middleware/auth.js";
+import { asyncHandler } from "./middleware/error.js";
+import { downloadFile } from "./features/files/fileController.js";
 import { errorHandler } from "./middleware/error.js";
 
 const app = express();
@@ -26,6 +30,10 @@ app.use("/api/v1", masterRoutes);
 app.use("/api/v1", studentRoutes);
 app.use("/api/v1", companyRoutes);
 app.use("/api/v1", driveRoutes);
+
+const fileRouter = Router();
+fileRouter.get("/files/:id/download", protect, asyncHandler(downloadFile));
+app.use("/api/v1", fileRouter);
 
 app.use(errorHandler);
 

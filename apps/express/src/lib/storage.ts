@@ -1,0 +1,25 @@
+// file storage: local disk for now, ImageKit can replace this later
+import { promises as fs } from "fs";
+import path from "path";
+import { uuidv7 } from "uuidv7";
+
+const uploadDir = path.join(process.cwd(), "uploads");
+
+// save bytes, return the stored name
+export async function saveFile(buffer: Buffer, originalName: string) {
+
+  await fs.mkdir(uploadDir, { recursive: true });
+
+  const ext = path.extname(originalName).toLowerCase();
+  const storedName = `${uuidv7()}${ext}`;
+
+  await fs.writeFile(path.join(uploadDir, storedName), buffer);
+
+  return storedName;
+}
+
+// read bytes back
+export async function readFile(storedName: string) {
+
+  return fs.readFile(path.join(uploadDir, storedName));
+}

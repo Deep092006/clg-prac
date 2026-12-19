@@ -7,6 +7,26 @@ import { termsGate } from "../../middleware/termsGate.js";
 import { asyncHandler } from "../../middleware/error.js";
 import { getProfile, updateProfile, setSkills } from "./studentController.js";
 import { listStudentDrives, getStudentDrive } from "./driveController.js";
+import multer from "multer";
+import { applySchema } from "@placepath/shared";
+import { uploadResume, listResumes } from "./resumeController.js";
+import {
+  applyToDrive,
+  listApplications,
+  getApplication,
+  withdrawApplication,
+  studentHome,
+} from "./applicationController.js";
+import {
+  listNotifications,
+  markNotificationRead,
+} from "./notificationController.js";
+
+// resume upload: memory, max 5 MB
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+});
 
 const router = Router();
 
@@ -47,6 +67,64 @@ router.get(
   requireRole("STUDENT"),
   termsGate,
   asyncHandler(getStudentDrive),
+);
+
+router.post(
+  "/student/resumes",
+  protect,
+  requireRole("STUDENT"),
+  termsGate,
+  upload.single("resume"),
+  asyncHandler(uploadResume),
+);
+router.get(
+  "/student/resumes",
+  protect,
+  requireRole("STUDENT"),
+  termsGate,
+  asyncHandler(listResumes),
+);
+router.post(
+  "/student/drives/:id/apply",
+  protect,
+  requireRole("STUDENT"),
+  termsGate,
+  validate(applySchema),
+  asyncHandler(applyToDrive),
+);
+router.get(
+  "/student/applications",
+  protect,
+  requireRole("STUDENT"),
+  termsGate,
+  asyncHandler(listApplications),
+);
+router.get(
+  "/student/applications/:id",
+  protect,
+  requireRole("STUDENT"),
+  termsGate,
+  asyncHandler(getApplication),
+);
+router.post(
+  "/student/applications/:id/withdraw",
+  protect,
+  requireRole("STUDENT"),
+  termsGate,
+  asyncHandler(withdrawApplication),
+);
+router.get(
+  "/student/home",
+  protect,
+  requireRole("STUDENT"),
+  termsGate,
+  asyncHandler(studentHome),
+);
+router.get("/notifications", protect, asyncHandler(listNotifications));
+router.post(
+  "/notifications/:id/read",
+  protect,
+  asyncHandler(markNotificationRead),
 );
 
 export default router;
