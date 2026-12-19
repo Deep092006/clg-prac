@@ -10,6 +10,7 @@ import { useToast } from "@/components/toast";
 const eventLabels: Record<string, string> = {
   APPLIED: "Application submitted",
   SHORTLISTED: "Shortlisted",
+  ATTENDANCE_CONFIRMED: "Attendance confirmed",
   REJECTED: "Not selected",
   WITHDRAWN: "Withdrawn",
   ROUND_PASSED: "Round cleared",

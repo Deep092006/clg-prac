@@ -93,11 +93,8 @@ export function Shell({
   // student layout: figma wireframe frame with top navigation bar
   if (role === "STUDENT") {
     return (
-      <div className="min-h-screen bg-white p-3 md:p-6">
-        <div
-          className="mx-auto max-w-[1440px] rounded-[24px] border-[1.5px] p-4 md:p-[38px]"
-          style={{ borderColor: "#212933" }}
-        >
+      <div className="min-h-screen bg-white">
+        <div className="mx-auto max-w-[1440px] px-4 py-5 md:px-[38px] md:py-6">
           <header
             className="flex min-h-[76px] flex-wrap items-center gap-x-2 gap-y-3 rounded-[14px] border-[1.5px] px-3 py-3 md:gap-x-6 md:px-4"
             style={{ background: "#f0f2f5", borderColor: "#8c99a8" }}
