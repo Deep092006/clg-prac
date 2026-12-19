@@ -1,0 +1,12 @@
+{
+  "name": "placepath",
+  "private": true,
+  "packageManager": "pnpm@10.34.10",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build"
+  },
+  "devDependencies": {
+    "turbo": "^2.0.0"
+  }
+}
