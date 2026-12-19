@@ -1,0 +1,191 @@
+# PlacePath — Rules, Tech Stack, DB Schema, Code Style
+
+This file is the single source of truth for how PlacePath is built.
+If code and this file disagree, stop and fix one of them.
+
+## 1. Build rules
+
+- Build step by step. One step at a time, verify it, then move.
+- No decision is taken silently. Compare options, pick one, write it here.
+- Nothing extra. Build only what the current step needs.
+- Every step ends with proof: typecheck, tests, curl output, or a screenshot.
+  Never claim "tested" without showing commands and outputs.
+- Committed is not pushed. Always say which one it is.
+- Secrets never go in git or chat. `.env` locally, platform secrets in CI.
+  A leaked secret gets rotated the same day.
+- Files stay small. When a controller passes ~400 lines, split it the same day.
+- Tests are self-sufficient: every test file creates its own data.
+  No test depends on leftover state from another file.
+
+## 2. Tech stack
+
+| Layer | Choice | Why |
+|---|---|---|
+| Language | TypeScript everywhere | One language, shared types, safer refactors |
+| Backend | Node 22 + Express 5 | Simple, well-known; modular monolith, not microservices |
+| Database | PostgreSQL (Neon in dev) | Relational data with real constraints; one database only |
+| ORM | Drizzle ORM + drizzle-kit | SQL you can read; migrations are plain SQL files |
+| DB driver | Neon serverless (websocket pool) | Works with Neon, supports transactions |
+| Validation | Zod (shared package) | Same schemas validate API input and frontend forms |
+| Frontend | Next.js (App Router) + React | One framework for pages and routing |
+| HTTP client | Axios, one `api.ts` | Single place for base URL, token attach, auto-refresh |
+| Forms | react-hook-form | Less boilerplate, works with Zod |
+| Styling | CSS variables in `globals.css` | Designer slice maps 1:1 onto tokens |
+| Auth | JWT access + rotating refresh tokens, bcrypt | Stateless API, revocable sessions |
+| Email | Resend (primary), Gmail SMTP (backup) | SMTP is blocked from many clouds |
+| Storage | Abstraction: local disk now, ImageKit later | Swap provider without touching feature code |
+| Resume parsing | unpdf (local) | Free, private; needs Node 22 |
+| Tests | Vitest + supertest; curl suite | API tests catch real breaks; curl proves the live server |
+| Monorepo | Turborepo + pnpm workspaces | apps + shared packages, one install |
+| CI | GitHub Actions (fresh DB) | Catches "works on my DB" bugs |
+| IDs | uuidv7 | Time-ordered, index-friendly |
+
+## 3. Architecture
+
+- Monorepo: `apps/express` (backend), `apps/web` (frontend), `packages/shared` (Zod schemas + types).
+- Backend is **feature-based**: everything for one feature lives in one folder
+  under `src/features/<feature>/` (routes + controller together).
+- Shared helpers live in `src/lib/`, one job each (eligibility, match, deadline, storage, mailer, audit).
+- Middleware in `src/middleware/` (auth, terms gate, validate, error).
+- DB schema split by group under `src/db/schema/`, re-exported from `index.ts`.
+- Frontend: all server calls go through `lib/api.ts` functions. Pages never call axios directly.
+
+## 4. Code style
+
+Write code the way a good student writes it by hand: short, direct, readable top to bottom.
+
+- **Inline checks in the handler.** No separate check-helper layer.
+  The handler reads: find things, check things, do the work, respond.
+- **No extra validation or advanced tricks.** Zod in the route (one line) handles shape.
+  The controller handles business rules with plain `if` statements.
+- **As small as possible.** If a handler is long, the feature is probably two features.
+- **Hard types become beginner-simple.** No `keyof typeof` gymnastics, no `as never`,
+  no dynamic column maps. One explicit `if` per field.
+- **Errors are explicit:** `throw new AppError(404, "NOT_FOUND", "Drive not found")`.
+- **Database chains are broken across lines** — one call per line.
+- **Blank line** after every function, and between logical blocks.
+- **No big lines.** If a line is hard to scan, break it.
+- **Comments: short, casual, human English. No step numbers.**
+  Big concepts (bcrypt, JWT, hashing) get one plain line.
+  Comments explain why, not how.
+- **Names say what things are:** `studentFacts()`, `loadRules()`, `applicantRow()`.
+- **Bad IDs are 404, never 500:** every `:id` param passes `isUuid()` first.
+- **Numbers from the DB:** Postgres numeric arrives as string — one `num()` helper converts.
+
+Example:
+
+```ts
+// accept the invite and make the account active
+export async function acceptInvite(req: Request, res: Response) {
+
+  const { token, password } = req.body;
+
+  // find the invite
+  const inviteRows = await db
+    .select()
+    .from(invitations)
+    .where(eq(invitations.tokenHash, hashToken(token)));
+
+  if (inviteRows.length === 0) {
+    throw new AppError(400, "INVALID_INVITE", "Invite link is not valid");
+  }
+
+  // make the user (password hash goes to db, never the real password)
+  const userRows = await db
+    .insert(users)
+    .values({
+      collegeId: invite.collegeId,
+      email: invite.email,
+      passwordHash: await bcrypt.hash(password, 10),
+      role: invite.role,
+      status: "ACTIVE",
+    })
+    .returning();
+
+  res.json({ data: { id: userRows[0].id } });
+}
+```
+
+## 5. DB schema rules
+
+- **UUIDv7 primary keys** everywhere.
+- **`college_id` on every tenant table from day one.** Every query filters by the
+  caller's college. Another college's row = 404, never leaked.
+- **Enum hybrid:** stable enums (role, statuses) are Postgres enums;
+  evolving lists are `text` + Zod + CHECK constraint.
+- **Money and percentages are `numeric`**, never float.
+- **Snapshots where history matters:** applications store the profile snapshot at
+  apply time; shortlist freezes the resume. Later edits never rewrite history.
+- **Constraints enforce rules** (unique indexes, CHECKs) even if app code has a bug.
+- **Hashes only:** passwords and OTP codes are stored hashed, never plain.
+
+## 6. DB schema (current)
+
+### colleges
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | uuidv7 |
+| name | varchar(200) | |
+| code | varchar(20) unique | |
+| created_at | timestamptz | |
+
+### users
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | uuidv7 |
+| college_id | uuid FK → colleges | tenancy |
+| email | varchar(200) | unique with college_id |
+| password_hash | varchar(200) | bcrypt hash only |
+| full_name | varchar(200) | |
+| role | user_role enum | STUDENT / COLLEGE_DEPARTMENT / COMPANY |
+| status | user_status enum | PENDING_VERIFICATION / ACTIVE / DISABLED |
+| email_verified_at | timestamptz | null until OTP verified |
+| must_change_password | boolean | temp password accounts |
+| failed_login_count | integer | login lockout |
+| locked_until | timestamptz | login lockout |
+| created_at / updated_at | timestamptz | |
+
+### otp_codes
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | uuidv7 |
+| user_id | uuid FK → users | |
+| code_hash | varchar(200) | hash only, never the plain code |
+| purpose | varchar(30) | EMAIL_VERIFY / PASSWORD_RESET |
+| expires_at | timestamptz | 10 minutes |
+| attempts | integer | max attempts enforced in code |
+| used_at | timestamptz | one-time use |
+| created_at | timestamptz | |
+
+Coming next (per blueprint): refresh_tokens, invitations, consent_texts, consents,
+student_profiles, companies (+ users.company_id link), drives and the rest of the 41 tables.
+
+## 7. Business rules (never break)
+
+1. Eligibility speaks in words — every rule returns a human reason.
+2. Match is a count ("4 of 6 listed skills"), never a percentage.
+3. Match never auto-rejects. Eligibility gates applying; match only informs.
+4. Only verified academics count for eligibility.
+5. Deadlines are backend truth, shown in IST with relative time.
+6. Apply is idempotent and snapshotted.
+7. Consent gates sharing (company views, resume downloads, exports).
+8. Shortlist freezes the resume.
+9. Eligibility edits re-evaluate; offered students are flagged, never auto-rejected.
+10. Deadlines extend only.
+11. Apply requires an active resume.
+12. Offer policy is college-configurable.
+13. Every sensitive action is audit-logged.
+14. Tenancy is absolute — cross-college access is 404.
+15. Temp passwords expire in 7 days and force a change on first login.
+
+## 8. Security (from day one)
+
+- bcrypt passwords; JWT access (15 min) + rotating refresh tokens with reuse detection.
+- DB-backed protect: disabled users lose access immediately.
+- Public signup creates STUDENT only; role field in signup → 403.
+  Department and company accounts are invite-only.
+- OTP: hashed, 10-minute expiry, max attempts + resend cooldown.
+- Login lockout + rate limiting on auth endpoints.
+- Terms gate: current TERMS/PRIVACY consents required.
+- Uploads: magic-byte validation, size limits, access-checked serving.
+- CORS: explicit origin allowlist from env.
