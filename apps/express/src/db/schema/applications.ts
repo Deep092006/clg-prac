@@ -74,6 +74,10 @@ export const applications = pgTable(
     status: varchar("status", { length: 20 }).notNull().default("APPLIED"),
     profileSnapshot: jsonb("profile_snapshot").notNull(),
     resumeFileId: uuid("resume_file_id").references(() => files.id),
+    // resume frozen at shortlist time, company sees this one
+    frozenResumeFileId: uuid("frozen_resume_file_id").references(() => files.id),
+    // set when drive eligibility changed and student no longer qualifies
+    flag: varchar("flag", { length: 30 }),
     appliedAt: timestamp("applied_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

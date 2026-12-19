@@ -13,9 +13,11 @@
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
     "@placepath/shared": "workspace:*",
+    "archiver": "^8.0.0",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "drizzle-orm": "^0.45.4",
+    "exceljs": "^4.4.0",
     "express": "^5.0.0",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.5.0",
@@ -26,6 +28,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/archiver": "^8.0.0",
     "@types/bcryptjs": "^3.0.0",
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.0",

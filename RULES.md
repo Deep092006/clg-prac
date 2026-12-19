@@ -256,7 +256,20 @@ upcoming deadlines), notifications, file download rules (owner; own-
 college dept; company only if student applied to its drive).
 Tests run sequentially (fileParallelism false) — files share one db.
 
-Coming next (Phase 2-4 plan): Phase 4 — dept operations (P4.1).
+Phase 4 done: dept operations (applicants, bulk shortlist with resume
+freeze, reject, rounds + PASS/FAIL/ABSENT results), offers (issue/
+extend/revoke; accept auto-withdraws other applications; decline;
+expiry returns application to IN_ROUNDS), company portal (dashboard,
+own drives, candidates without withdrawn, shortlist/reject, round
+scoring), exports (applicants Excel + resumes ZIP, audit-logged), dept
+dashboard (placements by branch, actions needed), audit logs,
+background jobs every 60s (drive auto-close at deadline, offer expiry).
+Eligibility edits on published drives re-evaluate applications:
+ineligible flagged INELIGIBLE_NOW, never auto-rejected.
+Student drives list batch-loads join rows (no per-drive queries).
+
+Backend Phase 1-4 complete. Next: frontend (designer slice ~23 Dec),
+then Phase 5 (bulk import + AI agent) and Phase 6 (Prepare hub).
 
 ## 7. Business rules (never break)
 

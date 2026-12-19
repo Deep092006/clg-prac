@@ -150,9 +150,92 @@ export async function listStudentDrives(req: AuthRequest, res: Response) {
     )
     .orderBy(desc(drives.createdAt));
 
+  if (rows.length === 0) {
+    res.json({ data: [] });
+    return;
+  }
+
+  // load everything for all drives in a few queries, not per drive
+  const driveIds = rows.map((d) => d.id);
+
+  const companyRows = await db
+    .select()
+    .from(companies)
+    .where(eq(companies.collegeId, req.user!.college_id!));
+
+  const deptRows = await db
+    .select()
+    .from(driveDepartments)
+    .innerJoin(departments, eq(driveDepartments.departmentId, departments.id))
+    .where(inArray(driveDepartments.driveId, driveIds));
+
+  const batchRows = await db
+    .select()
+    .from(driveBatches)
+    .innerJoin(batches, eq(driveBatches.batchId, batches.id))
+    .where(inArray(driveBatches.driveId, driveIds));
+
+  const skillRows = await db
+    .select()
+    .from(driveSkills)
+    .innerJoin(skills, eq(driveSkills.skillId, skills.id))
+    .where(inArray(driveSkills.driveId, driveIds));
+
   const list = [];
+
   for (const drive of rows) {
-    list.push(await buildStudentDrive(drive, profile));
+    const company = companyRows.find((c) => c.id === drive.companyId);
+    const myDepts = deptRows.filter((r) => r.drive_departments.driveId === drive.id);
+    const myBatches = batchRows.filter((r) => r.drive_batches.driveId === drive.id);
+    const mySkills = skillRows.filter((r) => r.drive_skills.driveId === drive.id);
+
+    const result = checkEligibility(profile, {
+      minCgpa: drive.minCgpa === null ? null : Number(drive.minCgpa),
+      maxBacklogs: drive.maxBacklogs,
+      minTenthPercent:
+        drive.minTenthPercent === null ? null : Number(drive.minTenthPercent),
+      minTwelfthPercent:
+        drive.minTwelfthPercent === null ? null : Number(drive.minTwelfthPercent),
+      maxGapYears: drive.maxGapYears,
+      genderCriterion: drive.genderCriterion,
+      departmentIds: myDepts.map((r) => r.departments.id),
+      batchIds: myBatches.map((r) => r.batches.id),
+      skillIds: mySkills.map((r) => r.skills.id),
+    });
+
+    const deadlinePassed = drive.applyDeadline.getTime() < Date.now();
+
+    list.push({
+      id: drive.id,
+      company: { id: company!.id, name: company!.name },
+      title: drive.title,
+      role_title: drive.roleTitle,
+      description: drive.description,
+      location: drive.location,
+      work_mode: drive.workMode,
+      package_min_lpa:
+        drive.packageMinLpa === null ? null : Number(drive.packageMinLpa),
+      package_max_lpa:
+        drive.packageMaxLpa === null ? null : Number(drive.packageMaxLpa),
+      openings: drive.openings,
+      status: drive.status,
+      resume_required: drive.resumeRequired,
+      apply_deadline: drive.applyDeadline,
+      deadline_ist: formatIst(drive.applyDeadline),
+      time_left: timeLeft(drive.applyDeadline),
+      departments: myDepts.map((r) => ({
+        id: r.departments.id,
+        code: r.departments.code,
+        name: r.departments.name,
+      })),
+      batches: myBatches.map((r) => ({ id: r.batches.id, name: r.batches.name })),
+      skills: mySkills.map((r) => ({ id: r.skills.id, name: r.skills.name })),
+      eligible: result.eligible,
+      reasons: result.reasons,
+      match: result.match,
+      can_apply:
+        drive.status === "PUBLISHED" && result.eligible && !deadlinePassed,
+    });
   }
 
   res.json({ data: list });

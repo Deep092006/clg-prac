@@ -14,6 +14,7 @@ import {
   driveChangeLog,
 } from "../../db/schema/index.js";
 import { AppError } from "../../middleware/error.js";
+import { reevaluateDrive } from "../../lib/reevaluate.js";
 import { AuthRequest } from "../../middleware/auth.js";
 
 // is this string shaped like a uuid? bad shape means not found
@@ -376,6 +377,15 @@ export async function updateDrive(req: AuthRequest, res: Response) {
   // log deadline and eligibility changes
   for (const [field, oldValue, newValue] of logs) {
     await logChange(drive.id, req.user!.sub, field, oldValue, newValue, body.reason ?? null);
+  }
+
+  // eligibility changed: re-check existing applications, flag only
+  if (eligibilityChanged && drive.status === "PUBLISHED") {
+    const freshRows = await db
+      .select()
+      .from(drives)
+      .where(eq(drives.id, drive.id));
+    await reevaluateDrive(freshRows[0]);
   }
 
   res.json({ data: await buildDrive(drive.id) });

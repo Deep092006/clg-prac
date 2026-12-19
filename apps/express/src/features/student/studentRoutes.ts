@@ -21,6 +21,11 @@ import {
   listNotifications,
   markNotificationRead,
 } from "./notificationController.js";
+import {
+  listMyOffers,
+  acceptOffer,
+  declineOffer,
+} from "../department/offerController.js";
 
 // resume upload: memory, max 5 MB
 const upload = multer({
@@ -125,6 +130,28 @@ router.post(
   "/notifications/:id/read",
   protect,
   asyncHandler(markNotificationRead),
+);
+
+router.get(
+  "/student/offers",
+  protect,
+  requireRole("STUDENT"),
+  termsGate,
+  asyncHandler(listMyOffers),
+);
+router.post(
+  "/student/offers/:id/accept",
+  protect,
+  requireRole("STUDENT"),
+  termsGate,
+  asyncHandler(acceptOffer),
+);
+router.post(
+  "/student/offers/:id/decline",
+  protect,
+  requireRole("STUDENT"),
+  termsGate,
+  asyncHandler(declineOffer),
 );
 
 export default router;
