@@ -206,6 +206,19 @@ export async function acceptInvite(req: Request, res: Response) {
   invite's college (400 without, 404 if wrong college); accept-invite
   copies it to the user. Department invites keep it null.
 
+### drives (+ drive_departments, drive_batches, drive_skills, drive_change_log)
+- drives: college_id, company_id, title, role_title, description,
+  location, work_mode, package_min/max_lpa, openings, apply_deadline,
+  status (DRAFT/PUBLISHED/CLOSED/CANCELLED), resume_required, eligibility
+  (min_cgpa, max_backlogs, min_tenth/twelfth_percent, max_gap_years,
+  gender_criterion — null = no rule), created_by, published_at.
+- drive_departments / drive_batches: who may apply. drive_skills: listed
+  skills for the match count.
+- Deadline edits extend-only (400 DEADLINE_CANNOT_SHRINK). Eligibility
+  edits on a PUBLISHED drive need a reason (400 REASON_REQUIRED). Every
+  deadline/eligibility/status change writes drive_change_log.
+- CLOSED/CANCELLED drives cannot be edited. Publish needs a future deadline.
+
 ### invitations
 | Column | Type | Notes |
 |---|---|---|
@@ -226,8 +239,8 @@ Roles and invites:
 - Nobody creates a SUPER_ADMIN through the API.
 
 Done since: consent_texts, consents, student_profiles, companies
-(+ users.company_id link). Coming next (Phase 2-4 plan): drives +
-eligibility/match engines (P2.2 onwards).
+(+ users.company_id link). Coming next (Phase 2-4 plan): eligibility/match engines (P2.3),
+student drives (P2.4), then Phase 3 apply flow.
 
 ## 7. Business rules (never break)
 
