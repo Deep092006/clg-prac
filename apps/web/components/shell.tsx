@@ -136,6 +136,45 @@ export function Shell({
 
       {/* main */}
       <main className="min-w-0 flex-1 md:ml-64">
+        {/* mobile top bar: the sidebar is hidden on small screens,
+            so navigation lives here instead */}
+        <header className="sticky top-0 z-10 border-b border-border bg-surface md:hidden">
+          <div className="flex items-center justify-between px-5 py-3">
+            <p className="text-base font-bold">PlacePath</p>
+            <button onClick={logout} className="text-sm font-medium text-muted">
+              Log out
+            </button>
+          </div>
+          <nav className="flex gap-1 overflow-x-auto px-3 pb-2">
+            {nav.map((item) => {
+              const active =
+                item.href === pathname ||
+                (item.href !== "/student" &&
+                  item.href !== "/dept" &&
+                  item.href !== "/company" &&
+                  pathname.startsWith(item.href));
+
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium"
+                  style={
+                    active
+                      ? { background: "var(--accent)", color: "#fff" }
+                      : undefined
+                  }
+                >
+                  {item.label}
+                  {item.label === "Notifications" && unread > 0 && (
+                    <span className="badge bg-danger text-white">{unread}</span>
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
+        </header>
+
         <div className="mx-auto max-w-6xl px-5 py-8">{children}</div>
       </main>
     </div>

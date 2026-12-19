@@ -159,7 +159,7 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
             <p className="mt-1 text-muted">{drive.role_title} · {drive.title}</p>
             <p className="mt-2 text-sm text-muted">
               {packageText(drive.package_min_lpa, drive.package_max_lpa)} · {drive.work_mode} ·
-              Deadline {new Date(drive.apply_deadline).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+              Deadline {new Date(drive.apply_deadline).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })} IST
             </p>
           </div>
           <StatusBadge status={drive.status} />

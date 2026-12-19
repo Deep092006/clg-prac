@@ -38,7 +38,10 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    if (error.response?.status !== 401 || original._retried) {
+    // the refresh call itself must never retry through refresh,
+    // or it waits on its own promise and the app loads forever
+    const isRefreshCall = (original?.url ?? "").includes("/auth/refresh");
+    if (error.response?.status !== 401 || original._retried || isRefreshCall) {
       return Promise.reject(error);
     }
 

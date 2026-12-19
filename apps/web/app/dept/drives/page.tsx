@@ -68,7 +68,7 @@ export default function DeptDrives() {
                   <td className="px-5 py-3">{d.role_title}</td>
                   <td className="px-5 py-3">{packageText(d.package_min_lpa, d.package_max_lpa)}</td>
                   <td className="px-5 py-3">
-                    {new Date(d.apply_deadline).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                    {new Date(d.apply_deadline).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}
                   </td>
                   <td className="px-5 py-3">
                     <StatusBadge status={d.status} />
