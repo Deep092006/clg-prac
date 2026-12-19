@@ -315,3 +315,14 @@ agent), Phase 6 (Prepare hub).
 - Terms gate: current TERMS/PRIVACY consents required.
 - Uploads: magic-byte validation, size limits, access-checked serving.
 - CORS: explicit origin allowlist from env.
+
+
+## Deployment (Vercel, live 19 Dec 2026)
+
+- Web: https://placepath-web.vercel.app (project placepath-web, rootDirectory apps/web)
+- API: https://placepath-api.vercel.app (project placepath-api, rootDirectory apps/express)
+- Web proxies /api/* to the API via next.config rewrites (BACKEND_URL env), cookies stay first-party
+- Deploy: /usr/bin/vercel deploy --prod from repo root; .vercel/project.json selects the project, re-link to switch (vercel link --project <name> --yes)
+- Env: API needs DATABASE_URL, ACCESS_SECRET, REFRESH_SECRET, NODE_ENV=production; web needs BACKEND_URL + NEXT_PUBLIC_API_URL=/api/v1 (turbo.json passes them to the build)
+- Known limits on Vercel: resume files go to /tmp (ephemeral) until ImageKit; 60s jobs do not run (deadlines still enforced at apply time, offer expiry will not auto-flip)
+- Git auto-deploy not connected: Vercel GitHub app has no access to Deep092006/clg-prac yet
