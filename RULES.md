@@ -133,16 +133,14 @@ export async function acceptInvite(req: Request, res: Response) {
 | Column | Type | Notes |
 |---|---|---|
 | id | uuid PK | uuidv7 |
-| college_id | uuid FK → colleges | tenancy |
+| college_id | uuid FK → colleges | tenancy; null only for SUPER_ADMIN |
 | email | varchar(200) | unique with college_id |
 | password_hash | varchar(200) | bcrypt hash only |
 | full_name | varchar(200) | |
-| role | user_role enum | STUDENT / COLLEGE_DEPARTMENT / COMPANY |
+| role | user_role enum | SUPER_ADMIN / STUDENT / COLLEGE_DEPARTMENT / COMPANY |
 | status | user_status enum | PENDING_VERIFICATION / ACTIVE / DISABLED |
 | email_verified_at | timestamptz | null until OTP verified |
 | must_change_password | boolean | temp password accounts |
-| failed_login_count | integer | login lockout |
-| locked_until | timestamptz | login lockout |
 | created_at / updated_at | timestamptz | |
 
 ### otp_codes
@@ -153,7 +151,6 @@ export async function acceptInvite(req: Request, res: Response) {
 | code_hash | varchar(200) | hash only, never the plain code |
 | purpose | varchar(30) | EMAIL_VERIFY / PASSWORD_RESET |
 | expires_at | timestamptz | 10 minutes |
-| attempts | integer | max attempts enforced in code |
 | used_at | timestamptz | one-time use |
 | created_at | timestamptz | |
 
@@ -161,13 +158,42 @@ export async function acceptInvite(req: Request, res: Response) {
 | Column | Type | Notes |
 |---|---|---|
 | id | uuid PK | uuidv7 |
-| college_id | uuid FK → colleges | tenancy |
+| college_id | uuid FK → colleges | tenancy; null only for SUPER_ADMIN |
 | name | varchar(200) | department name |
 | code | varchar(20) | unique with college_id |
 | created_at | timestamptz | |
 
-Coming next (per blueprint): refresh_tokens, invitations, consent_texts, consents,
-student_profiles, companies (+ users.company_id link), drives and the rest of the 41 tables.
+### refresh_tokens
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | uuidv7 |
+| user_id | uuid FK → users | |
+| token_hash | varchar(200) | sha256 hash only |
+| expires_at | timestamptz | 7 days |
+| revoked_at | timestamptz | null while alive |
+| created_at | timestamptz | |
+
+### invitations
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | uuidv7 |
+| college_id | uuid FK → colleges | |
+| email | varchar(200) | invited email |
+| role | user_role enum | COLLEGE_DEPARTMENT or COMPANY only |
+| token_hash | varchar(200) | sha256 hash only |
+| status | varchar(20) | PENDING / ACCEPTED / EXPIRED / REVOKED |
+| expires_at | timestamptz | 7 days |
+| invited_by | uuid FK → users | |
+| created_at | timestamptz | |
+
+Roles and invites:
+- SUPER_ADMIN: exactly one, seeded, platform-level (no college).
+  Invites COLLEGE_DEPARTMENT and COMPANY.
+- COLLEGE_DEPARTMENT: invites COMPANY only.
+- Nobody creates a SUPER_ADMIN through the API.
+
+Coming next (per blueprint): consent_texts, consents, student_profiles,
+companies (+ users.company_id link), drives and the rest of the 41 tables.
 
 ## 7. Business rules (never break)
 
@@ -189,12 +215,13 @@ student_profiles, companies (+ users.company_id link), drives and the rest of th
 
 ## 8. Security (from day one)
 
-- bcrypt passwords; JWT access (15 min) + rotating refresh tokens with reuse detection.
+- bcrypt passwords; JWT access (15 min) + rotating refresh tokens (httpOnly cookie).
 - DB-backed protect: disabled users lose access immediately.
 - Public signup creates STUDENT only; role field in signup → 403.
   Department and company accounts are invite-only.
-- OTP: hashed, 10-minute expiry, max attempts + resend cooldown.
-- Login lockout + rate limiting on auth endpoints.
+- OTP: hashed, 10-minute expiry, one-time use.
+- No lockout/attempt-blocking/rate-limiting for now (Deep's call: keep it
+  student-simple; add later only if needed).
 - Terms gate: current TERMS/PRIVACY consents required.
 - Uploads: magic-byte validation, size limits, access-checked serving.
 - CORS: explicit origin allowlist from env.

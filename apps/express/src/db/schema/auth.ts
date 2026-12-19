@@ -5,7 +5,6 @@ import {
   uuid,
   varchar,
   boolean,
-  integer,
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
@@ -26,9 +25,8 @@ export const departments = pgTable(
   "departments",
   {
     id: uuid("id").primaryKey().$defaultFn(() => uuidv7()),
-    collegeId: uuid("college_id")
-      .notNull()
-      .references(() => colleges.id),
+    // super admin has no college, every other role must have one
+    collegeId: uuid("college_id").references(() => colleges.id),
     name: varchar("name", { length: 200 }).notNull(),
     code: varchar("code", { length: 20 }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -41,8 +39,9 @@ export const departments = pgTable(
   ],
 );
 
-// only 3 roles in the whole product
+// 4 roles: one super admin, students, college department, companies
 export const userRole = pgEnum("user_role", [
+  "SUPER_ADMIN",
   "STUDENT",
   "COLLEGE_DEPARTMENT",
   "COMPANY",
@@ -58,9 +57,8 @@ export const users = pgTable(
   "users",
   {
     id: uuid("id").primaryKey().$defaultFn(() => uuidv7()),
-    collegeId: uuid("college_id")
-      .notNull()
-      .references(() => colleges.id),
+    // super admin has no college, every other role must have one
+    collegeId: uuid("college_id").references(() => colleges.id),
     email: varchar("email", { length: 200 }).notNull(),
 
     // password hash goes to db, never the real password
@@ -74,10 +72,6 @@ export const users = pgTable(
     mustChangePassword: boolean("must_change_password")
       .notNull()
       .default(false),
-
-    // login lockout: too many wrong passwords locks the account for a bit
-    failedLoginCount: integer("failed_login_count").notNull().default(0),
-    lockedUntil: timestamp("locked_until", { withTimezone: true }),
 
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
@@ -101,8 +95,40 @@ export const otpCodes = pgTable("otp_codes", {
   codeHash: varchar("code_hash", { length: 200 }).notNull(),
   purpose: varchar("purpose", { length: 30 }).notNull(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  attempts: integer("attempts").notNull().default(0),
   usedAt: timestamp("used_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+// refresh tokens: one row per login session, only the hash is stored
+export const refreshTokens = pgTable("refresh_tokens", {
+  id: uuid("id").primaryKey().$defaultFn(() => uuidv7()),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id),
+  tokenHash: varchar("token_hash", { length: 200 }).notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+// invites for department and company users, only the token hash is stored
+export const invitations = pgTable("invitations", {
+  id: uuid("id").primaryKey().$defaultFn(() => uuidv7()),
+  collegeId: uuid("college_id")
+    .notNull()
+    .references(() => colleges.id),
+  email: varchar("email", { length: 200 }).notNull(),
+  role: userRole("role").notNull(),
+  tokenHash: varchar("token_hash", { length: 200 }).notNull(),
+  status: varchar("status", { length: 20 }).notNull().default("PENDING"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  invitedBy: uuid("invited_by")
+    .notNull()
+    .references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
     .notNull(),
