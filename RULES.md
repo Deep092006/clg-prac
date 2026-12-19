@@ -268,8 +268,20 @@ Eligibility edits on published drives re-evaluate applications:
 ineligible flagged INELIGIBLE_NOW, never auto-rejected.
 Student drives list batch-loads join rows (no per-drive queries).
 
-Backend Phase 1-4 complete. Next: frontend (designer slice ~23 Dec),
-then Phase 5 (bulk import + AI agent) and Phase 6 (Prepare hub).
+Backend Phase 1-4 complete.
+
+Frontend v1 done (19 Dec): Next.js App Router in apps/web, 27 routes.
+Structure: app/ pages per role (student, dept, company, admin), lib/
+(api.ts with auto-refresh, auth.tsx context), components/ (shell sidebar,
+ui badges, toast, drive-form). Design tokens are CSS variables in
+globals.css (designer slice maps onto them). Backend CORS on
+(CORS_ORIGIN, credentials). Terms gate redirects to /terms; consent
+texts endpoint accepts logged-in users via optionalProtect.
+Run: backend `pnpm --filter express dev` style (tsx src/server.ts,
+port 4000), frontend `pnpm --filter web dev` (port 3000).
+
+Next: designer slice polish (~23 Dec), Phase 5 (bulk import + AI
+agent), Phase 6 (Prepare hub).
 
 ## 7. Business rules (never break)
 

@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/company/layout,_N_T_/company/drives/layout,_N_T_/company/drives/page,_N_T_/company/drives"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/497818e254d9121b24102c4115347e0b0d4ea307103f1ce8a059b368b93c58fc/$/company/drives",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/company/drives/page"
+    },
+    "isFallback": false
+  }
+}

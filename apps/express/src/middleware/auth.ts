@@ -56,6 +56,44 @@ export const protect = asyncHandler(
   },
 );
 
+// like protect, but a missing token just continues anonymously
+export const optionalProtect = asyncHandler(
+  async (req: AuthRequest, res: Response, next: NextFunction) => {
+
+    const header = req.headers.authorization || "";
+    const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+
+    if (!token) {
+      next();
+      return;
+    }
+
+    const payload = verifyAccess(token);
+
+    if (!payload) {
+      next();
+      return;
+    }
+
+    const rows = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, payload.sub));
+
+    if (rows.length > 0 && rows[0].status !== "DISABLED") {
+      req.user = {
+        sub: rows[0].id,
+        role: rows[0].role,
+        college_id: rows[0].collegeId,
+        company_id: rows[0].companyId,
+        mustChangePassword: rows[0].mustChangePassword,
+      };
+    }
+
+    next();
+  },
+);
+
 // only these roles can pass
 export function requireRole(...roles: string[]) {
 

@@ -1,6 +1,7 @@
 // express app: routes and middleware live here
 import express from "express";
 import cookieParser from "cookie-parser";
+import cors from "cors";
 import authRoutes from "./features/auth/authRoutes.js";
 import consentRoutes from "./features/consents/consentRoutes.js";
 import masterRoutes from "./features/masters/masterRoutes.js";
@@ -19,6 +20,14 @@ const app = express();
 
 app.use(express.json());
 app.use(cookieParser());
+
+// frontend runs on another origin, cookies need credentials allowed
+app.use(
+  cors({
+    origin: process.env.CORS_ORIGIN ?? "http://localhost:3000",
+    credentials: true,
+  }),
+);
 
 // health check, is the server alive
 app.get("/health", (req, res) => {

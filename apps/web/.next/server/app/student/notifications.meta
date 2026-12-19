@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/student/layout,_N_T_/student/notifications/layout,_N_T_/student/notifications/page,_N_T_/student/notifications"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/6b0cb150c02d41d51772e96dbe1c64b9e6db804c9344dc0e035d7a9dd0ee54f5/$/student/notifications",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/student/notifications/page"
+    },
+    "isFallback": false
+  }
+}

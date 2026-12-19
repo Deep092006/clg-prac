@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dept/layout,_N_T_/dept/masters/layout,_N_T_/dept/masters/page,_N_T_/dept/masters"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/570a5e58e13a3551df5c5e7490c7a4eeeaf6fe0e5d8576d24e97a328265d91d4/$/dept/masters",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dept/masters/page"
+    },
+    "isFallback": false
+  }
+}

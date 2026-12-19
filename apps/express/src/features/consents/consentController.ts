@@ -10,22 +10,30 @@ import { currentTexts } from "../../lib/consents.js";
 // current texts of a college (public, signup page reads this)
 export async function getCurrentTexts(req: Request, res: Response) {
 
-  const collegeCode = req.query.college_code as string;
+  const collegeCode = req.query.college_code as string | undefined;
 
-  if (!collegeCode) {
-    throw new AppError(400, "VALIDATION_ERROR", "college_code is required");
+  // logged-in users get their own college texts without the code
+  const authReq = req as AuthRequest;
+  let collegeId = authReq.user?.college_id ?? null;
+
+  if (!collegeId) {
+    if (!collegeCode) {
+      throw new AppError(400, "VALIDATION_ERROR", "college_code is required");
+    }
+
+    const collegeRows = await db
+      .select()
+      .from(colleges)
+      .where(eq(colleges.code, collegeCode));
+
+    if (collegeRows.length === 0) {
+      throw new AppError(404, "COLLEGE_NOT_FOUND", "College not found");
+    }
+
+    collegeId = collegeRows[0].id;
   }
 
-  const collegeRows = await db
-    .select()
-    .from(colleges)
-    .where(eq(colleges.code, collegeCode));
-
-  if (collegeRows.length === 0) {
-    throw new AppError(404, "COLLEGE_NOT_FOUND", "College not found");
-  }
-
-  const texts = await currentTexts(collegeRows[0].id);
+  const texts = await currentTexts(collegeId);
 
   res.json({
     data: texts.map((t) => ({

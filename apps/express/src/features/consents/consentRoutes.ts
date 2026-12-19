@@ -5,7 +5,7 @@ import {
   publishConsentTextSchema,
 } from "@placepath/shared";
 import { validate } from "../../middleware/validate.js";
-import { protect, requireRole } from "../../middleware/auth.js";
+import { protect, optionalProtect, requireRole } from "../../middleware/auth.js";
 import { asyncHandler } from "../../middleware/error.js";
 import {
   getCurrentTexts,
@@ -16,7 +16,7 @@ import {
 
 const router = Router();
 
-router.get("/consent-texts/current", asyncHandler(getCurrentTexts));
+router.get("/consent-texts/current", optionalProtect, asyncHandler(getCurrentTexts));
 router.post(
   "/consents/accept",
   protect,

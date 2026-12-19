@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/student/layout,_N_T_/student/resumes/layout,_N_T_/student/resumes/page,_N_T_/student/resumes"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/d02acfa901ffe72e30fec68a069fbb4978c675f00c0195e4e5ad9f42997b1628/$/student/resumes",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/student/resumes/page"
+    },
+    "isFallback": false
+  }
+}

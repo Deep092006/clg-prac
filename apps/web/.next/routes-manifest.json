@@ -1,0 +1,226 @@
+{
+  "version": 3,
+  "pages404": true,
+  "caseSensitive": false,
+  "basePath": "",
+  "redirects": [
+    {
+      "source": "/:path+/",
+      "destination": "/:path+",
+      "internal": true,
+      "statusCode": 308,
+      "regex": "^(?:/((?:[^/]+?)(?:/(?:[^/]+?))*))/$"
+    }
+  ],
+  "headers": [],
+  "rewrites": {
+    "beforeFiles": [],
+    "afterFiles": [],
+    "fallback": []
+  },
+  "dynamicRoutes": [
+    {
+      "page": "/company/drives/[id]",
+      "regex": "^/company/drives/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/company/drives/(?<nxtPid>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/dept/drives/[id]",
+      "regex": "^/dept/drives/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/dept/drives/(?<nxtPid>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/dept/drives/[id]/edit",
+      "regex": "^/dept/drives/([^/]+?)/edit(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/dept/drives/(?<nxtPid>[^/]+?)/edit(?:/)?$"
+    },
+    {
+      "page": "/student/applications/[id]",
+      "regex": "^/student/applications/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/student/applications/(?<nxtPid>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/student/drives/[id]",
+      "regex": "^/student/drives/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPid": "nxtPid"
+      },
+      "namedRegex": "^/student/drives/(?<nxtPid>[^/]+?)(?:/)?$"
+    }
+  ],
+  "staticRoutes": [
+    {
+      "page": "/",
+      "regex": "^/(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/(?:/)?$"
+    },
+    {
+      "page": "/_not-found",
+      "regex": "^/_not\\-found(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/_not\\-found(?:/)?$"
+    },
+    {
+      "page": "/accept-invite",
+      "regex": "^/accept\\-invite(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/accept\\-invite(?:/)?$"
+    },
+    {
+      "page": "/admin",
+      "regex": "^/admin(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/admin(?:/)?$"
+    },
+    {
+      "page": "/company",
+      "regex": "^/company(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/company(?:/)?$"
+    },
+    {
+      "page": "/company/drives",
+      "regex": "^/company/drives(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/company/drives(?:/)?$"
+    },
+    {
+      "page": "/dept",
+      "regex": "^/dept(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/dept(?:/)?$"
+    },
+    {
+      "page": "/dept/audit",
+      "regex": "^/dept/audit(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/dept/audit(?:/)?$"
+    },
+    {
+      "page": "/dept/companies",
+      "regex": "^/dept/companies(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/dept/companies(?:/)?$"
+    },
+    {
+      "page": "/dept/drives",
+      "regex": "^/dept/drives(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/dept/drives(?:/)?$"
+    },
+    {
+      "page": "/dept/drives/new",
+      "regex": "^/dept/drives/new(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/dept/drives/new(?:/)?$"
+    },
+    {
+      "page": "/dept/masters",
+      "regex": "^/dept/masters(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/dept/masters(?:/)?$"
+    },
+    {
+      "page": "/forgot-password",
+      "regex": "^/forgot\\-password(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/forgot\\-password(?:/)?$"
+    },
+    {
+      "page": "/login",
+      "regex": "^/login(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/login(?:/)?$"
+    },
+    {
+      "page": "/signup",
+      "regex": "^/signup(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/signup(?:/)?$"
+    },
+    {
+      "page": "/student",
+      "regex": "^/student(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/student(?:/)?$"
+    },
+    {
+      "page": "/student/applications",
+      "regex": "^/student/applications(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/student/applications(?:/)?$"
+    },
+    {
+      "page": "/student/drives",
+      "regex": "^/student/drives(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/student/drives(?:/)?$"
+    },
+    {
+      "page": "/student/notifications",
+      "regex": "^/student/notifications(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/student/notifications(?:/)?$"
+    },
+    {
+      "page": "/student/offers",
+      "regex": "^/student/offers(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/student/offers(?:/)?$"
+    },
+    {
+      "page": "/student/profile",
+      "regex": "^/student/profile(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/student/profile(?:/)?$"
+    },
+    {
+      "page": "/student/resumes",
+      "regex": "^/student/resumes(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/student/resumes(?:/)?$"
+    },
+    {
+      "page": "/terms",
+      "regex": "^/terms(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/terms(?:/)?$"
+    },
+    {
+      "page": "/verify-otp",
+      "regex": "^/verify\\-otp(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/verify\\-otp(?:/)?$"
+    }
+  ],
+  "dataRoutes": [],
+  "rsc": {
+    "header": "rsc",
+    "varyHeader": "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch",
+    "prefetchHeader": "next-router-prefetch",
+    "didPostponeHeader": "x-nextjs-postponed",
+    "contentTypeHeader": "text/x-component",
+    "suffix": ".rsc",
+    "prefetchSuffix": ".prefetch.rsc",
+    "prefetchSegmentHeader": "next-router-segment-prefetch",
+    "prefetchSegmentSuffix": ".segment.rsc",
+    "prefetchSegmentDirSuffix": ".segments"
+  },
+  "rewriteHeaders": {
+    "pathHeader": "x-nextjs-rewritten-path",
+    "queryHeader": "x-nextjs-rewritten-query"
+  }
+}

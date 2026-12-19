@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/dept/layout,_N_T_/dept/drives/layout,_N_T_/dept/drives/page,_N_T_/dept/drives"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/7198b27abf59fd8b30174d51e855dd9d914e5cc089a9128f449c1242017b298f/$/dept/drives",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/dept/drives/page"
+    },
+    "isFallback": false
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/student/layout,_N_T_/student/profile/layout,_N_T_/student/profile/page,_N_T_/student/profile"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/2c796640a357144d07dfcf72b4f240a84645f5d9a174feb11c85196bd4f582d2/$/student/profile",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/student/profile/page"
+    },
+    "isFallback": false
+  }
+}
