@@ -31,6 +31,22 @@ export function errorHandler(
   next: NextFunction,
 ) {
 
+  // bad json body from the client
+  if ((err as { type?: string }).type === "entity.parse.failed") {
+    res.status(400).json({
+      error: { code: "VALIDATION_ERROR", message: "Invalid JSON body" },
+    });
+    return;
+  }
+
+  // body bigger than the limit
+  if ((err as { type?: string }).type === "entity.too.large") {
+    res.status(413).json({
+      error: { code: "PAYLOAD_TOO_LARGE", message: "Request body too large" },
+    });
+    return;
+  }
+
   if (err instanceof AppError) {
     res.status(err.status).json({
       error: { code: err.code, message: err.message },
