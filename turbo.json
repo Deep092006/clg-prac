@@ -6,8 +6,16 @@
       "persistent": true
     },
     "build": {
-      "dependsOn": ["^build"],
-      "outputs": ["dist/**"]
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        "dist/**"
+      ],
+      "env": [
+        "BACKEND_URL",
+        "NEXT_PUBLIC_API_URL"
+      ]
     }
   }
 }
