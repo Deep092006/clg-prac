@@ -6,6 +6,7 @@ import { protect, requireRole } from "../../middleware/auth.js";
 import { termsGate } from "../../middleware/termsGate.js";
 import { asyncHandler } from "../../middleware/error.js";
 import { getProfile, updateProfile, setSkills } from "./studentController.js";
+import { listStudentDrives, getStudentDrive } from "./driveController.js";
 
 const router = Router();
 
@@ -31,6 +32,21 @@ router.put(
   termsGate,
   validate(setSkillsSchema),
   asyncHandler(setSkills),
+);
+
+router.get(
+  "/student/drives",
+  protect,
+  requireRole("STUDENT"),
+  termsGate,
+  asyncHandler(listStudentDrives),
+);
+router.get(
+  "/student/drives/:id",
+  protect,
+  requireRole("STUDENT"),
+  termsGate,
+  asyncHandler(getStudentDrive),
 );
 
 export default router;

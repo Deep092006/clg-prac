@@ -218,6 +218,14 @@ export async function acceptInvite(req: Request, res: Response) {
   edits on a PUBLISHED drive need a reason (400 REASON_REQUIRED). Every
   deadline/eligibility/status change writes drive_change_log.
 - CLOSED/CANCELLED drives cannot be edited. Publish needs a future deadline.
+- Eligibility engine (lib/eligibility.ts): pure function, every rule
+  answers in words ("CGPA 6.5 is below 7.5"), missing profile field =
+  failed rule "not filled". 12th rule accepts diploma for lateral entry.
+  Blank gap years counts as 0. Match = "N of M listed skills", never
+  rejects. Student drives: GET /student/drives + /:id — PUBLISHED and
+  CLOSED visible, DRAFT/CANCELLED 404; deadline_ist + time_left in words;
+  can_apply = published + eligible + deadline not passed (resume check
+  joins in Phase 3).
 
 ### invitations
 | Column | Type | Notes |
@@ -239,8 +247,7 @@ Roles and invites:
 - Nobody creates a SUPER_ADMIN through the API.
 
 Done since: consent_texts, consents, student_profiles, companies
-(+ users.company_id link). Coming next (Phase 2-4 plan): eligibility/match engines (P2.3),
-student drives (P2.4), then Phase 3 apply flow.
+(+ users.company_id link). Coming next (Phase 2-4 plan): Phase 3 — resumes + apply flow (P3.1).
 
 ## 7. Business rules (never break)
 
