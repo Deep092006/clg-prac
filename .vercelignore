@@ -1,0 +1,6 @@
+**/node_modules
+**/.next
+**/uploads
+**/*.test.ts
+apps/express/tests
+.git
