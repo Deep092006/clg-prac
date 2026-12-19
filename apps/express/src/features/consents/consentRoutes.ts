@@ -1,0 +1,35 @@
+// consent routes
+import { Router } from "express";
+import {
+  acceptConsentsSchema,
+  publishConsentTextSchema,
+} from "@placepath/shared";
+import { validate } from "../../middleware/validate.js";
+import { protect, requireRole } from "../../middleware/auth.js";
+import { asyncHandler } from "../../middleware/error.js";
+import {
+  getCurrentTexts,
+  acceptConsents,
+  myConsents,
+  publishConsentText,
+} from "./consentController.js";
+
+const router = Router();
+
+router.get("/consent-texts/current", asyncHandler(getCurrentTexts));
+router.post(
+  "/consents/accept",
+  protect,
+  validate(acceptConsentsSchema),
+  asyncHandler(acceptConsents),
+);
+router.get("/consents", protect, asyncHandler(myConsents));
+router.post(
+  "/dept/consent-texts",
+  protect,
+  requireRole("COLLEGE_DEPARTMENT"),
+  validate(publishConsentTextSchema),
+  asyncHandler(publishConsentText),
+);
+
+export default router;

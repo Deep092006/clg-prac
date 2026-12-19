@@ -7,6 +7,7 @@ export const signupSchema = z.object({
   password: z.string().min(8),
   full_name: z.string().min(1),
   role: z.string().optional(),
+  accept_terms: z.literal(true),
 });
 export type SignupInput = z.infer<typeof signupSchema>;
 
@@ -50,5 +51,6 @@ export const acceptInviteSchema = z.object({
   token: z.string().min(1),
   password: z.string().min(8),
   full_name: z.string().min(1),
+  accept_terms: z.literal(true),
 });
 export type AcceptInviteInput = z.infer<typeof acceptInviteSchema>;

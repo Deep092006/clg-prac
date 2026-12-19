@@ -9,7 +9,9 @@ import {
   otpCodes,
   refreshTokens,
   invitations,
+  studentProfiles,
 } from "../../db/schema/index.js";
+import { acceptCurrentConsents } from "../../lib/consents.js";
 import { AppError } from "../../middleware/error.js";
 import { AuthRequest } from "../../middleware/auth.js";
 import { signAccess, makeRefreshToken, hashToken } from "../../lib/jwt.js";
@@ -172,6 +174,9 @@ export async function signup(req: Request, res: Response) {
     })
     .returning();
 
+  // signup checkbox accepted the current terms and privacy
+  await acceptCurrentConsents(userRows[0].id, college.id);
+
   await sendOtp(userRows[0].id, email, "EMAIL_VERIFY");
 
   res.status(201).json({
@@ -197,6 +202,14 @@ export async function verifyOtp(req: Request, res: Response) {
     .set({ status: "ACTIVE", emailVerifiedAt: new Date() })
     .where(eq(users.id, user.id))
     .returning();
+
+  // students get an empty profile row right away
+  if (updated[0].role === "STUDENT") {
+    await db
+      .insert(studentProfiles)
+      .values({ userId: updated[0].id, collegeId: updated[0].collegeId! })
+      .onConflictDoNothing();
+  }
 
   const accessToken = await issueTokens(updated[0], res);
 
@@ -479,6 +492,9 @@ export async function acceptInvite(req: Request, res: Response) {
     .update(invitations)
     .set({ status: "ACCEPTED" })
     .where(eq(invitations.id, invite.id));
+
+  // joining by invite also accepts the current terms and privacy
+  await acceptCurrentConsents(userRows[0].id, invite.collegeId);
 
   const accessToken = await issueTokens(userRows[0], res);
 

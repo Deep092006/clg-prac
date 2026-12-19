@@ -29,6 +29,7 @@ export const departments = pgTable(
     collegeId: uuid("college_id").references(() => colleges.id),
     name: varchar("name", { length: 200 }).notNull(),
     code: varchar("code", { length: 20 }).notNull(),
+    isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

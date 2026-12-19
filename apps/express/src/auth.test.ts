@@ -54,6 +54,7 @@ describe("signup", () => {
         email: studentEmail,
         password: "Student@1234",
         full_name: "Test Student",
+        accept_terms: true,
       });
 
     expect(res.status).toBe(201);
@@ -70,6 +71,7 @@ describe("signup", () => {
         password: "Student@1234",
         full_name: "Role Test",
         role: "COMPANY",
+        accept_terms: true,
       });
 
     expect(res.status).toBe(403);
@@ -85,6 +87,7 @@ describe("signup", () => {
         email: `bad${ts}@demo.edu`,
         password: "Student@1234",
         full_name: "Bad College",
+        accept_terms: true,
       });
 
     expect(res.status).toBe(404);
@@ -99,6 +102,7 @@ describe("signup", () => {
         email: `weak${ts}@demo.edu`,
         password: "123",
         full_name: "Weak",
+        accept_terms: true,
       });
 
     expect(res.status).toBe(400);
@@ -146,6 +150,7 @@ describe("verify otp", () => {
         email: studentEmail,
         password: "Student@1234",
         full_name: "Again",
+        accept_terms: true,
       });
 
     expect(res.status).toBe(409);
@@ -162,6 +167,7 @@ describe("verify otp", () => {
         email,
         password: "Student@1234",
         full_name: "Resend",
+        accept_terms: true,
       });
 
     await putOtp(email, "111111", "EMAIL_VERIFY");
@@ -222,6 +228,7 @@ describe("signin", () => {
         email,
         password: "Student@1234",
         full_name: "Pending",
+        accept_terms: true,
       });
 
     const res = await request(app)
@@ -330,6 +337,7 @@ describe("super admin and invites", () => {
         email: `newdept${ts}@demo.edu`,
         role: "COLLEGE_DEPARTMENT",
         college_code: "DEMO",
+        accept_terms: true,
       });
 
     expect(res.status).toBe(201);
@@ -344,6 +352,7 @@ describe("super admin and invites", () => {
         email: `hr${ts}@company.example`,
         role: "COMPANY",
         college_code: "DEMO",
+        accept_terms: true,
       });
 
     expect(res.status).toBe(201);
@@ -378,6 +387,7 @@ describe("super admin and invites", () => {
         email: `evil${ts}@demo.edu`,
         role: "SUPER_ADMIN",
         college_code: "DEMO",
+        accept_terms: true,
       });
 
     expect(res.status).toBe(400);
@@ -419,6 +429,7 @@ describe("super admin and invites", () => {
         token: `test-token-${ts}`,
         password: "Company@1234",
         full_name: "Joined HR",
+        accept_terms: true,
       });
 
     expect(res.status).toBe(200);
@@ -431,6 +442,7 @@ describe("super admin and invites", () => {
         token: `test-token-${ts}`,
         password: "Company@1234",
         full_name: "Joined HR",
+        accept_terms: true,
       });
     expect(again.status).toBe(400);
   });

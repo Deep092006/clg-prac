@@ -173,6 +173,31 @@ export async function acceptInvite(req: Request, res: Response) {
 | revoked_at | timestamptz | null while alive |
 | created_at | timestamptz | |
 
+### consent_texts / consents
+- consent_texts: college_id, type (TERMS/PRIVACY/DRIVE_SHARE), version, body,
+  is_current (one current per college+type), published_by
+- consents: college_id, user_id, consent_text_id, type, drive_id (null until
+  drives exist), status (GIVEN/WITHDRAWN), given_at, withdrawn_at
+- Terms gate: after protect, a user whose TERMS/PRIVACY acceptance is older
+  than the current version gets 403 TERMS_ACCEPTANCE_REQUIRED. Signup and
+  accept-invite need accept_terms: true and write consent rows.
+
+### batches / skills (masters)
+- batches: college_id, name (2027), graduation_year, is_active
+- skills: college_id, name (unique in college), category, is_active
+- departments double as the branch list (code, name, is_active)
+- Masters are never deleted, only deactivated (is_active = false)
+
+### student_profiles / profile_field_verifications / student_skills
+- student_profiles: user_id PK, college_id, roll_number (unique in college),
+  phone, department_id, batch_id, section, gender, current_semester, cgpa,
+  active_backlogs, tenth/twelfth/diploma percent, gap_years, links,
+  placement_opt_out. Empty row auto-created at OTP verify.
+- profile_field_verifications: one row per academic field
+  (CGPA/ACTIVE_BACKLOGS/TENTH_PERCENT/TWELFTH_PERCENT/DIPLOMA_PERCENT/GAP_YEARS),
+  status UNVERIFIED/VERIFIED/REJECTED. Editing a field resets it to UNVERIFIED.
+- student_skills: student_id + skill_id PK, college_id. PUT replaces all.
+
 ### invitations
 | Column | Type | Notes |
 |---|---|---|

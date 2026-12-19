@@ -27,11 +27,11 @@ C=$(code -X POST $BASE/auth/signup -H 'Content-Type: application/json' -d '{"ema
 check "missing fields" 400 "$C"
 
 # invalid email format
-C=$(code -X POST $BASE/auth/signup -H 'Content-Type: application/json' -d '{"college_code":"DEMO","email":"not-an-email","password":"Student@1234","full_name":"X"}')
+C=$(code -X POST $BASE/auth/signup -H 'Content-Type: application/json' -d '{"college_code":"DEMO","email":"not-an-email","password":"Student@1234","full_name":"X",\"accept_terms\":true}')
 check "invalid email format" 400 "$C"
 
 # wrong types (number instead of string)
-C=$(code -X POST $BASE/auth/signup -H 'Content-Type: application/json' -d '{"college_code":"DEMO","email":12345,"password":"Student@1234","full_name":"X"}')
+C=$(code -X POST $BASE/auth/signup -H 'Content-Type: application/json' -d '{"college_code":"DEMO","email":12345,"password":"Student@1234","full_name":"X",\"accept_terms\":true}')
 check "wrong type email" 400 "$C"
 
 # sql injection attempt in email
@@ -43,7 +43,7 @@ C=$(code -X POST $BASE/auth/signin -H 'Content-Type: application/json' -d "{\"em
 check "sql injection password" 401 "$C"
 
 # xss string in full_name (should be accepted as data, stored safely)
-C=$(code -X POST $BASE/auth/signup -H 'Content-Type: application/json' -d "{\"college_code\":\"DEMO\",\"email\":\"xss$TS@demo.edu\",\"password\":\"Student@1234\",\"full_name\":\"<script>alert(1)</script>\"}")
+C=$(code -X POST $BASE/auth/signup -H 'Content-Type: application/json' -d "{\"college_code\":\"DEMO\",\"email\":\"xss$TS@demo.edu\",\"password\":\"Student@1234\",\"full_name\":\"<script>alert(1)</script>\",\"accept_terms\":true}")
 check "xss name signup accepted as data" 201 "$C"
 
 # otp wrong length
@@ -85,7 +85,8 @@ check "refresh garbage cookie" 401 "$C"
 check "refresh garbage code" "INVALID_REFRESH" "$(errcode)"
 
 # accept invite garbage token
-C=$(code -X POST $BASE/auth/accept-invite -H 'Content-Type: application/json' -d '{"token":"garbage-token","password":"Company@1234","full_name":"X"}')
+# accept invite garbage token
+C=$(code -X POST $BASE/auth/accept-invite -H 'Content-Type: application/json' -d '{"token":"garbage-token","password":"Company@1234","full_name":"X","accept_terms":true}')
 check "accept invite garbage token" 400 "$C"
 check "accept invite garbage code" "INVALID_INVITE" "$(errcode)"
 
@@ -121,7 +122,7 @@ C=$(code -X POST $BASE/auth/signup -H 'Content-Type: application/json' -d @/tmp/
 check "huge payload rejected" 413 "$C"
 
 # duplicate signup same email while pending (should resend, 201)
-C=$(code -X POST $BASE/auth/signup -H 'Content-Type: application/json' -d "{\"college_code\":\"DEMO\",\"email\":\"xss$TS@demo.edu\",\"password\":\"Student@1234\",\"full_name\":\"Again\"}")
+C=$(code -X POST $BASE/auth/signup -H 'Content-Type: application/json' -d "{\"college_code\":\"DEMO\",\"email\":\"xss$TS@demo.edu\",\"password\":\"Student@1234\",\"full_name\":\"Again\",\"accept_terms\":true}")
 check "duplicate pending signup resends" 201 "$C"
 
 # otp reuse: verify once ok, same code again fails

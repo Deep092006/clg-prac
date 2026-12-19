@@ -17,15 +17,15 @@ field() { python3 -c "import json; d=json.load(open('/tmp/resp.json')); print(ev
 C=$(code http://localhost:4000/health); check "health" 200 "$C"
 
 # signup
-C=$(code -X POST $BASE/auth/signup -H 'Content-Type: application/json' -d "{\"college_code\":\"DEMO\",\"email\":\"ct$TS@demo.edu\",\"password\":\"Student@1234\",\"full_name\":\"Curl Test\"}")
+C=$(code -X POST $BASE/auth/signup -H 'Content-Type: application/json' -d "{\"college_code\":\"DEMO\",\"email\":\"ct$TS@demo.edu\",\"password\":\"Student@1234\",\"full_name\":\"Curl Test\",\"accept_terms\":true}")
 check "signup" 201 "$C"
 
 # signup with role -> 403
-C=$(code -X POST $BASE/auth/signup -H 'Content-Type: application/json' -d "{\"college_code\":\"DEMO\",\"email\":\"ct2$TS@demo.edu\",\"password\":\"Student@1234\",\"full_name\":\"X\",\"role\":\"COMPANY\"}")
+C=$(code -X POST $BASE/auth/signup -H 'Content-Type: application/json' -d "{\"college_code\":\"DEMO\",\"email\":\"ct2$TS@demo.edu\",\"password\":\"Student@1234\",\"full_name\":\"X\",\"role\":\"COMPANY\",\"accept_terms\":true}")
 check "signup role blocked" 403 "$C"
 
 # signup weak password -> 400
-C=$(code -X POST $BASE/auth/signup -H 'Content-Type: application/json' -d "{\"college_code\":\"DEMO\",\"email\":\"ct3$TS@demo.edu\",\"password\":\"123\",\"full_name\":\"X\"}")
+C=$(code -X POST $BASE/auth/signup -H 'Content-Type: application/json' -d "{\"college_code\":\"DEMO\",\"email\":\"ct3$TS@demo.edu\",\"password\":\"123\",\"full_name\":\"X\",\"accept_terms\":true}")
 check "signup weak password" 400 "$C"
 
 # verify wrong otp -> 400
@@ -86,12 +86,12 @@ check "student cannot invite" 403 "$C"
 # accept invite (token from server log)
 sleep 1
 TOKEN=$(grep -o "Invite for hr$TS@company.example: /accept-invite?token=[a-f0-9]*" /tmp/v2-server.log | tail -1 | grep -o "token=[a-f0-9]*" | cut -d= -f2)
-C=$(code -X POST $BASE/auth/accept-invite -H 'Content-Type: application/json' -d "{\"token\":\"$TOKEN\",\"password\":\"Company@1234\",\"full_name\":\"Curl HR\"}")
+C=$(code -X POST $BASE/auth/accept-invite -H 'Content-Type: application/json' -d "{\"token\":\"$TOKEN\",\"password\":\"Company@1234\",\"full_name\":\"Curl HR\",\"accept_terms\":true}")
 check "accept invite" 200 "$C"
 ROLE=$(field "d['data']['user']['role']"); check "accepted role is COMPANY" "COMPANY" "$ROLE"
 
 # accept same invite again -> 400
-C=$(code -X POST $BASE/auth/accept-invite -H 'Content-Type: application/json' -d "{\"token\":\"$TOKEN\",\"password\":\"Company@1234\",\"full_name\":\"Curl HR\"}")
+C=$(code -X POST $BASE/auth/accept-invite -H 'Content-Type: application/json' -d "{\"token\":\"$TOKEN\",\"password\":\"Company@1234\",\"full_name\":\"Curl HR\",\"accept_terms\":true}")
 check "accept invite twice" 400 "$C"
 
 # forgot + reset

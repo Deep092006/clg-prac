@@ -22,6 +22,20 @@
       "when": 1797687748595,
       "tag": "0002_spooky_dreadnoughts",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797688869443,
+      "tag": "0003_loving_scourge",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797688933508,
+      "tag": "0004_lean_outlaw_kid",
+      "breakpoints": true
     }
   ]
 }

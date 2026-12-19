@@ -1,2 +1,5 @@
 // all schema files come out from here
 export * from "./auth.js";
+export * from "./consents.js";
+export * from "./masters.js";
+export * from "./profile.js";
