@@ -49,8 +49,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const res = await api.post("/auth/refresh");
         setAccessToken(res.data.data.access_token);
-        const me = await get<User>("/auth/me");
-        setUser(me);
+        const me = await get<{ user: User }>("/auth/me");
+        setUser(me.user);
       } catch {
         setUser(null);
       } finally {
@@ -63,9 +63,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function login(email: string, password: string) {
     const res = await api.post("/auth/signin", { email, password });
     setAccessToken(res.data.data.access_token);
-    const me = await get<User>("/auth/me");
-    setUser(me);
-    return me;
+    const me = await get<{ user: User }>("/auth/me");
+    setUser(me.user);
+    return me.user;
   }
 
   async function logout() {
@@ -80,8 +80,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function refreshUser() {
-    const me = await get<User>("/auth/me");
-    setUser(me);
+    const me = await get<{ user: User }>("/auth/me");
+    setUser(me.user);
   }
 
   return (

@@ -32,7 +32,7 @@ function AcceptForm() {
       setAccessToken(res.data.data.access_token);
       await refreshUser();
       const me = await api.get("/auth/me");
-      router.push(roleHome(me.data.data.role));
+      router.push(roleHome(me.data.data.user.role));
     } catch (err) {
       setError(apiError(err));
     }

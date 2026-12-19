@@ -15,18 +15,20 @@ interface ConsentText {
 }
 
 export default function TermsPage() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const router = useRouter();
   const toast = useToast();
   const [texts, setTexts] = useState<ConsentText[]>([]);
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  // wait for auth to finish: the texts call needs the token
   useEffect(() => {
+    if (loading || !user) return;
     get<ConsentText[]>("/consent-texts/current")
       .then(setTexts)
       .catch(() => {});
-  }, []);
+  }, [user, loading]);
 
   async function accept() {
     setBusy(true);
