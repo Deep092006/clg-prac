@@ -12,6 +12,7 @@ export interface AuthRequest extends Request {
     sub: string;
     role: string;
     college_id: string | null;
+    company_id: string | null;
     mustChangePassword: boolean;
   };
 }
@@ -47,6 +48,7 @@ export const protect = asyncHandler(
       sub: rows[0].id,
       role: rows[0].role,
       college_id: rows[0].collegeId,
+      company_id: rows[0].companyId,
       mustChangePassword: rows[0].mustChangePassword,
     };
 

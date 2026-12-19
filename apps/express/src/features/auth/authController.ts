@@ -10,6 +10,7 @@ import {
   refreshTokens,
   invitations,
   studentProfiles,
+  companies,
 } from "../../db/schema/index.js";
 import { acceptCurrentConsents } from "../../lib/consents.js";
 import { AppError } from "../../middleware/error.js";
@@ -27,6 +28,7 @@ function userShape(user: typeof users.$inferSelect) {
     full_name: user.fullName,
     role: user.role,
     college_id: user.collegeId,
+    company_id: user.companyId,
     status: user.status,
     must_change_password: user.mustChangePassword,
   };
@@ -389,7 +391,7 @@ export async function me(req: AuthRequest, res: Response) {
 // invite a department or company user
 export async function createInvite(req: AuthRequest, res: Response) {
 
-  const { email, role, college_code } = req.body;
+  const { email, role, college_code, company_id } = req.body;
   const inviter = req.user!;
 
   // department can invite companies only
@@ -421,6 +423,32 @@ export async function createInvite(req: AuthRequest, res: Response) {
     collegeId = collegeRows[0].id;
   }
 
+  // company invites must carry a real company of this college
+  let companyId: string | null = null;
+
+  if (role === "COMPANY") {
+    if (!company_id) {
+      throw new AppError(
+        400,
+        "VALIDATION_ERROR",
+        "company_id is required for company invites",
+      );
+    }
+
+    const companyRows = await db
+      .select()
+      .from(companies)
+      .where(
+        and(eq(companies.id, company_id), eq(companies.collegeId, collegeId!)),
+      );
+
+    if (companyRows.length === 0) {
+      throw new AppError(404, "COMPANY_NOT_FOUND", "Company not found");
+    }
+
+    companyId = companyRows[0].id;
+  }
+
   // already registered in this college?
   const existingRows = await db
     .select()
@@ -437,6 +465,7 @@ export async function createInvite(req: AuthRequest, res: Response) {
     .insert(invitations)
     .values({
       collegeId: collegeId!,
+      companyId,
       email,
       role,
       tokenHash: hashToken(token),
@@ -479,6 +508,7 @@ export async function acceptInvite(req: Request, res: Response) {
     .insert(users)
     .values({
       collegeId: invite.collegeId,
+      companyId: invite.companyId,
       email: invite.email,
       passwordHash: await bcrypt.hash(password, 10),
       fullName: full_name,

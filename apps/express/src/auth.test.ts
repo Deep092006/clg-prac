@@ -345,6 +345,12 @@ describe("super admin and invites", () => {
 
   it("super admin invites company", async () => {
 
+    // company invite needs a real company first
+    const company = await request(app)
+      .post("/api/v1/dept/companies")
+      .set("Authorization", `Bearer ${deptToken}`)
+      .send({ name: `AdminCo ${ts}`, sector: "IT" });
+
     const res = await request(app)
       .post("/api/v1/auth/invitations")
       .set("Authorization", `Bearer ${adminToken}`)
@@ -352,7 +358,7 @@ describe("super admin and invites", () => {
         email: `hr${ts}@company.example`,
         role: "COMPANY",
         college_code: "DEMO",
-        accept_terms: true,
+        company_id: company.body.data.id,
       });
 
     expect(res.status).toBe(201);
@@ -360,10 +366,19 @@ describe("super admin and invites", () => {
 
   it("department invites company", async () => {
 
+    const company = await request(app)
+      .post("/api/v1/dept/companies")
+      .set("Authorization", `Bearer ${deptToken}`)
+      .send({ name: `DeptCo ${ts}`, sector: "IT" });
+
     const res = await request(app)
       .post("/api/v1/auth/invitations")
       .set("Authorization", `Bearer ${deptToken}`)
-      .send({ email: `hr2${ts}@company.example`, role: "COMPANY" });
+      .send({
+        email: `hr2${ts}@company.example`,
+        role: "COMPANY",
+        company_id: company.body.data.id,
+      });
 
     expect(res.status).toBe(201);
   });
@@ -395,10 +410,19 @@ describe("super admin and invites", () => {
 
   it("invite already registered email gives 409", async () => {
 
+    const company = await request(app)
+      .post("/api/v1/dept/companies")
+      .set("Authorization", `Bearer ${deptToken}`)
+      .send({ name: `RegCo ${ts}`, sector: "IT" });
+
     const res = await request(app)
       .post("/api/v1/auth/invitations")
       .set("Authorization", `Bearer ${deptToken}`)
-      .send({ email: studentEmail, role: "COMPANY" });
+      .send({
+        email: studentEmail,
+        role: "COMPANY",
+        company_id: company.body.data.id,
+      });
 
     expect(res.status).toBe(409);
   });

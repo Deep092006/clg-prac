@@ -44,6 +44,7 @@ export const inviteSchema = z.object({
   email: z.string().email(),
   role: z.enum(["COLLEGE_DEPARTMENT", "COMPANY"]),
   college_code: z.string().optional(),
+  company_id: z.string().uuid().optional(),
 });
 export type InviteInput = z.infer<typeof inviteSchema>;
 

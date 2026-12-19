@@ -72,7 +72,9 @@ check "super admin invites dept" 201 "$C"
 # dept signin + invite company
 curl -s -X POST $BASE/auth/signin -H 'Content-Type: application/json' -d '{"email":"dept@demo.edu","password":"Dept@1234"}' > /tmp/resp.json
 DEPT=$(field "d['data']['access_token']")
-C=$(code -X POST $BASE/auth/invitations -H "Authorization: Bearer $DEPT" -H 'Content-Type: application/json' -d "{\"email\":\"hr$TS@company.example\",\"role\":\"COMPANY\"}")
+curl -s -X POST $BASE/dept/companies -H "Authorization: Bearer $DEPT" -H 'Content-Type: application/json' -d "{\"name\":\"CurlAuthCo $TS\",\"sector\":\"IT\"}" > /tmp/resp.json
+CID=$(field "d['data']['id']")
+C=$(code -X POST $BASE/auth/invitations -H "Authorization: Bearer $DEPT" -H 'Content-Type: application/json' -d "{\"email\":\"hr$TS@company.example\",\"role\":\"COMPANY\",\"company_id\":\"$CID\"}")
 check "dept invites company" 201 "$C"
 
 # dept invites dept -> 403
@@ -80,7 +82,7 @@ C=$(code -X POST $BASE/auth/invitations -H "Authorization: Bearer $DEPT" -H 'Con
 check "dept cannot invite dept" 403 "$C"
 
 # student invites -> 403
-C=$(code -X POST $BASE/auth/invitations -H "Authorization: Bearer $AT" -H 'Content-Type: application/json' -d "{\"email\":\"x$TS@company.example\",\"role\":\"COMPANY\"}")
+C=$(code -X POST $BASE/auth/invitations -H "Authorization: Bearer $AT" -H 'Content-Type: application/json' -d "{\"email\":\"x$TS@company.example\",\"role\":\"COMPANY\",\"company_id\":\"$CID\"}")
 check "student cannot invite" 403 "$C"
 
 # accept invite (token from server log)

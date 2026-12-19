@@ -7,8 +7,10 @@ import {
   boolean,
   timestamp,
   uniqueIndex,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { uuidv7 } from "uuidv7";
+import { companies } from "./companies.js";
 
 // one college = one tenant, every user belongs to a college
 export const colleges = pgTable("colleges", {
@@ -27,6 +29,9 @@ export const departments = pgTable(
     id: uuid("id").primaryKey().$defaultFn(() => uuidv7()),
     // super admin has no college, every other role must have one
     collegeId: uuid("college_id").references(() => colleges.id),
+
+    // company users belong to a company, everyone else has null
+    companyId: uuid("company_id").references((): AnyPgColumn => companies.id),
     name: varchar("name", { length: 200 }).notNull(),
     code: varchar("code", { length: 20 }).notNull(),
     isActive: boolean("is_active").notNull().default(true),
@@ -60,6 +65,9 @@ export const users = pgTable(
     id: uuid("id").primaryKey().$defaultFn(() => uuidv7()),
     // super admin has no college, every other role must have one
     collegeId: uuid("college_id").references(() => colleges.id),
+
+    // company users belong to a company, everyone else has null
+    companyId: uuid("company_id").references((): AnyPgColumn => companies.id),
     email: varchar("email", { length: 200 }).notNull(),
 
     // password hash goes to db, never the real password
@@ -118,6 +126,8 @@ export const refreshTokens = pgTable("refresh_tokens", {
 
 // invites for department and company users, only the token hash is stored
 export const invitations = pgTable("invitations", {
+  // company invites carry the company, department invites have null
+  companyId: uuid("company_id").references((): AnyPgColumn => companies.id),
   id: uuid("id").primaryKey().$defaultFn(() => uuidv7()),
   collegeId: uuid("college_id")
     .notNull()

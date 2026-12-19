@@ -11,6 +11,7 @@ import {
   consentTexts,
   consents,
   studentProfiles,
+  companies,
 } from "./schema/index.js";
 
 export async function seed() {
@@ -242,7 +243,29 @@ export async function seed() {
     }
   }
 
-  console.log("Seed done: college, users, consent texts, masters, demo student");
+  // demo companies for drives and curl tests
+  const starterCompanies: [string, string][] = [
+    ["TechNova", "IT"],
+    ["FinEdge", "Finance"],
+  ];
+
+  for (const [name, sector] of starterCompanies) {
+    const existing = await db
+      .select()
+      .from(companies)
+      .where(and(eq(companies.collegeId, college.id), eq(companies.name, name)));
+
+    if (existing.length === 0) {
+      await db.insert(companies).values({
+        collegeId: college.id,
+        name,
+        sector,
+        createdBy: dept.id,
+      });
+    }
+  }
+
+  console.log("Seed done: college, users, consent texts, masters, demo student, companies");
 }
 
 // run directly: npx tsx src/db/seed.ts

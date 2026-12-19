@@ -198,6 +198,14 @@ export async function acceptInvite(req: Request, res: Response) {
   status UNVERIFIED/VERIFIED/REJECTED. Editing a field resets it to UNVERIFIED.
 - student_skills: student_id + skill_id PK, college_id. PUT replaces all.
 
+### companies
+- companies: college_id, name (unique in college), website, sector,
+  created_by. Dept manages via /dept/companies.
+- users.company_id: company users belong to a company, others null.
+- invitations.company_id: COMPANY invites must carry a company of the
+  invite's college (400 without, 404 if wrong college); accept-invite
+  copies it to the user. Department invites keep it null.
+
 ### invitations
 | Column | Type | Notes |
 |---|---|---|
@@ -225,7 +233,9 @@ companies (+ users.company_id link), drives and the rest of the 41 tables.
 1. Eligibility speaks in words — every rule returns a human reason.
 2. Match is a count ("4 of 6 listed skills"), never a percentage.
 3. Match never auto-rejects. Eligibility gates applying; match only informs.
-4. Only verified academics count for eligibility.
+4. Only verified academics count for eligibility. (19 Dec 2026: verification
+   is skipped for now by Deep's call — entered profile values count until
+   the verification plan lands and the engine flag flips.)
 5. Deadlines are backend truth, shown in IST with relative time.
 6. Apply is idempotent and snapshotted.
 7. Consent gates sharing (company views, resume downloads, exports).
