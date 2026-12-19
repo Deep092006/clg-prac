@@ -3,7 +3,10 @@ import { promises as fs } from "fs";
 import path from "path";
 import { uuidv7 } from "uuidv7";
 
-const uploadDir = path.join(process.cwd(), "uploads");
+// vercel only allows writing to /tmp (ephemeral until ImageKit lands)
+const uploadDir = process.env.VERCEL
+  ? "/tmp/uploads"
+  : path.join(process.cwd(), "uploads");
 
 // save bytes, return the stored name
 export async function saveFile(buffer: Buffer, originalName: string) {

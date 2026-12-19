@@ -48,6 +48,7 @@ async function issueTokens(user: typeof users.$inferSelect, res: Response) {
   res.cookie("refresh_token", refreshToken, {
     httpOnly: true,
     sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
     path: "/api/v1/auth",
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
