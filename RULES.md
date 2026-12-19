@@ -225,8 +225,9 @@ Roles and invites:
 - COLLEGE_DEPARTMENT: invites COMPANY only.
 - Nobody creates a SUPER_ADMIN through the API.
 
-Coming next (per blueprint): consent_texts, consents, student_profiles,
-companies (+ users.company_id link), drives and the rest of the 41 tables.
+Done since: consent_texts, consents, student_profiles, companies
+(+ users.company_id link). Coming next (Phase 2-4 plan): drives +
+eligibility/match engines (P2.2 onwards).
 
 ## 7. Business rules (never break)
 
