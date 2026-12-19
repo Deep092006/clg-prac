@@ -157,6 +157,15 @@ export async function acceptInvite(req: Request, res: Response) {
 | used_at | timestamptz | one-time use |
 | created_at | timestamptz | |
 
+### departments
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | uuidv7 |
+| college_id | uuid FK → colleges | tenancy |
+| name | varchar(200) | department name |
+| code | varchar(20) | unique with college_id |
+| created_at | timestamptz | |
+
 Coming next (per blueprint): refresh_tokens, invitations, consent_texts, consents,
 student_profiles, companies (+ users.company_id link), drives and the rest of the 41 tables.
 

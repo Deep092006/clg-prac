@@ -21,6 +21,26 @@ export const colleges = pgTable("colleges", {
     .notNull(),
 });
 
+// departments inside a college, students belong to one department
+export const departments = pgTable(
+  "departments",
+  {
+    id: uuid("id").primaryKey().$defaultFn(() => uuidv7()),
+    collegeId: uuid("college_id")
+      .notNull()
+      .references(() => colleges.id),
+    name: varchar("name", { length: 200 }).notNull(),
+    code: varchar("code", { length: 20 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    // department code is unique inside one college
+    uniqueIndex("departments_college_code_unique").on(t.collegeId, t.code),
+  ],
+);
+
 // only 3 roles in the whole product
 export const userRole = pgEnum("user_role", [
   "STUDENT",
