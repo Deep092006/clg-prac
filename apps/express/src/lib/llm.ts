@@ -68,6 +68,34 @@ export function getChatModel(): BaseChatModel {
       );
   }
 
+  if (provider === "fake" && process.env.LLM_FAKE_SCRIPT === "ats-checker") {
+
+    return fakeModel()
+      .respondWithTools([
+        {
+          name: "save_report",
+          args: {
+            verdict: "Decent fresher resume. Projects are relevant but bullets lack results.",
+            topFixes: [
+              "Add numbers to project bullets",
+              "Add the missing SQL skill evidence",
+              "Move skills above education",
+            ],
+            weakBullets: [
+              {
+                original: "Worked on backend of placement platform",
+                better: "Built Express and PostgreSQL backend for a campus placement platform used by [add number] students",
+                why: "Action verb plus stack plus scale placeholder",
+              },
+            ],
+            missingKeywords: ["REST APIs", "SQL"],
+            roleFitNotes: ["Backend role fit is good", "No testing keywords found"],
+          },
+        },
+      ])
+      .respond(new AIMessage("Report ready."));
+  }
+
   if (provider === "fake") {
 
     return fakeModel()

@@ -140,6 +140,19 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
         </div>
       )}
 
+      <div className="card mt-4 flex flex-wrap items-center gap-3">
+        <div>
+          <p className="font-bold">Resume fit check</p>
+          <p className="text-sm text-muted">
+            Dekho tumhara resume is role ke against kaisa khada hai — score,
+            missing skills aur bullet fixes ke saath.
+          </p>
+        </div>
+        <Link href="/student/ats-checker" className="btn btn-primary ml-auto">
+          ATS check karo →
+        </Link>
+      </div>
+
       {/* eligibility in words */}
       <div className="card mt-4">
         <h2 className="text-lg font-bold">Your eligibility</h2>
