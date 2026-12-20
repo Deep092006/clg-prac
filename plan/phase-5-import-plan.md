@@ -20,7 +20,7 @@ welcome email as backup. AI Import Agent: LLM suggests mapping only, never write
 - Confirm twice = 400 already confirmed. Partial failures stay as row errors, valid rows still import.
 - Tests: confirm creates users who can sign in with temp password; forced change gate hits; credentials download once; audit log written.
 
-### 5.3 Round results import
+### 5.3 Round results import — DONE 20 Dec (03e7025)
 - `POST /dept/imports/rounds/:roundId/preview` + confirm, same engine. Columns: roll_number or email, result PASS/FAIL/ABSENT, score optional.
 - Applies results exactly like manual marking (PASS → IN_ROUNDS, FAIL → REJECTED, ABSENT correctable).
 - Tests: import PASS/FAIL moves statuses; unknown roll = error row; re-import same round updates result.
@@ -41,3 +41,8 @@ welcome email as backup. AI Import Agent: LLM suggests mapping only, never write
 ## Changes after Deep's review (20 Dec)
 - Manual column mapping added: parse endpoint + mapping screen when required columns are missing; "Adjust column mapping" on preview.
 - 10th/12th percent removed from import completely (template, parsing, validation, confirm). Profile fields stay for students to fill themselves.
+
+## Phase 5 complete (20 Dec 2026)
+All steps live in production: 5.1 preview, 5.2 confirm, 5.3 round results, 5.4 dept UI.
+GitHub main = 03e7025. Tests: imports 22/22, curl-imports 30/30.
+Next: Phase 6 — Prepare hub, resume builder, AI Import Agent.
