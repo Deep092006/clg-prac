@@ -208,6 +208,7 @@ export function buildStudyPlanAgent(model: BaseChatModel, checkpointer: any) {
       initialDelayMs: 6000,
       backoffFactor: 2,
       retryOn: () => true,
+      onFailure: "error",
     }),
   ];
 

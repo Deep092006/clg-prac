@@ -119,13 +119,21 @@ async function runAgentTurn(
 
   try {
 
-    await agent.invoke(
+    const result: any = await agent.invoke(
       { messages: [{ role: "user", content: text }] },
       {
         configurable: { thread_id: `plan-${plan.id}` },
         context: { planId: plan.id, studentId, collegeId },
       },
     );
+
+    // some failures come back as a message instead of throwing
+    const last = result?.messages?.[result.messages.length - 1];
+    const lastText = typeof last?.content === "string" ? last.content : "";
+
+    if (lastText.startsWith("Model call failed")) {
+      throw new Error("model failed");
+    }
   } catch {
 
     // free-tier rate limits land here; keep raw model errors away from students
