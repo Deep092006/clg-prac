@@ -1,17 +1,9 @@
-// resume interview agent: langgraph controls the flow, tools write the draft
-import {
-  StateGraph,
-  Annotation,
-  messagesStateReducer,
-  START,
-  END,
-  MemorySaver,
-} from "@langchain/langgraph";
-import { ToolNode } from "@langchain/langgraph/prebuilt";
+// resume interview agent: langchain createagent core, ollama model, tools write the draft
+import { createAgent, dynamicSystemPromptMiddleware } from "langchain";
+import { MemorySaver } from "@langchain/langgraph";
 import { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";
-import { SystemMessage } from "@langchain/core/messages";
-import type { BaseMessage } from "@langchain/core/messages";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import { z } from "zod";
 import { eq, asc } from "drizzle-orm";
 import db from "../../db/index.js";
 import {
@@ -22,12 +14,12 @@ import {
 import { getChatModel } from "../../lib/llm.js";
 import { resumeTools } from "./tools.js";
 
-const AgentState = Annotation.Root({
-  messages: Annotation<BaseMessage[]>({
-    reducer: messagesStateReducer,
-    default: () => [],
-  }),
+const contextSchema = z.object({
+  draftId: z.string(),
+  studentId: z.string(),
 });
+
+type AgentContext = z.infer<typeof contextSchema>;
 
 // the interviewer rules, rebuilt every turn with live draft state
 async function buildSystemPrompt(draftId: string, studentId: string) {
@@ -73,63 +65,38 @@ async function buildSystemPrompt(draftId: string, studentId: string) {
   ].join("\n");
 }
 
-// build the graph; tests pass a fake model and memory checkpointer
-export function buildResumeGraph(model: BaseChatModel, checkpointer: any) {
+// build the agent; tests pass a fake model and memory checkpointer
+export function buildResumeAgent(model: BaseChatModel, checkpointer: any) {
 
-  const modelWithTools = model.bindTools!(resumeTools);
-
-  // agent node: think, maybe call tools, or ask the next question
-  async function agentNode(state: typeof AgentState.State, config: any) {
-
-    const systemPrompt = await buildSystemPrompt(
-      config.configurable.draftId,
-      config.configurable.studentId,
-    );
-
-    const response = await modelWithTools.invoke([
-      new SystemMessage(systemPrompt),
-      ...state.messages,
-    ]);
-
-    return { messages: [response] };
-  }
-
-  // after the agent: tools if it asked for them, else wait for the student
-  function routeAfterAgent(state: typeof AgentState.State) {
-
-    const last = state.messages[state.messages.length - 1] as any;
-
-    if (last?.tool_calls?.length > 0) {
-      return "tools";
-    }
-
-    return END;
-  }
-
-  const graph = new StateGraph(AgentState)
-    .addNode("agent", agentNode)
-    .addNode("tools", new ToolNode(resumeTools))
-    .addEdge(START, "agent")
-    .addConditionalEdges("agent", routeAfterAgent)
-    .addEdge("tools", "agent");
-
-  return graph.compile({ checkpointer });
+  return createAgent({
+    model,
+    tools: resumeTools,
+    checkpointer,
+    contextSchema,
+    middleware: [
+      dynamicSystemPromptMiddleware<AgentContext>(async (_state, runtime) =>
+        buildSystemPrompt(runtime.context.draftId, runtime.context.studentId),
+      ),
+    ],
+  });
 }
 
-let cachedGraph: ReturnType<typeof buildResumeGraph> | null = null;
+let cachedAgent: ReturnType<typeof buildResumeAgent> | null = null;
+let cachedCheckpointer: any = null;
 let checkpointerReady = false;
 
-// production graph: postgres checkpointer on neon, model from env
-export async function getResumeGraph() {
+// production agent: postgres checkpointer on neon, ollama model from env
+export async function getResumeAgent() {
 
-  if (cachedGraph) {
-    return cachedGraph;
+  if (cachedAgent) {
+    return cachedAgent;
   }
 
   if (process.env.CHECKPOINTER === "memory") {
 
-    cachedGraph = buildResumeGraph(getChatModel(), new MemorySaver());
-    return cachedGraph;
+    cachedCheckpointer = new MemorySaver();
+    cachedAgent = buildResumeAgent(getChatModel(), cachedCheckpointer);
+    return cachedAgent;
   }
 
   const checkpointer = PostgresSaver.fromConnString(process.env.DATABASE_URL!);
@@ -139,6 +106,27 @@ export async function getResumeGraph() {
     checkpointerReady = true;
   }
 
-  cachedGraph = buildResumeGraph(getChatModel(), checkpointer);
-  return cachedGraph;
+  cachedCheckpointer = checkpointer;
+  cachedAgent = buildResumeAgent(getChatModel(), checkpointer);
+  return cachedAgent;
+}
+
+// chat history lives in the checkpoint, read it back for the ui
+export async function getThreadMessages(draftId: string) {
+
+  await getResumeAgent();
+
+  const tuple = await cachedCheckpointer.getTuple({
+    configurable: { thread_id: draftId },
+  });
+
+  const messages = tuple?.checkpoint?.channel_values?.messages ?? [];
+
+  return messages
+    .filter((m: any) => m.getType() === "human" || m.getType() === "ai")
+    .map((m: any) => ({
+      role: m.getType() === "human" ? "student" : "agent",
+      text: typeof m.content === "string" ? m.content : "",
+    }))
+    .filter((m: any) => m.text !== "");
 }

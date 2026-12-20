@@ -1,5 +1,7 @@
 // tools the resume agent can call: the model asks, our code writes
-import { tool } from "@langchain/core/tools";
+import { tool, type ToolRuntime } from "@langchain/core/tools";
+
+type AgentContext = { draftId: string; studentId: string };
 import { z } from "zod";
 import { eq, and } from "drizzle-orm";
 import db from "../../db/index.js";
@@ -16,9 +18,9 @@ const sectionType = z.enum([
 
 // save or replace one section's bullets
 export const saveBullets = tool(
-  async (input, config) => {
+  async (input, runtime: ToolRuntime<unknown, AgentContext>) => {
 
-    const draftId = config.configurable?.draftId as string;
+    const draftId = runtime.context.draftId;
 
     const existing = await db
       .select()
@@ -68,9 +70,9 @@ export const saveBullets = tool(
 
 // mark a section finished
 export const markSectionDone = tool(
-  async (input, config) => {
+  async (input, runtime: ToolRuntime<unknown, AgentContext>) => {
 
-    const draftId = config.configurable?.draftId as string;
+    const draftId = runtime.context.draftId;
 
     await db
       .update(resumeSections)
@@ -93,9 +95,9 @@ export const markSectionDone = tool(
 
 // all sections done, resume is ready for pdf
 export const finishResume = tool(
-  async (_input, config) => {
+  async (_input, runtime: ToolRuntime<unknown, AgentContext>) => {
 
-    const draftId = config.configurable?.draftId as string;
+    const draftId = runtime.context.draftId;
 
     await db
       .update(resumeDrafts)

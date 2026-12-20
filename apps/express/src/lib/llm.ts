@@ -1,11 +1,10 @@
-// chat model switch: one place decides which provider runs the agents
+// chat model: ollama everywhere, cloud or local, fake for tests
 import { ChatOllama } from "@langchain/ollama";
-import { ChatOpenAI } from "@langchain/openai";
 import { fakeModel } from "langchain";
 import { AIMessage } from "@langchain/core/messages";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 
-// provider comes from env: ollama-cloud, ollama-local, gemini, fake
+// provider from env: ollama-cloud, ollama-local, fake
 export function getChatModel(): BaseChatModel {
 
   const provider = process.env.LLM_PROVIDER ?? "ollama-local";
@@ -33,25 +32,13 @@ export function getChatModel(): BaseChatModel {
       .respond(new AIMessage("Saved your project. What skills did you use in it?"));
   }
 
-  // ollama cloud speaks the openai api shape
+  // ollama cloud: same chatollama, hosted endpoint plus api key header
   if (provider === "ollama-cloud") {
 
-    return new ChatOpenAI({
+    return new ChatOllama({
       model: modelName,
-      apiKey: process.env.OLLAMA_API_KEY,
-      configuration: { baseURL: "https://ollama.com/v1" },
-    });
-  }
-
-  // gemini also has an openai-compatible endpoint
-  if (provider === "gemini") {
-
-    return new ChatOpenAI({
-      model: modelName,
-      apiKey: process.env.GEMINI_API_KEY,
-      configuration: {
-        baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/",
-      },
+      baseUrl: "https://ollama.com",
+      headers: { Authorization: `Bearer ${process.env.OLLAMA_API_KEY}` },
     });
   }
 

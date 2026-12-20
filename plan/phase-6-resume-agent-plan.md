@@ -2,7 +2,7 @@
 
 ## Locks (Deep, 20 Dec 2026)
 1. Agent style: B — free conversation agent (LLM decides next question; section checklist inside prompt).
-2. Framework: LangGraph + tools (graph controls flow, tools write to DB). No Mem0.
+2. Framework: LangChain createAgent core + tools (Deep lock 20 Dec 10:19 IST: 'use langchain as core and in that use ollama as model'). Model: ChatOllama native — cloud via baseUrl https://ollama.com + API key header, local default. No Mem0.
 3. Memory: LangGraph Postgres checkpointer (Neon) + resume draft tables in our DB.
 4. Model: env-switch — Ollama local (dev) / Ollama Cloud API / Gemini (prod). Key via secure vault, never chat.
 5. UI: left chat, right live resume; student can edit sections directly. Editor: TipTap (open source). PDF: @react-pdf/renderer.

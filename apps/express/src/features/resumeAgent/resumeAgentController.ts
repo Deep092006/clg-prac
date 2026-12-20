@@ -5,7 +5,7 @@ import db from "../../db/index.js";
 import { resumeDrafts, resumeSections } from "../../db/schema/index.js";
 import { AppError } from "../../middleware/error.js";
 import type { AuthRequest } from "../../middleware/auth.js";
-import { getResumeGraph } from "./agent.js";
+import { getResumeAgent, getThreadMessages } from "./agent.js";
 
 // draft must exist and belong to this student, else 404
 async function getOwnDraft(studentId: string, draftId: string) {
@@ -35,18 +35,7 @@ async function draftView(studentId: string, draftId: string) {
     .where(eq(resumeSections.draftId, draftId))
     .orderBy(asc(resumeSections.sortOrder));
 
-  const graph = await getResumeGraph();
-  const state = await graph.getState({
-    configurable: { thread_id: draftId },
-  });
-
-  const messages = (state.values.messages ?? [])
-    .filter((m: any) => m.getType() === "human" || m.getType() === "ai")
-    .map((m: any) => ({
-      role: m.getType() === "human" ? "student" : "agent",
-      text: typeof m.content === "string" ? m.content : "",
-    }))
-    .filter((m: any) => m.text !== "");
+  const messages = await getThreadMessages(draftId);
 
   return { draft, sections, messages };
 }
@@ -54,11 +43,14 @@ async function draftView(studentId: string, draftId: string) {
 // run one agent turn for this draft
 async function runTurn(studentId: string, draftId: string, text: string) {
 
-  const graph = await getResumeGraph();
+  const agent = await getResumeAgent();
 
-  await graph.invoke(
+  await agent.invoke(
     { messages: [new HumanMessage(text)] },
-    { configurable: { thread_id: draftId, draftId, studentId } },
+    {
+      configurable: { thread_id: draftId },
+      context: { draftId, studentId },
+    },
   );
 }
 
