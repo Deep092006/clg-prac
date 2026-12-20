@@ -170,6 +170,7 @@ async function buildSystemPrompt(planId: string, studentId: string, collegeId: s
     "- When the student asks to change one day, call replace_day for that day only. When they ask to add something, call add_task.",
     "- The student may write in Hinglish. Reply in simple language, short lines.",
     "- Never change days the student did not ask about.",
+    "- Never mention resource ids or any internal ids in your replies. Refer to resources by their title only.",
     "",
     "Resource catalog (use these ids):",
     catalog.join("\n"),

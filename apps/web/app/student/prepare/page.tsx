@@ -207,6 +207,18 @@ export default function PreparePage() {
         subtitle="Skill gaps first, then the full resource library. Tick things off as you finish them."
       />
 
+      <div className="card mb-4 flex flex-wrap items-center gap-3">
+        <div>
+          <p className="font-bold">AI Study Plan</p>
+          <p className="text-sm text-muted">
+            Deadline aur gaps dekh kar day-by-day plan — chat me refine bhi hota hai.
+          </p>
+        </div>
+        <Link href="/student/study-plan" className="btn btn-primary ml-auto">
+          Mera study plan →
+        </Link>
+      </div>
+
       <div className="card mb-6">
         <p className="font-bold">
           Overall progress — {totalDone} of {library.resources.length} resources done
