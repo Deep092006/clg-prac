@@ -201,7 +201,14 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
               <div
                 key={r.rule}
                 className="flex items-center gap-3 rounded-xl px-3 py-2"
-                style={{ background: r.passed ? "#E9F9EE" : "#FDECEC" }}
+                style={{
+                  background: r.passed
+                    ? "var(--color-success-muted, #E9F9EE)"
+                    : "var(--color-error-muted, #FDECEC)",
+                  color: r.passed
+                    ? "var(--color-on-success-muted, #14532D)"
+                    : "var(--color-on-error-muted, #7A271A)",
+                }}
               >
                 <span
                   aria-hidden
