@@ -180,3 +180,21 @@ body {
   .pp-rise, .pp-pop, .pp-confetti { animation: none; }
   .pp-lift { transition: none; }
 }
+
+/* primary button labels must stay readable on dark accents (theme layer loses to base classes) */
+[data-style="notebook"] .astryx-button[data-variant="primary"],
+[data-style="editorial"] .astryx-button[data-variant="primary"] {
+  color: #ffffff;
+}
+[data-style="bento"] .astryx-button[data-variant="primary"],
+[data-style="pop"] .astryx-button[data-variant="primary"] {
+  color: #ffffff;
+}
+[data-style="luxe"] .astryx-button[data-variant="primary"] {
+  color: #1c1917;
+}
+[data-style="kinetic"] .astryx-button[data-variant="primary"],
+[data-style="brutal"] .astryx-button[data-variant="primary"],
+[data-style="glass"] .astryx-button[data-variant="primary"] {
+  color: #ffffff;
+}

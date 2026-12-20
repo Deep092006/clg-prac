@@ -2,17 +2,21 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { get } from "@/lib/api";
-import { DriveSummary, packageText } from "@/lib/types";
-import { EligibleBadge, EmptyState, Loading } from "@/components/astryx-ui";
-import { CompanyTile, SkillDots } from "@/components/vibe";
-import { Badge } from "@astryxdesign/core/Badge";
-import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Text } from "@astryxdesign/core/Text";
-import { TextInput } from "@astryxdesign/core/TextInput";
+import { DriveSummary } from "@/lib/types";
+import { Loading } from "@/components/astryx-ui";
+import { useDesignStyle } from "@/components/style-context";
+import { DrivesViewProps } from "@/components/styles/types";
+import { DrivesFresh } from "@/components/styles/drives-fresh";
+import { DrivesEditorial } from "@/components/styles/drives-editorial";
+import { DrivesConsole } from "@/components/styles/drives-console";
+import { DrivesNotebook } from "@/components/styles/drives-notebook";
+import { DrivesBento } from "@/components/styles/drives-bento";
+import { DrivesKinetic } from "@/components/styles/drives-kinetic";
+import { DrivesBrutal } from "@/components/styles/drives-brutal";
+import { DrivesGlass } from "@/components/styles/drives-glass";
+import { DrivesLuxe } from "@/components/styles/drives-luxe";
+import { DrivesPop } from "@/components/styles/drives-pop";
 
 // "3 days left" -> rough hours, so we can group drives and warn early
 function hoursLeft(timeLeft: string) {
@@ -30,6 +34,7 @@ function isClosed(drive: DriveSummary) {
 }
 
 export default function StudentDrives() {
+  const style = useDesignStyle();
   const [drives, setDrives] = useState<DriveSummary[] | null>(null);
   const [filter, setFilter] = useState<"all" | "eligible" | "closing">("all");
   const [search, setSearch] = useState("");
@@ -82,143 +87,24 @@ export default function StudentDrives() {
 
   const eligibleCount = drives.filter((d) => d.eligible && !isClosed(d)).length;
 
-  function driveCard(d: DriveSummary) {
-    const hours = hoursLeft(d.time_left);
-    const urgent = hours !== null && hours < 48;
+  const props: DrivesViewProps = {
+    groups,
+    visibleCount: visible.length,
+    eligibleCount,
+    filter,
+    setFilter,
+    search,
+    setSearch,
+  };
 
-    return (
-      <Link key={d.id} href={`/student/drives/${d.id}`} className="block">
-        <Card padding={5}>
-          <div className="pp-lift">
-            <div className="flex items-start gap-4">
-              <CompanyTile name={d.company.name} size={52} />
-              <div className="min-w-0 flex-1">
-                <Heading level={3}>{d.role_title}</Heading>
-                <Text type="supporting" color="secondary" display="block">
-                  {d.company.name} · {d.title}
-                </Text>
-              </div>
-              <EligibleBadge eligible={d.eligible} />
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-              {d.package_min_lpa !== null && (
-                <span className="text-base font-bold" style={{ color: "#B34A00" }}>
-                  {packageText(d.package_min_lpa, d.package_max_lpa)}
-                </span>
-              )}
-              <Text type="supporting" color="secondary">
-                {d.work_mode}
-                {d.location ? ` · ${d.location}` : ""}
-              </Text>
-              <SkillDots matched={d.match.matched} total={d.match.total} />
-            </div>
-
-            <div
-              className="mt-4 flex items-center justify-between gap-2 border-t pt-3"
-              style={{ borderColor: "var(--color-border)" }}
-            >
-              <Text type="supporting" color="secondary">
-                {isClosed(d) ? `Closed · ${d.deadline_ist}` : `Apply by ${d.deadline_ist}`}
-              </Text>
-              {!isClosed(d) && (
-                <Badge
-                  variant={urgent ? "error" : hours !== null && hours <= 24 * 7 ? "warning" : "neutral"}
-                  label={urgent ? `${d.time_left} — don't wait` : d.time_left}
-                />
-              )}
-            </div>
-          </div>
-        </Card>
-      </Link>
-    );
-  }
-
-  return (
-    <div>
-      <div className="pp-rise">
-        <Heading level={1}>Company drives</Heading>
-        <Text type="supporting" color="secondary" display="block">
-          {eligibleCount > 0
-            ? `${eligibleCount} drive${eligibleCount > 1 ? "s" : ""} match your profile right now. Start with the ones closing soonest.`
-            : "Companies hiring from your college. Complete your profile to unlock matches."}
-        </Text>
-      </div>
-
-      <div className="pp-rise pp-rise-1 mb-6 mt-5 flex flex-wrap items-center gap-3">
-        <div className="w-full max-w-xs">
-          <TextInput
-            label="Search drives"
-            isLabelHidden
-            type="search"
-            placeholder="Search company or role…"
-            value={search}
-            onChange={(value) => setSearch(value)}
-          />
-        </div>
-        <div className="flex gap-2">
-          {(
-            [
-              ["all", "All"],
-              ["eligible", "Eligible for me"],
-              ["closing", "Open"],
-            ] as const
-          ).map(([key, label]) => (
-            <Button
-              key={key}
-              label={label}
-              size="sm"
-              variant={filter === key ? "primary" : "ghost"}
-              onClick={() => setFilter(key)}
-            />
-          ))}
-        </div>
-      </div>
-
-      {visible.length === 0 ? (
-        <EmptyState
-          title="No drives here yet"
-          hint="Try a different filter. New drives appear the moment your placement cell publishes them — and your profile decides which ones match you."
-          actionLabel="Complete your profile"
-          actionHref="/student/profile"
-        />
-      ) : (
-        <div className="space-y-8">
-          {groups.closingSoon.length > 0 && (
-            <section className="pp-rise pp-rise-2 rounded-3xl p-4 sm:p-5" style={{ background: "#FFF3E8" }}>
-              <div className="flex flex-wrap items-baseline gap-3">
-                <Heading level={2}>Closing soon</Heading>
-                <Text type="supporting" style={{ color: "#B34A00" }}>
-                  These won't wait. Apply today, polish tomorrow.
-                </Text>
-              </div>
-              <div className="mt-4 grid gap-4 md:grid-cols-2">
-                {groups.closingSoon.map(driveCard)}
-              </div>
-            </section>
-          )}
-
-          {groups.open.length > 0 && (
-            <section className="pp-rise pp-rise-3">
-              <Heading level={2}>Open for you</Heading>
-              <div className="mt-4 grid gap-4 md:grid-cols-2">
-                {groups.open.map(driveCard)}
-              </div>
-            </section>
-          )}
-
-          {groups.closed.length > 0 && (
-            <details>
-              <summary className="cursor-pointer">
-                <Heading level={2}>Closed ({groups.closed.length})</Heading>
-              </summary>
-              <div className="mt-4 grid gap-4 opacity-70 md:grid-cols-2">
-                {groups.closed.map(driveCard)}
-              </div>
-            </details>
-          )}
-        </div>
-      )}
-    </div>
-  );
+  if (style === "editorial") return <DrivesEditorial {...props} />;
+  if (style === "console") return <DrivesConsole {...props} />;
+  if (style === "notebook") return <DrivesNotebook {...props} />;
+  if (style === "bento") return <DrivesBento {...props} />;
+  if (style === "luxe") return <DrivesLuxe {...props} />;
+  if (style === "pop") return <DrivesPop {...props} />;
+  if (style === "kinetic") return <DrivesKinetic {...props} />;
+  if (style === "brutal") return <DrivesBrutal {...props} />;
+  if (style === "glass") return <DrivesGlass {...props} />;
+  return <DrivesFresh {...props} />;
 }

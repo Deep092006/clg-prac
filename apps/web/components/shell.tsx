@@ -24,6 +24,10 @@ import { IconButton } from "@astryxdesign/core/IconButton";
 import { Theme } from "@astryxdesign/core/theme";
 import { freshSidebarTheme } from "../themes/fresh-sidebar.js";
 import "../themes/fresh-sidebar.css";
+import { consoleSidebarTheme } from "../themes/console-sidebar.js";
+import { luxeTheme } from "../themes/luxe.js";
+import "../themes/console-sidebar.css";
+import { useDesignStyle } from "./style-context";
 
 import {
   Bell,
@@ -126,6 +130,7 @@ export function Shell({
   }
 
   const nav = navFor(role);
+  const designStyle = useDesignStyle();
 
   // student layout: astryx app shell with grouped side navigation
   if (role === "STUDENT") {
@@ -214,14 +219,29 @@ export function Shell({
       />
     );
 
-    // midnight sidebar region
-    const themedSideNav = (
-      <Theme theme={freshSidebarTheme} mode="dark">
-        <div className="h-full" style={{ background: "#141B34" }}>
-          {sideNav}
-        </div>
-      </Theme>
-    );
+    // dark sidebar region for fresh (midnight) and console (near-black)
+    const themedSideNav =
+      designStyle === "fresh" ? (
+        <Theme theme={freshSidebarTheme} mode="dark">
+          <div className="h-full" style={{ background: "#141B34" }}>
+            {sideNav}
+          </div>
+        </Theme>
+      ) : designStyle === "luxe" ? (
+        <Theme theme={luxeTheme} mode="dark">
+          <div className="h-full" style={{ background: "#141110" }}>
+            {sideNav}
+          </div>
+        </Theme>
+      ) : designStyle === "console" ? (
+        <Theme theme={consoleSidebarTheme} mode="dark">
+          <div className="h-full" style={{ background: "#0F0F0F" }}>
+            {sideNav}
+          </div>
+        </Theme>
+      ) : (
+        sideNav
+      );
 
     return (
       <AppShell sideNav={themedSideNav} topNav={topNav} contentPadding={0}>
