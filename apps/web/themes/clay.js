@@ -177,14 +177,14 @@ export const clayTheme = {
     "--color-background-muted": "light-dark(#E9E4FF, #292140)",
     "--color-background-inverted": "light-dark(#1b1b1b, #ffffff)",
     "--color-background-error-inverted": "light-dark(#af1320, #be4e49)",
-    "--color-accent": "light-dark(#7C5CFC, #A78BFA)",
+    "--color-accent": "light-dark(#6A45E8, #A78BFA)",
     "--color-accent-muted": "light-dark(#EAE4FF, #2A1F4D)",
     "--color-neutral": "light-dark(#0000000F, #ffffff1A)",
     "--color-overlay": "light-dark(#00000080, #000000CC)",
     "--color-overlay-hover": "light-dark(#0000000D, #ffffff0D)",
     "--color-overlay-pressed": "light-dark(#0000001A, #ffffff1A)",
     "--color-text-primary": "light-dark(#2B2145, #EFEAFF)",
-    "--color-text-secondary": "light-dark(#7A6FA3, #B4A8D9)",
+    "--color-text-secondary": "light-dark(#655691, #B4A8D9)",
     "--color-text-disabled": "light-dark(#919191, #525252)",
     "--color-text-accent": "light-dark(#6A45E8, #A78BFA)",
     "--color-on-dark": "#ffffff",
@@ -276,7 +276,7 @@ export const clayTheme = {
     "--shadow-inset-success": "inset 0px 0px 0px 2px #2f7d334D",
     "--shadow-inset-warning": "inset 0px 0px 0px 2px #f8d36a4D",
     "--shadow-inset-error": "inset 0px 0px 0px 2px #de47454D",
-    "--focus-outline-color": "light-dark(#7C5CFC, #A78BFA)"
+    "--focus-outline-color": "light-dark(#6A45E8, #A78BFA)"
   },
   localTokens: {
     "--astryx-theme-neutral-color-status-fill-accent": "light-dark(#0074e2, #6d9cfe)"

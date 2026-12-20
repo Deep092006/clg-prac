@@ -8,6 +8,7 @@ import { DriveSummary, packageText } from "@/lib/types";
 import { EligibleBadge, Loading, StatusBadge } from "@/components/astryx-ui";
 import { Celebration, CompanyTile, SkillDots } from "@/components/vibe";
 import { useToast } from "@/components/toast";
+import { useDesignStyle } from "@/components/style-context";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -30,6 +31,8 @@ function hoursLeft(timeLeft: string) {
 export default function DriveDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const toast = useToast();
+  const style = useDesignStyle();
+  const isClay = style === "clay";
   const [drive, setDrive] = useState<DriveSummary | null>(null);
   const [showConsent, setShowConsent] = useState(false);
   const [agreed, setAgreed] = useState(false);
@@ -85,21 +88,37 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
     <div>
       <Button label="← All drives" variant="ghost" size="sm" href="/student/drives" as={Link} />
 
-      {/* company hero */}
+      {/* company hero: clay gets a soft lavender hero, other styles keep the midnight one */}
       <section
         className="pp-rise relative mt-4 overflow-hidden rounded-3xl p-6 sm:p-8"
-        style={{
-          background:
-            "radial-gradient(520px 280px at 92% -40px, rgba(255,122,26,0.30), transparent 65%), #141B34",
-        }}
+        style={
+          isClay
+            ? {
+                background:
+                  "radial-gradient(520px 280px at 92% -40px, rgba(255,181,158,0.55), transparent 65%), radial-gradient(420px 240px at -40px 110%, rgba(155,232,200,0.45), transparent 65%), #EAE4FF",
+                boxShadow:
+                  "inset 6px 6px 12px rgba(255,255,255,0.7), inset -6px -6px 12px rgba(43,33,69,0.08), 12px 16px 24px rgba(90,70,180,0.18)",
+              }
+            : {
+                background:
+                  "radial-gradient(520px 280px at 92% -40px, rgba(255,122,26,0.30), transparent 65%), #141B34",
+              }
+        }
       >
         <div className="flex flex-wrap items-start gap-5">
           <CompanyTile name={drive.company.name} size={72} />
           <div className="min-w-[240px] flex-1">
-            <h1 className="text-3xl font-bold leading-tight sm:text-4xl" style={{ color: "#FFFFFF" }}>
+            <h1
+              className="text-3xl font-bold leading-tight sm:text-4xl"
+              style={
+                isClay
+                  ? { color: "#2B2145", fontFamily: "var(--font-fredoka), sans-serif", fontWeight: 600 }
+                  : { color: "#FFFFFF" }
+              }
+            >
               {drive.company.name}
             </h1>
-            <p className="mt-1 text-base" style={{ color: "#C7CEE2" }}>
+            <p className="mt-1 text-base" style={{ color: isClay ? "#655691" : "#C7CEE2" }}>
               {drive.role_title} · {drive.title}
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -113,7 +132,7 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
                 />
               )}
               {drive.package_min_lpa !== null && (
-                <span className="text-lg font-bold" style={{ color: "#FFB37A" }}>
+                <span className="text-lg font-bold" style={{ color: isClay ? "#5F3FE0" : "#FFB37A" }}>
                   {packageText(drive.package_min_lpa, drive.package_max_lpa)}
                 </span>
               )}

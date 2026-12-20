@@ -10,8 +10,8 @@ import { HomeViewProps } from "./types";
 // clay palette
 const C = {
   ink: "#2B2145",
-  muted: "#7A6FA3",
-  violet: "#7C5CFC",
+  muted: "#655691",
+  violet: "#6A45E8",
   violetDeep: "#5F3FE0",
   peach: "#FFB59E",
   mint: "#9BE8C8",
