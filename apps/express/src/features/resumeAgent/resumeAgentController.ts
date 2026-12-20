@@ -2,7 +2,18 @@
 import { HumanMessage } from "@langchain/core/messages";
 import { eq, and, asc } from "drizzle-orm";
 import db from "../../db/index.js";
-import { resumeDrafts, resumeSections } from "../../db/schema/index.js";
+import {
+  resumeDrafts,
+  resumeSections,
+  files,
+  resumes,
+} from "../../db/schema/index.js";
+import { saveFile } from "../../lib/storage.js";
+import {
+  generateResumePdf,
+  resumePlainText,
+  type ResumeTemplate,
+} from "../../lib/resumePdf.js";
 import { AppError } from "../../middleware/error.js";
 import type { AuthRequest } from "../../middleware/auth.js";
 import { getResumeAgent, getThreadMessages, getStudentContext } from "./agent.js";
@@ -37,7 +48,19 @@ async function draftView(studentId: string, draftId: string) {
 
   const messages = await getThreadMessages(draftId);
 
-  return { draft, sections, messages };
+  const ctx = await getStudentContext(studentId);
+
+  const header = {
+    fullName: ctx.fullName,
+    email: ctx.email,
+    phone: ctx.phone,
+    githubUrl: ctx.githubUrl,
+    linkedinUrl: ctx.linkedinUrl,
+    department: ctx.department,
+    college: ctx.college,
+  };
+
+  return { draft, sections, messages, header };
 }
 
 // run one agent turn for this draft
@@ -199,4 +222,96 @@ export async function updateSection(req: AuthRequest, res: any) {
   }
 
   res.json({ data: await draftView(studentId, draftId) });
+}
+
+// make the pdf from the draft json and set it as the active resume
+export async function generatePdf(req: AuthRequest, res: any) {
+
+  const studentId = req.user!.sub;
+  const draftId = req.params.draftId as string;
+
+  const template = (req.body?.template ?? "classic") as ResumeTemplate;
+
+  if (!["classic", "modern", "compact"].includes(template)) {
+    throw new AppError(400, "TEMPLATE_INVALID", "Unknown template");
+  }
+
+  const draft = await getOwnDraft(studentId, draftId);
+
+  const sections = await db
+    .select()
+    .from(resumeSections)
+    .where(eq(resumeSections.draftId, draftId))
+    .orderBy(asc(resumeSections.sortOrder));
+
+  if (sections.length === 0) {
+    throw new AppError(400, "DRAFT_EMPTY", "Resume has no sections yet");
+  }
+
+  const ctx = await getStudentContext(studentId);
+
+  const header = {
+    fullName: ctx.fullName,
+    email: ctx.email,
+    phone: ctx.phone,
+    githubUrl: ctx.githubUrl,
+    linkedinUrl: ctx.linkedinUrl,
+    department: ctx.department,
+    college: ctx.college,
+  };
+
+  const sectionInfo = sections.map((s) => ({
+    type: s.type,
+    title: s.title,
+    bullets: s.bullets as string[],
+  }));
+
+  const pdf = await generateResumePdf(header, sectionInfo, template);
+
+  const fileName = `${ctx.fullName.replace(/\s+/g, "-")}-Resume.pdf`;
+  const storedName = await saveFile(pdf, fileName);
+
+  const fileRows = await db
+    .insert(files)
+    .values({
+      collegeId: req.user!.college_id!,
+      ownerId: studentId,
+      purpose: "RESUME",
+      originalName: fileName,
+      storedName,
+      mimeType: "application/pdf",
+      sizeBytes: pdf.length,
+    })
+    .returning();
+
+  // old resumes stop being active, this one takes over
+  await db
+    .update(resumes)
+    .set({ isActive: false })
+    .where(eq(resumes.studentId, studentId));
+
+  const resumeRows = await db
+    .insert(resumes)
+    .values({
+      studentId,
+      fileId: fileRows[0].id,
+      isActive: true,
+      parsedText: resumePlainText(header, sectionInfo),
+    })
+    .returning();
+
+  await db
+    .update(resumeDrafts)
+    .set({ status: "READY", updatedAt: new Date() })
+    .where(eq(resumeDrafts.id, draft.id));
+
+  res.status(201).json({
+    data: {
+      resumeId: resumeRows[0].id,
+      fileId: fileRows[0].id,
+      template,
+      sizeBytes: pdf.length,
+      downloadPath: `/files/${fileRows[0].id}/download`,
+    },
+  });
 }

@@ -10,9 +10,9 @@
 
 ## Steps
 - 6.1 Backend agent: draft tables, LangChain createAgent + tools, start/message/get/patch APIs. DONE 20 Dec (tests 5/5, real Groq curl verified).
-- 6.2 PDF: generate PDF from draft, set as active resume, download.
-- 6.3 UI: split screen — chat left, live editable resume right (TipTap), finish + download.
-- 6.4 Polish: templates (2), real Ollama Cloud test, prod deploy.
+- 6.2 PDF: DONE 20 Dec — pdfmake (JSON docDefinition), 3 templates (classic/modern/compact), ATS rules (single column, standard headings, selectable text verified via unpdf extract), PDF sets active resume.
+- 6.3 UI: DONE 20 Dec — /student/resume-builder split screen, chat left, live editable resume right (click-to-edit bullets, add/remove lines), template switcher, Download PDF. Screenshots verified desktop+mobile+live chat.
+- 6.4 Polish: prod deploy (Vercel env GROQ_API_KEY + LLM_PROVIDER=groq), Gemini fallback key, streaming replies.
 
 ## Later in Phase 6
 - Prepare hub, AI Import Agent (reuses lib/llm.ts).
