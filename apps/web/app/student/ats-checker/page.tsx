@@ -2,11 +2,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import NextLink from "next/link";
 import { api, get, apiError } from "@/lib/api";
-import { Loading, PageHeader } from "@/components/ui";
+import { Loading, PageHeader } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
 import { DriveSummary } from "@/lib/types";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Text } from "@astryxdesign/core/Text";
 
 interface Report {
   id: string;
@@ -42,10 +48,10 @@ const BAND_LABEL: Record<string, string> = {
   NEEDS_WORK: "Needs work",
 };
 
-const BAND_COLOR: Record<string, string> = {
-  STRONG: "bg-green-100 text-green-700",
-  OKAY: "bg-amber-100 text-amber-700",
-  NEEDS_WORK: "bg-red-100 text-red-700",
+const BAND_VARIANT: Record<string, "success" | "warning" | "error"> = {
+  STRONG: "success",
+  OKAY: "warning",
+  NEEDS_WORK: "error",
 };
 
 // animated score ring: fills up when the report opens
@@ -113,9 +119,9 @@ function ScoreSparkline({ reports }: { reports: Report[] }) {
           />
         ))}
       </svg>
-      <p className="text-xs text-muted">
+      <Text type="supporting" color="secondary" display="block">
         Score journey: {ordered.map((r) => r.score).join(" → ")}
-      </p>
+      </Text>
     </div>
   );
 }
@@ -141,7 +147,9 @@ function ComponentBar({
   return (
     <div>
       <div className="flex items-center gap-3">
-        <p className="w-36 text-sm font-semibold">{label}</p>
+        <span className="w-36 shrink-0">
+          <Text weight="semibold">{label}</Text>
+        </span>
         <div className="h-2.5 flex-1 rounded-full bg-neutral-100">
           <div
             className="h-2.5 rounded-full bg-blue-700"
@@ -151,9 +159,9 @@ function ComponentBar({
             }}
           />
         </div>
-        <p className="text-sm text-muted">
+        <Text type="supporting" color="secondary">
           {points}/{max}
-        </p>
+        </Text>
       </div>
       {children}
     </div>
@@ -226,130 +234,167 @@ export default function AtsCheckerPage() {
         subtitle="Score har point ke explanation ke saath, aur AI ka deep analysis tumhare target role ke against."
       />
 
-      <div className="card mb-6 flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-sm">
-          Kis role ke against check karna hai?
-          <select
-            className="rounded-xl border border-neutral-300 px-3 py-2 text-sm"
-            value={driveId}
-            onChange={(e) => setDriveId(e.target.value)}
-          >
-            <option value="">General fresher role</option>
-            {drives.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.company.name} — {d.role_title}
-              </option>
-            ))}
-          </select>
-        </label>
+      <div className="mb-6">
+        <Card padding={4}>
+          <div className="flex flex-wrap items-end gap-3">
+            <Selector
+              label="Kis role ke against check karna hai?"
+              placeholder="General fresher role"
+              value={driveId || undefined}
+              onChange={(v) => setDriveId(v ?? "")}
+              options={drives.map((d) => ({
+                value: d.id,
+                label: `${d.company.name} — ${d.role_title}`,
+              }))}
+            />
 
-        <button onClick={run} disabled={running} className="btn btn-primary">
-          {running ? "Check chal raha hai..." : "Run ATS check"}
-        </button>
+            <Button
+              label={running ? "Check chal raha hai..." : "Run ATS check"}
+              variant="primary"
+              isLoading={running}
+              onClick={run}
+            />
 
-        <Link href="/student/resume-builder" className="btn btn-ghost">
-          Resume Builder kholo
-        </Link>
+            <Button
+              label="Resume Builder kholo"
+              variant="ghost"
+              href="/student/resume-builder"
+              as={NextLink}
+            />
+          </div>
+        </Card>
       </div>
 
       {selected && c ? (
         <div className="space-y-4">
-          <div className="card flex flex-wrap items-center gap-5">
-            <ScoreRing score={selected.score} band={selected.band} />
+          <Card padding={4}>
+            <div className="flex flex-wrap items-center gap-5">
+              <ScoreRing score={selected.score} band={selected.band} />
 
-            <div className="min-w-52 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={`rounded-full px-3 py-1 text-sm font-semibold ${BAND_COLOR[selected.band]}`}>
-                  {BAND_LABEL[selected.band]}
-                </span>
-                <p className="text-sm text-muted">
-                  {selected.report.targetLabel ??
-                    (selected.report.companyName
-                      ? `${selected.report.companyName} — ${selected.report.roleTitle}`
-                      : selected.report.roleTitle)}
-                </p>
+              <div className="min-w-52 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge
+                    variant={BAND_VARIANT[selected.band] ?? "neutral"}
+                    label={BAND_LABEL[selected.band]}
+                  />
+                  <Text type="supporting" color="secondary">
+                    {selected.report.targetLabel ??
+                      (selected.report.companyName
+                        ? `${selected.report.companyName} — ${selected.report.roleTitle}`
+                        : selected.report.roleTitle)}
+                  </Text>
+                </div>
+                <div className="mt-2 max-w-xl">
+                  <Text display="block">
+                    {a?.verdict ??
+                      "Instant report ready hai. AI deep analysis ke liye neeche dobara try karo."}
+                  </Text>
+                </div>
               </div>
-              <p className="mt-2 max-w-xl text-sm">
-                {a?.verdict ??
-                  "Instant report ready hai. AI deep analysis ke liye neeche dobara try karo."}
-              </p>
+
+              <ScoreSparkline reports={reports} />
             </div>
+          </Card>
 
-            <ScoreSparkline reports={reports} />
-          </div>
+          <Card padding={4}>
+            <div className="space-y-4">
+              <Heading level={3}>
+                Score breakdown — har point kahan se aaya
+              </Heading>
 
-          <div className="card space-y-4">
-            <p className="font-bold">Score breakdown — har point kahan se aaya</p>
+              <ComponentBar label="Skills match" points={c.skills.points} max={c.skills.max}>
+                <div className="ml-36 mt-1.5 flex flex-wrap items-center gap-1.5">
+                  {c.skills.matched.map((s) => (
+                    <Badge key={s} variant="success" label={`✓ ${s}`} />
+                  ))}
+                  {c.skills.missing.map((s) => (
+                    <Badge key={s} variant="error" label={`✗ ${s}`} />
+                  ))}
+                  {c.skills.note && (
+                    <Text type="supporting" color="secondary">
+                      {c.skills.note}
+                    </Text>
+                  )}
+                </div>
+              </ComponentBar>
 
-            <ComponentBar label="Skills match" points={c.skills.points} max={c.skills.max}>
-              <div className="ml-36 mt-1.5 flex flex-wrap gap-1.5 text-xs">
-                {c.skills.matched.map((s) => (
-                  <span key={s} className="rounded-full bg-green-100 px-2 py-0.5 text-green-700">✓ {s}</span>
-                ))}
-                {c.skills.missing.map((s) => (
-                  <span key={s} className="rounded-full bg-red-100 px-2 py-0.5 text-red-700">✗ {s}</span>
-                ))}
-                {c.skills.note && <span className="text-muted">{c.skills.note}</span>}
-              </div>
-            </ComponentBar>
+              <ComponentBar label="Sections" points={c.sections.points} max={c.sections.max}>
+                <div className="ml-36 mt-1">
+                  <Text type="supporting" color="secondary" display="block">
+                    Found: {c.sections.found.join(", ") || "none"}
+                    {c.sections.missing.length > 0 && ` · Missing: ${c.sections.missing.join(", ")}`}
+                  </Text>
+                </div>
+              </ComponentBar>
 
-            <ComponentBar label="Sections" points={c.sections.points} max={c.sections.max}>
-              <p className="ml-36 mt-1 text-xs text-muted">
-                Found: {c.sections.found.join(", ") || "none"}
-                {c.sections.missing.length > 0 && ` · Missing: ${c.sections.missing.join(", ")}`}
-              </p>
-            </ComponentBar>
+              <ComponentBar label="Numbers in bullets" points={c.quantified.points} max={c.quantified.max}>
+                <div className="ml-36 mt-1">
+                  <Text type="supporting" color="secondary" display="block">
+                    {c.quantified.withNumbers} of {c.quantified.totalBullets} bullets have a number or result.
+                  </Text>
+                </div>
+              </ComponentBar>
 
-            <ComponentBar label="Numbers in bullets" points={c.quantified.points} max={c.quantified.max}>
-              <p className="ml-36 mt-1 text-xs text-muted">
-                {c.quantified.withNumbers} of {c.quantified.totalBullets} bullets have a number or result.
-              </p>
-            </ComponentBar>
+              <ComponentBar label="Contact info" points={c.contact.points} max={c.contact.max}>
+                <div className="ml-36 mt-1">
+                  <Text type="supporting" color="secondary" display="block">
+                    {c.contact.checks.map((x) => `${x.ok ? "✓" : "✗"} ${x.label}`).join(" · ")}
+                  </Text>
+                </div>
+              </ComponentBar>
 
-            <ComponentBar label="Contact info" points={c.contact.points} max={c.contact.max}>
-              <p className="ml-36 mt-1 text-xs text-muted">
-                {c.contact.checks.map((x) => `${x.ok ? "✓" : "✗"} ${x.label}`).join(" · ")}
-              </p>
-            </ComponentBar>
-
-            <ComponentBar label="Length" points={c.length.points} max={c.length.max}>
-              <p className="ml-36 mt-1 text-xs text-muted">
-                {c.length.words} words. {c.length.note}
-              </p>
-            </ComponentBar>
-          </div>
+              <ComponentBar label="Length" points={c.length.points} max={c.length.max}>
+                <div className="ml-36 mt-1">
+                  <Text type="supporting" color="secondary" display="block">
+                    {c.length.words} words. {c.length.note}
+                  </Text>
+                </div>
+              </ComponentBar>
+            </div>
+          </Card>
 
           {!a && (
-            <div className="card">
-              <p className="font-bold">AI deep analysis abhi busy hai</p>
-              <p className="mt-1 text-sm text-muted">
+            <Card padding={4}>
+              <Heading level={3}>AI deep analysis abhi busy hai</Heading>
+              <Text type="supporting" color="secondary" display="block">
                 Score aur breakdown upar ready hai — ye bina AI ke banta hai.
                 AI wala hissa (top fixes, kamzor bullets) free-tier limit ki
                 wajah se ruk gaya. Ek minute baad dobara Run karo, poora
                 analysis mil jayega.
-              </p>
-              <button onClick={run} disabled={running} className="btn btn-primary mt-3">
-                {running ? "Check chal raha hai..." : "AI analysis dobara try karo"}
-              </button>
-            </div>
+              </Text>
+              <div className="mt-3">
+                <Button
+                  label={running ? "Check chal raha hai..." : "AI analysis dobara try karo"}
+                  variant="primary"
+                  isLoading={running}
+                  onClick={run}
+                />
+              </div>
+            </Card>
           )}
 
           {a && (
           <>
-          <div className="card">
-            <p className="mb-2 font-bold">Top 3 fixes — pehle ye karo</p>
-            <ol className="list-decimal space-y-1 pl-5 text-sm">
+          <Card padding={4}>
+            <Heading level={3}>Top 3 fixes — pehle ye karo</Heading>
+            <ol className="mt-2 list-decimal space-y-1 pl-5">
               {a.topFixes.map((f, i) => (
-                <li key={i}>{f}</li>
+                <li key={i}>
+                  <Text>{f}</Text>
+                </li>
               ))}
             </ol>
 
             {a.missingKeywords.length > 0 && (
               <>
-                <p className="mb-2 mt-4 font-bold">Missing keywords (role maangta hai, resume me nahi)</p>
-                <div className="flex flex-wrap gap-1.5 text-xs">
+                <div className="mt-4">
+                  <Heading level={3}>
+                    Missing keywords (role maangta hai, resume me nahi)
+                  </Heading>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1.5">
                   {a.missingKeywords.map((k) => (
-                    <span key={k} className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-700">{k}</span>
+                    <Badge key={k} variant="warning" label={k} />
                   ))}
                 </div>
               </>
@@ -357,69 +402,83 @@ export default function AtsCheckerPage() {
 
             {a.roleFitNotes.length > 0 && (
               <>
-                <p className="mb-2 mt-4 font-bold">Role fit notes</p>
-                <ul className="list-disc space-y-1 pl-5 text-sm">
+                <div className="mt-4">
+                  <Heading level={3}>Role fit notes</Heading>
+                </div>
+                <ul className="mt-2 list-disc space-y-1 pl-5">
                   {a.roleFitNotes.map((n, i) => (
-                    <li key={i}>{n}</li>
+                    <li key={i}>
+                      <Text>{n}</Text>
+                    </li>
                   ))}
                 </ul>
               </>
             )}
-          </div>
+          </Card>
 
           {a.weakBullets.length > 0 && (
-            <div className="card">
-              <p className="mb-3 font-bold">Kamzor bullets — better version ke saath</p>
+            <Card padding={4}>
+              <Heading level={3}>
+                Kamzor bullets — better version ke saath
+              </Heading>
 
-              <div className="space-y-4">
+              <div className="mt-3 space-y-4">
                 {a.weakBullets.map((w, i) => (
-                  <div key={i} className="rounded-xl border border-neutral-200 p-3">
-                    <p className="text-sm text-red-700">✗ {w.original}</p>
-                    <p className="mt-2 text-sm text-green-800">✓ {w.better}</p>
-                    <p className="mt-1 text-xs text-muted">{w.why}</p>
-                    <button
-                      onClick={() => copyText(w.better)}
-                      className="mt-2 text-xs font-semibold text-accent"
-                    >
-                      Better version copy karo
-                    </button>
-                  </div>
+                  <Card key={i} padding={3} variant="muted">
+                    <Text display="block">
+                      <span className="text-red-700">✗ {w.original}</span>
+                    </Text>
+                    <Text display="block">
+                      <span className="text-green-800">✓ {w.better}</span>
+                    </Text>
+                    <Text type="supporting" color="secondary" display="block">
+                      {w.why}
+                    </Text>
+                    <div className="mt-2">
+                      <Button
+                        label="Better version copy karo"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => copyText(w.better)}
+                      />
+                    </div>
+                  </Card>
                 ))}
               </div>
 
-              <p className="mt-3 text-xs text-muted">
+              <Text type="supporting" color="secondary" display="block">
                 [add number] wali jagah apna asli number bharna — AI number invent nahi karta.
-              </p>
-            </div>
+              </Text>
+            </Card>
           )}
           </>
           )}
         </div>
       ) : (
-        <div className="card">
-          <p className="text-sm text-muted">
+        <Card padding={4}>
+          <Text type="supporting" color="secondary" display="block">
             Abhi koi report nahi hai. Upar role choose karke Run dabao — active
             resume check hoga.
-          </p>
-        </div>
+          </Text>
+        </Card>
       )}
 
       {reports.length > 1 && (
-        <div className="card mt-4">
-          <p className="mb-2 font-bold">Purane checks</p>
-          <div className="flex flex-wrap gap-2">
-            {reports.map((r) => (
-              <button
-                key={r.id}
-                onClick={() => setSelected(r)}
-                className={`rounded-full px-3 py-1.5 text-sm ${selected?.id === r.id ? "bg-neutral-900 text-white" : "border border-neutral-300 bg-white"}`}
-              >
-                {r.score}/100 · {r.report.companyName || "General"} ·{" "}
-                {new Date(r.createdAt).toLocaleDateString("en-IN")}
-                {r.report.aiStatus === "BUSY" ? " · AI pending" : ""}
-              </button>
-            ))}
-          </div>
+        <div className="mt-4">
+          <Card padding={4}>
+            <Heading level={3}>Purane checks</Heading>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {reports.map((r) => (
+                <Button
+                  key={r.id}
+                  label={`${r.score}/100 · ${r.report.companyName || "General"} · ${new Date(r.createdAt).toLocaleDateString("en-IN")}${r.report.aiStatus === "BUSY" ? " · AI pending" : ""}`}
+                  size="sm"
+                  variant={selected?.id === r.id ? "primary" : "secondary"}
+                  onClick={() => setSelected(r)}
+                />
+              ))}
+            </div>
+          </Card>
         </div>
       )}
     </div>

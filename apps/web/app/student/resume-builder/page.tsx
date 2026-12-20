@@ -3,8 +3,13 @@
 // ai resume builder: chat left, live editable resume right
 import { useEffect, useRef, useState } from "react";
 import { api, get, apiError } from "@/lib/api";
-import { PageHeader, Loading } from "@/components/ui";
+import { PageHeader, Loading } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
 
 interface Section {
   id: string;
@@ -187,20 +192,23 @@ export default function ResumeBuilderPage() {
           title="AI Resume Builder"
           subtitle="Chat with the agent, watch your resume build live, edit anything directly."
         />
-        <div className="rounded-2xl border border-neutral-200 bg-white p-8 text-center">
-          <p className="text-neutral-600">
-            The agent will interview you in simple language — Hinglish bhi
-            chalega — and write polished resume bullets for you. Your profile
-            details are already filled in.
-          </p>
-          <button
-            onClick={start}
-            disabled={sending}
-            className="mt-5 rounded-xl bg-neutral-900 px-5 py-2.5 text-white disabled:opacity-50"
-          >
-            {sending ? "Starting..." : "Start building my resume"}
-          </button>
-        </div>
+        <Card padding={8}>
+          <div className="text-center">
+            <Text color="secondary">
+              The agent will interview you in simple language — Hinglish bhi
+              chalega — and write polished resume bullets for you. Your profile
+              details are already filled in.
+            </Text>
+            <div className="mt-5">
+              <Button
+                label={sending ? "Starting..." : "Start building my resume"}
+                variant="primary"
+                isLoading={sending}
+                onClick={start}
+              />
+            </div>
+          </div>
+        </Card>
       </div>
     );
   }
@@ -230,145 +238,148 @@ export default function ResumeBuilderPage() {
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {TEMPLATES.map((t) => (
-          <button
+          <Button
             key={t.id}
+            label={t.label}
+            size="sm"
+            variant={template === t.id ? "primary" : "secondary"}
             onClick={() => setTemplate(t.id)}
-            className={`rounded-full px-3 py-1.5 text-sm ${
-              template === t.id
-                ? "bg-neutral-900 text-white"
-                : "border border-neutral-300 bg-white"
-            }`}
-          >
-            {t.label}
-          </button>
+          />
         ))}
 
-        <span className="ml-2 rounded-full bg-neutral-100 px-3 py-1.5 text-sm">
-          Status: {view.draft.status}
-        </span>
+        <Badge variant="neutral" label={`Status: ${view.draft.status}`} />
 
-        <button
-          onClick={downloadPdf}
-          disabled={generating}
-          className="ml-auto rounded-xl bg-blue-700 px-4 py-2 text-white disabled:opacity-50"
-        >
-          {generating ? "Making PDF..." : "Download PDF"}
-        </button>
+        <div className="ml-auto">
+          <Button
+            label={generating ? "Making PDF..." : "Download PDF"}
+            variant="primary"
+            isLoading={generating}
+            onClick={downloadPdf}
+          />
+        </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className="flex h-[70vh] flex-col rounded-2xl border border-neutral-200 bg-white">
-          <div className="flex-1 space-y-3 overflow-y-auto p-4">
-            {view.messages.map((m, i) => (
-              <div
-                key={i}
-                className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm ${
-                  m.role === "student"
-                    ? "ml-auto bg-neutral-900 text-white"
-                    : "bg-neutral-100 text-neutral-800"
-                }`}
-              >
-                {m.text}
+        <Card padding={0} height="70vh">
+          <div className="flex h-full flex-col">
+            <div className="flex-1 space-y-3 overflow-y-auto p-4">
+              {view.messages.map((m, i) => (
+                <div
+                  key={i}
+                  className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm ${
+                    m.role === "student"
+                      ? "ml-auto bg-neutral-900 text-white"
+                      : "bg-neutral-100 text-neutral-800"
+                  }`}
+                >
+                  {m.text}
+                </div>
+              ))}
+
+              {sending && (
+                <div className="max-w-[85%] rounded-2xl bg-neutral-100 px-3.5 py-2.5 text-sm text-neutral-500">
+                  Agent soch raha hai...
+                </div>
+              )}
+
+              <div ref={chatEnd} />
+            </div>
+
+            <div className="flex gap-2 border-t border-neutral-200 p-3">
+              <div className="min-w-0 flex-1">
+                <TextInput
+                  label="Your answer"
+                  isLabelHidden
+                  value={input}
+                  onChange={(v) => setInput(v)}
+                  onEnter={send}
+                  placeholder="Apne words me jawab do — Hinglish bhi chalega"
+                />
+              </div>
+              <Button
+                label="Send"
+                variant="primary"
+                isLoading={sending}
+                onClick={send}
+              />
+            </div>
+          </div>
+        </Card>
+
+        <Card padding={0} height="70vh">
+          <div className="h-full overflow-y-auto p-6">
+            <h2 className={`text-2xl font-bold ${headingColor}`}>
+              {view.header.fullName}
+            </h2>
+
+            {contact && (
+              <p className="mt-1 text-xs text-neutral-500">{contact}</p>
+            )}
+
+            {ordered.map((section) => (
+              <div key={section.id} className="mt-5">
+                <div className="flex items-center gap-2">
+                  <h3
+                    className={`text-sm font-bold tracking-wide ${headingColor}`}
+                  >
+                    {section.title.toUpperCase()}
+                  </h3>
+
+                  {section.done && <Badge variant="success" label="done" />}
+
+                  <div className="ml-auto">
+                    <Button
+                      label="+ add line"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => addBullet(section)}
+                    />
+                  </div>
+                </div>
+
+                {template !== "modern" && (
+                  <div className="mt-1 border-b border-neutral-300" />
+                )}
+
+                <ul className={`mt-2 space-y-1.5 ${bodyText}`}>
+                  {section.bullets.map((b, i) => (
+                    <li key={i} className="group flex items-start gap-1.5">
+                      <span className="mt-0.5 text-neutral-400">•</span>
+
+                      <span
+                        contentEditable
+                        suppressContentEditableWarning
+                        onBlur={(e) =>
+                          editBullet(section, i, e.currentTarget.innerText.trim())
+                        }
+                        className="flex-1 rounded px-1 outline-none hover:bg-yellow-50 focus:bg-yellow-50"
+                      >
+                        {b}
+                      </span>
+
+                      <span className="hidden group-hover:block">
+                        <Button
+                          label="Remove line"
+                          variant="destructive"
+                          size="sm"
+                          isIconOnly
+                          icon={<span aria-hidden>×</span>}
+                          onClick={() => removeBullet(section, i)}
+                        />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             ))}
 
-            {sending && (
-              <div className="max-w-[85%] rounded-2xl bg-neutral-100 px-3.5 py-2.5 text-sm text-neutral-500">
-                Agent soch raha hai...
-              </div>
+            {ordered.length === 0 && (
+              <Text type="supporting" color="secondary" display="block">
+                Agent se baat shuru karo — resume yahan live banta dikhega.
+              </Text>
             )}
-
-            <div ref={chatEnd} />
           </div>
-
-          <div className="flex gap-2 border-t border-neutral-200 p-3">
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && send()}
-              placeholder="Apne words me jawab do — Hinglish bhi chalega"
-              className="flex-1 rounded-xl border border-neutral-300 px-3 py-2 text-sm"
-            />
-            <button
-              onClick={send}
-              disabled={sending}
-              className="rounded-xl bg-neutral-900 px-4 py-2 text-white disabled:opacity-50"
-            >
-              Send
-            </button>
-          </div>
-        </div>
-
-        <div className="h-[70vh] overflow-y-auto rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm">
-          <h2 className={`text-2xl font-bold ${headingColor}`}>
-            {view.header.fullName}
-          </h2>
-
-          {contact && (
-            <p className="mt-1 text-xs text-neutral-500">{contact}</p>
-          )}
-
-          {ordered.map((section) => (
-            <div key={section.id} className="mt-5">
-              <div className="flex items-center gap-2">
-                <h3
-                  className={`text-sm font-bold tracking-wide ${headingColor}`}
-                >
-                  {section.title.toUpperCase()}
-                </h3>
-
-                {section.done && (
-                  <span className="rounded-full bg-green-100 px-2 py-0.5 text-[11px] text-green-700">
-                    done
-                  </span>
-                )}
-
-                <button
-                  onClick={() => addBullet(section)}
-                  className="ml-auto text-xs text-blue-700"
-                >
-                  + add line
-                </button>
-              </div>
-
-              {template !== "modern" && (
-                <div className="mt-1 border-b border-neutral-300" />
-              )}
-
-              <ul className={`mt-2 space-y-1.5 ${bodyText}`}>
-                {section.bullets.map((b, i) => (
-                  <li key={i} className="group flex items-start gap-1.5">
-                    <span className="mt-0.5 text-neutral-400">•</span>
-
-                    <span
-                      contentEditable
-                      suppressContentEditableWarning
-                      onBlur={(e) =>
-                        editBullet(section, i, e.currentTarget.innerText.trim())
-                      }
-                      className="flex-1 rounded px-1 outline-none hover:bg-yellow-50 focus:bg-yellow-50"
-                    >
-                      {b}
-                    </span>
-
-                    <button
-                      onClick={() => removeBullet(section, i)}
-                      className="hidden text-xs text-red-500 group-hover:block"
-                    >
-                      ×
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-
-          {ordered.length === 0 && (
-            <p className="mt-6 text-sm text-neutral-500">
-              Agent se baat shuru karo — resume yahan live banta dikhega.
-            </p>
-          )}
-        </div>
+        </Card>
       </div>
     </div>
   );

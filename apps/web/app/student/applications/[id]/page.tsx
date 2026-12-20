@@ -4,8 +4,13 @@ import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { get, post, apiError } from "@/lib/api";
 import { ApplicationSummary } from "@/lib/types";
-import { Loading, StatusBadge } from "@/components/ui";
+import { Loading, StatusBadge } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Heading } from "@astryxdesign/core/Heading";
+import { StatusDot } from "@astryxdesign/core/StatusDot";
+import { Text } from "@astryxdesign/core/Text";
 
 const eventLabels: Record<string, string> = {
   APPLIED: "Application submitted",
@@ -55,52 +60,69 @@ export default function ApplicationDetail({ params }: { params: Promise<{ id: st
 
   return (
     <div>
-      <Link href="/student/applications" className="text-sm text-accent hover:underline">
-        ← My applications
-      </Link>
+      <Button label="← My applications" variant="ghost" size="sm" href="/student/applications" as={Link} />
 
-      <div className="card mt-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold">{app.drive.company}</h1>
-            <p className="mt-1 text-muted">{app.drive.role_title} · {app.drive.title}</p>
+      <div className="mt-4">
+        <Card padding={5}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <Heading level={1}>{app.drive.company}</Heading>
+              <Text type="supporting" color="secondary" display="block">
+                {app.drive.role_title} · {app.drive.title}
+              </Text>
+            </div>
+            <StatusBadge status={app.status} />
           </div>
-          <StatusBadge status={app.status} />
-        </div>
 
-        <p className="mt-4 text-sm text-muted">
-          Applied on {new Date(app.applied_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} ·
-          Next step: <span className="font-semibold text-text">{app.who_acts_next}</span>
-        </p>
+          <div className="mt-4">
+            <Text type="supporting" color="secondary" display="block">
+              Applied on {new Date(app.applied_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })} ·
+              Next step: <Text weight="semibold">{app.who_acts_next}</Text>
+            </Text>
+          </div>
 
-        {canWithdraw && (
-          <button className="btn btn-ghost mt-4" onClick={withdraw} disabled={busy}>
-            {busy ? "Withdrawing…" : "Withdraw application"}
-          </button>
-        )}
+          {canWithdraw && (
+            <div className="mt-4">
+              <Button
+                label={busy ? "Withdrawing…" : "Withdraw application"}
+                variant="ghost"
+                isLoading={busy}
+                onClick={withdraw}
+              />
+            </div>
+          )}
+        </Card>
       </div>
 
-      <div className="card mt-4">
-        <h2 className="text-lg font-bold">Timeline</h2>
-        <div className="mt-4 space-y-0">
-          {(app.timeline ?? []).map((e, i) => (
-            <div key={i} className="flex gap-4">
-              <div className="flex flex-col items-center">
-                <span className="h-3 w-3 rounded-full bg-accent" />
-                {i < (app.timeline ?? []).length - 1 && (
-                  <span className="w-px flex-1 bg-border" />
-                )}
+      <div className="mt-4">
+        <Card padding={5}>
+          <Heading level={2}>Timeline</Heading>
+          <div className="mt-4">
+            {(app.timeline ?? []).map((e, i) => (
+              <div key={i} className="flex gap-4">
+                <div className="flex flex-col items-center">
+                  <StatusDot variant="accent" label={eventLabels[e.type] ?? e.type} />
+                  {i < (app.timeline ?? []).length - 1 && (
+                    <span className="w-px flex-1 bg-neutral-300" />
+                  )}
+                </div>
+                <div className="pb-5">
+                  <Text weight="semibold" display="block">
+                    {eventLabels[e.type] ?? e.type}
+                  </Text>
+                  {e.note && (
+                    <Text type="supporting" color="secondary" display="block">
+                      {e.note}
+                    </Text>
+                  )}
+                  <Text type="supporting" color="secondary" display="block">
+                    {new Date(e.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+                  </Text>
+                </div>
               </div>
-              <div className="pb-5">
-                <p className="text-sm font-semibold">{eventLabels[e.type] ?? e.type}</p>
-                {e.note && <p className="text-sm text-muted">{e.note}</p>}
-                <p className="text-xs text-muted">
-                  {new Date(e.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        </Card>
       </div>
     </div>
   );

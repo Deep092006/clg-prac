@@ -2,11 +2,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import NextLink from "next/link";
 import { api, get, apiError } from "@/lib/api";
-import { EmptyState, Loading, PageHeader } from "@/components/ui";
+import { EmptyState, Loading, PageHeader } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
 import { DriveSummary } from "@/lib/types";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Link } from "@astryxdesign/core/Link";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
 
 interface Profile {
   skills: { id: string; name: string }[];
@@ -63,55 +73,39 @@ function ResourceCard({
   onToggle: (r: Resource) => void;
 }) {
   return (
-    <div className="card flex items-start gap-3">
-      <input
-        type="checkbox"
-        checked={r.status === "DONE"}
-        onChange={() => onToggle(r)}
-        className="mt-1 h-4 w-4"
-        title="Mark done"
-      />
+    <Card padding={3}>
+      <div className="flex items-start gap-3">
+        <CheckboxInput
+          label="Mark done"
+          isLabelHidden
+          value={r.status === "DONE"}
+          onChange={() => onToggle(r)}
+        />
 
-      <div className="flex-1">
-        <a
-          href={r.url}
-          target="_blank"
-          rel="noreferrer"
-          className="font-semibold text-accent"
-        >
-          {r.title} ↗
-        </a>
+        <div className="min-w-0 flex-1">
+          <Link href={r.url} isExternalLink weight="semibold">
+            {r.title} ↗
+          </Link>
 
-        {r.description && (
-          <p className="mt-1 text-sm text-muted">{r.description}</p>
-        )}
+          {r.description && (
+            <Text type="supporting" color="secondary" display="block">
+              {r.description}
+            </Text>
+          )}
 
-        <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
-          <span className="rounded-full bg-neutral-100 px-2 py-0.5">{r.type}</span>
-          <span className="rounded-full bg-neutral-100 px-2 py-0.5">
-            {r.difficulty}
-          </span>
-          <span className="rounded-full bg-neutral-100 px-2 py-0.5">
-            {r.isFree ? "Free" : "Freemium"}
-          </span>
-          {r.skillName && (
-            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-blue-700">
-              {r.skillName}
-            </span>
-          )}
-          {r.companyName && (
-            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">
-              {r.companyName} pack
-            </span>
-          )}
-          {r.status === "DONE" && (
-            <span className="rounded-full bg-green-100 px-2 py-0.5 text-green-700">
-              done
-            </span>
-          )}
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <Badge variant="neutral" label={r.type} />
+            <Badge variant="neutral" label={r.difficulty} />
+            <Badge variant="neutral" label={r.isFree ? "Free" : "Freemium"} />
+            {r.skillName && <Badge variant="blue" label={r.skillName} />}
+            {r.companyName && (
+              <Badge variant="warning" label={`${r.companyName} pack`} />
+            )}
+            {r.status === "DONE" && <Badge variant="success" label="done" />}
+          </div>
         </div>
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -207,124 +201,151 @@ export default function PreparePage() {
         subtitle="Skill gaps first, then the full resource library. Tick things off as you finish them."
       />
 
-      <div className="card mb-4 flex flex-wrap items-center gap-3">
-        <div>
-          <p className="font-bold">AI Study Plan</p>
-          <p className="text-sm text-muted">
-            Deadline aur gaps dekh kar day-by-day plan — chat me refine bhi hota hai.
-          </p>
-        </div>
-        <Link href="/student/study-plan" className="btn btn-primary ml-auto">
-          Mera study plan →
-        </Link>
+      <div className="mb-4">
+        <Card padding={4}>
+          <div className="flex flex-wrap items-center gap-3">
+            <div>
+              <Text weight="semibold" display="block">
+                AI Study Plan
+              </Text>
+              <Text type="supporting" color="secondary" display="block">
+                Deadline aur gaps dekh kar day-by-day plan — chat me refine bhi hota hai.
+              </Text>
+            </div>
+            <div className="ml-auto">
+              <Button
+                label="Mera study plan →"
+                variant="primary"
+                href="/student/study-plan"
+                as={NextLink}
+              />
+            </div>
+          </div>
+        </Card>
       </div>
 
-      <div className="card mb-6">
-        <p className="font-bold">
-          Overall progress — {totalDone} of {library.resources.length} resources done
-        </p>
-        <div className="mt-2 h-2.5 rounded-full bg-neutral-100">
-          <div
-            className="h-2.5 rounded-full bg-green-600"
-            style={{
-              width: `${library.resources.length ? (totalDone / library.resources.length) * 100 : 0}%`,
-            }}
+      <div className="mb-6">
+        <Card padding={4}>
+          <Text weight="semibold" display="block">
+            Overall progress — {totalDone} of {library.resources.length} resources done
+          </Text>
+          <div className="mt-2">
+            <ProgressBar
+              label="Overall progress"
+              isLabelHidden
+              value={totalDone}
+              max={library.resources.length || 1}
+              variant="success"
+            />
+          </div>
+        </Card>
+      </div>
+
+      <Heading level={2}>Your skill gaps</Heading>
+
+      <div className="mt-3">
+        {gaps.length === 0 ? (
+          <EmptyState
+            title="No skill gaps right now"
+            hint="Your profile skills cover every drive you are eligible for. The library below still has plenty to sharpen."
           />
-        </div>
+        ) : (
+          <div className="space-y-3">
+            {gaps.map((g) => {
+              const tagged = library.resources
+                .filter((r) => r.skillId === g.skillId)
+                .slice(0, 3);
+
+              return (
+                <Card key={g.skillId} padding={4}>
+                  <Text weight="semibold" display="block">
+                    Practise {g.skill} basics — about 30 minutes
+                  </Text>
+                  <Text type="supporting" color="secondary" display="block">
+                    For your {g.company} drive ({g.role}). Why: listed for the
+                    drive, not on your profile yet.
+                  </Text>
+
+                  {tagged.length > 0 && (
+                    <div className="mt-3 space-y-2">
+                      {tagged.map((r) => (
+                        <ResourceCard key={r.id} r={r} onToggle={toggle} />
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="mt-3">
+                    <Link
+                      href={`/student/drives/${g.driveId}`}
+                      as={NextLink}
+                      weight="semibold"
+                      type="supporting"
+                    >
+                      See the drive →
+                    </Link>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      <h2 className="mb-3 text-lg font-bold">Your skill gaps</h2>
+      <div className="mt-8">
+        <Heading level={2}>Resource library</Heading>
+      </div>
 
-      {gaps.length === 0 ? (
-        <EmptyState
-          title="No skill gaps right now"
-          hint="Your profile skills cover every drive you are eligible for. The library below still has plenty to sharpen."
-        />
-      ) : (
-        <div className="space-y-3">
-          {gaps.map((g) => {
-            const tagged = library.resources
-              .filter((r) => r.skillId === g.skillId)
-              .slice(0, 3);
-
-            return (
-              <div key={g.skillId} className="card">
-                <p className="font-bold">Practise {g.skill} basics — about 30 minutes</p>
-                <p className="mt-1 text-sm text-muted">
-                  For your {g.company} drive ({g.role}). Why: listed for the
-                  drive, not on your profile yet.
-                </p>
-
-                {tagged.length > 0 && (
-                  <div className="mt-3 space-y-2">
-                    {tagged.map((r) => (
-                      <ResourceCard key={r.id} r={r} onToggle={toggle} />
-                    ))}
-                  </div>
-                )}
-
-                <Link
-                  href={`/student/drives/${g.driveId}`}
-                  className="mt-3 inline-block text-sm font-semibold text-accent"
-                >
-                  See the drive →
-                </Link>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      <h2 className="mb-3 mt-8 text-lg font-bold">Resource library</h2>
-
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <button
+      <div className="mb-4 mt-3 flex flex-wrap items-center gap-2">
+        <Button
+          label="All"
+          size="sm"
+          variant={category === "ALL" ? "primary" : "secondary"}
           onClick={() => setCategory("ALL")}
-          className={`rounded-full px-3 py-1.5 text-sm ${category === "ALL" ? "bg-neutral-900 text-white" : "border border-neutral-300 bg-white"}`}
-        >
-          All
-        </button>
+        />
 
         {CATEGORY_ORDER.map((c) => (
-          <button
+          <Button
             key={c}
+            label={CATEGORY_LABELS[c]}
+            size="sm"
+            variant={category === c ? "primary" : "secondary"}
             onClick={() => setCategory(c)}
-            className={`rounded-full px-3 py-1.5 text-sm ${category === c ? "bg-neutral-900 text-white" : "border border-neutral-300 bg-white"}`}
-          >
-            {CATEGORY_LABELS[c]}
-          </button>
+          />
         ))}
 
         {companies.length > 0 && (
-          <select
+          <Selector
+            label="Company pack"
+            isLabelHidden
+            size="sm"
             value={company}
-            onChange={(e) => setCompany(e.target.value)}
-            className="rounded-full border border-neutral-300 bg-white px-3 py-1.5 text-sm"
-          >
-            <option value="ALL">All company packs</option>
-            {companies.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name} pack
-              </option>
-            ))}
-          </select>
+            onChange={(v) => setCompany(v ?? "ALL")}
+            options={[
+              { value: "ALL", label: "All company packs" },
+              ...companies.map(([id, name]) => ({
+                value: id,
+                label: `${name} pack`,
+              })),
+            ]}
+          />
         )}
 
-        <label className="flex items-center gap-1.5 text-sm">
-          <input
-            type="checkbox"
-            checked={onlyGaps}
-            onChange={(e) => setOnlyGaps(e.target.checked)}
-          />
-          Only my gaps
-        </label>
-
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search resources..."
-          className="ml-auto rounded-full border border-neutral-300 px-3 py-1.5 text-sm"
+        <CheckboxInput
+          label="Only my gaps"
+          value={onlyGaps}
+          onChange={(checked) => setOnlyGaps(checked)}
         />
+
+        <div className="ml-auto">
+          <TextInput
+            label="Search resources"
+            isLabelHidden
+            type="search"
+            value={search}
+            onChange={(v) => setSearch(v)}
+            placeholder="Search resources..."
+          />
+        </div>
       </div>
 
       {filtered.length === 0 ? (
@@ -341,18 +362,21 @@ export default function PreparePage() {
 
           return (
             <div key={c} className="mb-6">
-              <div className="mb-2 flex items-center gap-3">
-                <h3 className="font-bold">{CATEGORY_LABELS[c]}</h3>
+              <div className="mb-2 flex flex-wrap items-center gap-3">
+                <Heading level={3}>{CATEGORY_LABELS[c]}</Heading>
 
                 {counts && (
                   <>
-                    <span className="text-sm text-muted">
+                    <Text type="supporting" color="secondary">
                       {counts.done} of {counts.total} done
-                    </span>
-                    <div className="h-2 w-32 rounded-full bg-neutral-100">
-                      <div
-                        className="h-2 rounded-full bg-green-600"
-                        style={{ width: `${(counts.done / counts.total) * 100}%` }}
+                    </Text>
+                    <div className="w-32">
+                      <ProgressBar
+                        label={`${CATEGORY_LABELS[c]} progress`}
+                        isLabelHidden
+                        value={counts.done}
+                        max={counts.total || 1}
+                        variant="success"
                       />
                     </div>
                   </>
@@ -369,10 +393,10 @@ export default function PreparePage() {
         })
       )}
 
-      <p className="mt-8 text-sm text-muted">
+      <Text type="supporting" color="secondary" display="block">
         Adding a skill to your profile after practising it updates your match on
         every drive — matches are explained in words, never a percentage.
-      </p>
+      </Text>
     </div>
   );
 }

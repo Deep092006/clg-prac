@@ -1,4 +1,11 @@
 @import "tailwindcss";
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+
+/* our own colors are light-only, so keep the page light even on dark OS */
+:where(html:not([data-theme])) {
+  color-scheme: light;
+}
 
 /* design tokens: the designer slice maps onto these variables */
 :root {

@@ -2,8 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api, get, apiError } from "@/lib/api";
-import { EmptyState, Loading, PageHeader } from "@/components/ui";
+import { EmptyState, Loading, PageHeader } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Text } from "@astryxdesign/core/Text";
 
 interface Resume {
   id: string;
@@ -86,49 +90,57 @@ export default function ResumesPage() {
                 if (file) upload(file);
               }}
             />
-            <button
-              className="btn btn-primary"
+            <Button
+              label={busy ? "Uploading…" : "Upload resume"}
+              variant="primary"
+              isLoading={busy}
               onClick={() => fileInput.current?.click()}
-              disabled={busy}
-            >
-              {busy ? "Uploading…" : "Upload resume"}
-            </button>
+            />
           </>
         }
       />
 
       {resumes.length === 0 ? (
-        <EmptyState title="No resume yet" hint="Upload a PDF resume (max 5 MB) to start applying" />
+        <EmptyState
+          title="No resume yet"
+          hint="Upload a PDF resume (max 5 MB) to start applying"
+          actionLabel="Build a resume"
+          actionHref="/student/resume-builder"
+        />
       ) : (
         <div className="space-y-3">
           {resumes.map((r) => (
-            <div key={r.id} className="card flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="font-semibold">{r.original_name}</p>
-                <p className="text-sm text-muted">
-                  {(r.size_bytes / 1024).toFixed(0)} KB ·{" "}
-                  {new Date(r.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
-                </p>
+            <Card key={r.id} padding={4}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <Text weight="semibold" display="block">
+                    {r.original_name}
+                  </Text>
+                  <Text type="supporting" color="secondary" display="block">
+                    {(r.size_bytes / 1024).toFixed(0)} KB ·{" "}
+                    {new Date(r.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                  </Text>
+                </div>
+                <div className="flex items-center gap-2">
+                  {r.is_active ? (
+                    <Badge variant="success" label="Active" />
+                  ) : (
+                    <Badge variant="neutral" label="Old" />
+                  )}
+                  <Button label="Download" variant="ghost" size="sm" onClick={() => download(r)} />
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                {r.is_active ? (
-                  <span className="badge bg-successsoft text-success">Active</span>
-                ) : (
-                  <span className="badge bg-surface2 text-muted">Old</span>
-                )}
-                <button className="btn btn-ghost" onClick={() => download(r)}>
-                  Download
-                </button>
-              </div>
-            </div>
+            </Card>
           ))}
         </div>
       )}
 
-      <p className="mt-4 text-sm text-muted">
-        Uploading a new resume makes it active. Resumes already sent with
-        applications stay frozen.
-      </p>
+      <div className="mt-4">
+        <Text type="supporting" color="secondary" display="block">
+          Uploading a new resume makes it active. Resumes already sent with
+          applications stay frozen.
+        </Text>
+      </div>
     </div>
   );
 }

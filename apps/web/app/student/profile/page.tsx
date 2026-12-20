@@ -1,9 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import NextLink from "next/link";
 import { get, patch, put, apiError } from "@/lib/api";
-import { Label, Loading, PageHeader } from "@/components/ui";
+import { Loading, PageHeader } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Link } from "@astryxdesign/core/Link";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
 
 interface Profile {
   full_name: string;
@@ -141,152 +149,199 @@ export default function ProfilePage() {
         title="My Profile"
         subtitle="Companies see this when you apply"
         action={
-          <button className="btn btn-primary" onClick={save} disabled={busy}>
-            {busy ? "Saving…" : "Save profile"}
-          </button>
+          <Button
+            label={busy ? "Saving…" : "Save profile"}
+            variant="primary"
+            isLoading={busy}
+            onClick={save}
+          />
         }
       />
 
-      <p className="-mt-2 mb-6 text-sm">
-        <a href="/student/resumes" className="font-semibold text-accent">
+      <div className="-mt-2 mb-6">
+        <Link href="/student/resumes" as={NextLink} weight="semibold">
           My resumes →
-        </a>
-      </p>
+        </Link>
+      </div>
 
       {profile.missing_fields.length > 0 && (
-        <div className="card mb-4" style={{ borderColor: "var(--warning)" }}>
-          <p className="font-semibold text-warning">Still missing</p>
-          <p className="mt-1 text-sm text-muted">
-            {profile.missing_fields.join(", ").replaceAll("_", " ")} — drives
-            check these for eligibility
-          </p>
+        <div className="mb-4">
+          <Card padding={4} variant="yellow">
+            <Text weight="semibold" display="block">
+              Still missing
+            </Text>
+            <Text type="supporting" color="secondary" display="block">
+              {profile.missing_fields.join(", ").replaceAll("_", " ")} — drives
+              check these for eligibility
+            </Text>
+          </Card>
         </div>
       )}
 
-      <div className="card mb-4">
-        <h2 className="text-lg font-bold">Basic details</h2>
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <div>
-            <Label>Full name</Label>
-            <input className="input" value={profile.full_name} disabled />
+      <div className="mb-4">
+        <Card padding={4}>
+          <Heading level={2}>Basic details</Heading>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <TextInput label="Full name" value={profile.full_name} isDisabled />
+            <TextInput label="Email" value={profile.email} isDisabled />
+            <TextInput
+              label="Roll number"
+              value={form.roll_number}
+              onChange={(v) => set("roll_number", v)}
+              placeholder="e.g. 21CSE045"
+            />
+            <TextInput
+              label="Phone"
+              type="tel"
+              value={form.phone}
+              onChange={(v) => set("phone", v)}
+              placeholder="9876543210"
+            />
+            <Selector
+              label="Department"
+              placeholder="Select department"
+              value={form.department_id || undefined}
+              onChange={(v) => set("department_id", v ?? "")}
+              options={departments.map((d) => ({
+                value: d.id,
+                label: `${d.code} — ${d.name}`,
+              }))}
+            />
+            <Selector
+              label="Batch"
+              placeholder="Select batch"
+              value={form.batch_id || undefined}
+              onChange={(v) => set("batch_id", v ?? "")}
+              options={batches.map((b) => ({ value: b.id, label: b.name }))}
+            />
+            <TextInput
+              label="Section"
+              value={form.section}
+              onChange={(v) => set("section", v)}
+              placeholder="A"
+            />
+            <Selector
+              label="Gender"
+              placeholder="Select"
+              value={form.gender || undefined}
+              onChange={(v) => set("gender", v ?? "")}
+              options={[
+                { value: "MALE", label: "Male" },
+                { value: "FEMALE", label: "Female" },
+                { value: "OTHER", label: "Other" },
+              ]}
+            />
+            <TextInput
+              label="Current semester"
+              inputMode="numeric"
+              value={form.current_semester}
+              onChange={(v) => set("current_semester", v)}
+            />
           </div>
-          <div>
-            <Label>Email</Label>
-            <input className="input" value={profile.email} disabled />
-          </div>
-          <div>
-            <Label>Roll number</Label>
-            <input className="input" value={form.roll_number} onChange={(e) => set("roll_number", e.target.value)} placeholder="e.g. 21CSE045" />
-          </div>
-          <div>
-            <Label>Phone</Label>
-            <input className="input" value={form.phone} onChange={(e) => set("phone", e.target.value)} placeholder="9876543210" />
-          </div>
-          <div>
-            <Label>Department</Label>
-            <select className="input" value={form.department_id} onChange={(e) => set("department_id", e.target.value)}>
-              <option value="">Select department</option>
-              {departments.map((d) => (
-                <option key={d.id} value={d.id}>{d.code} — {d.name}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <Label>Batch</Label>
-            <select className="input" value={form.batch_id} onChange={(e) => set("batch_id", e.target.value)}>
-              <option value="">Select batch</option>
-              {batches.map((b) => (
-                <option key={b.id} value={b.id}>{b.name}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <Label>Section</Label>
-            <input className="input" value={form.section} onChange={(e) => set("section", e.target.value)} placeholder="A" />
-          </div>
-          <div>
-            <Label>Gender</Label>
-            <select className="input" value={form.gender} onChange={(e) => set("gender", e.target.value)}>
-              <option value="">Select</option>
-              <option value="MALE">Male</option>
-              <option value="FEMALE">Female</option>
-              <option value="OTHER">Other</option>
-            </select>
-          </div>
-          <div>
-            <Label>Current semester</Label>
-            <input className="input" type="number" min={1} max={8} value={form.current_semester} onChange={(e) => set("current_semester", e.target.value)} />
-          </div>
-        </div>
+        </Card>
       </div>
 
-      <div className="card mb-4">
-        <h2 className="text-lg font-bold">Academics</h2>
-        <p className="mt-1 text-sm text-muted">Eligibility checks use these numbers</p>
+      <div className="mb-4">
+        <Card padding={4}>
+          <Heading level={2}>Academics</Heading>
+          <Text type="supporting" color="secondary" display="block">
+            Eligibility checks use these numbers
+          </Text>
+          <div className="mt-4 grid gap-4 md:grid-cols-3">
+            <TextInput
+              label="CGPA"
+              inputMode="decimal"
+              value={form.cgpa}
+              onChange={(v) => set("cgpa", v)}
+              placeholder="8.40"
+            />
+            <TextInput
+              label="Active backlogs"
+              inputMode="numeric"
+              value={form.active_backlogs}
+              onChange={(v) => set("active_backlogs", v)}
+              placeholder="0"
+            />
+            <TextInput
+              label="Gap years"
+              inputMode="numeric"
+              value={form.gap_years}
+              onChange={(v) => set("gap_years", v)}
+              placeholder="0"
+            />
+            <TextInput
+              label="10th percent"
+              inputMode="decimal"
+              value={form.tenth_percent}
+              onChange={(v) => set("tenth_percent", v)}
+              placeholder="90"
+            />
+            <TextInput
+              label="12th percent"
+              inputMode="decimal"
+              value={form.twelfth_percent}
+              onChange={(v) => set("twelfth_percent", v)}
+              placeholder="85"
+            />
+            <TextInput
+              label="Diploma percent (lateral entry)"
+              inputMode="decimal"
+              value={form.diploma_percent}
+              onChange={(v) => set("diploma_percent", v)}
+              placeholder="Optional"
+            />
+          </div>
+        </Card>
+      </div>
+
+      <div className="mb-4">
+        <Card padding={4}>
+          <Heading level={2}>Skills</Heading>
+          <Text type="supporting" color="secondary" display="block">
+            Pick the skills you have — drives show your match
+          </Text>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {allSkills.map((s) => {
+              const selected = selectedSkills.includes(s.id);
+              return (
+                <Button
+                  key={s.id}
+                  label={s.name}
+                  variant={selected ? "primary" : "ghost"}
+                  onClick={() => toggleSkill(s.id)}
+                />
+              );
+            })}
+          </div>
+        </Card>
+      </div>
+
+      <Card padding={4}>
+        <Heading level={2}>Links</Heading>
         <div className="mt-4 grid gap-4 md:grid-cols-3">
-          <div>
-            <Label>CGPA</Label>
-            <input className="input" type="number" step="0.01" min={0} max={10} value={form.cgpa} onChange={(e) => set("cgpa", e.target.value)} placeholder="8.40" />
-          </div>
-          <div>
-            <Label>Active backlogs</Label>
-            <input className="input" type="number" min={0} value={form.active_backlogs} onChange={(e) => set("active_backlogs", e.target.value)} placeholder="0" />
-          </div>
-          <div>
-            <Label>Gap years</Label>
-            <input className="input" type="number" min={0} value={form.gap_years} onChange={(e) => set("gap_years", e.target.value)} placeholder="0" />
-          </div>
-          <div>
-            <Label>10th percent</Label>
-            <input className="input" type="number" step="0.01" min={0} max={100} value={form.tenth_percent} onChange={(e) => set("tenth_percent", e.target.value)} placeholder="90" />
-          </div>
-          <div>
-            <Label>12th percent</Label>
-            <input className="input" type="number" step="0.01" min={0} max={100} value={form.twelfth_percent} onChange={(e) => set("twelfth_percent", e.target.value)} placeholder="85" />
-          </div>
-          <div>
-            <Label>Diploma percent (lateral entry)</Label>
-            <input className="input" type="number" step="0.01" min={0} max={100} value={form.diploma_percent} onChange={(e) => set("diploma_percent", e.target.value)} placeholder="Optional" />
-          </div>
+          <TextInput
+            label="GitHub"
+            type="url"
+            value={form.github_url}
+            onChange={(v) => set("github_url", v)}
+            placeholder="https://github.com/you"
+          />
+          <TextInput
+            label="LinkedIn"
+            type="url"
+            value={form.linkedin_url}
+            onChange={(v) => set("linkedin_url", v)}
+            placeholder="https://linkedin.com/in/you"
+          />
+          <TextInput
+            label="Portfolio"
+            type="url"
+            value={form.portfolio_url}
+            onChange={(v) => set("portfolio_url", v)}
+            placeholder="https://you.dev"
+          />
         </div>
-      </div>
-
-      <div className="card mb-4">
-        <h2 className="text-lg font-bold">Skills</h2>
-        <p className="mt-1 text-sm text-muted">Pick the skills you have — drives show your match</p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {allSkills.map((s) => {
-            const selected = selectedSkills.includes(s.id);
-            return (
-              <button
-                key={s.id}
-                onClick={() => toggleSkill(s.id)}
-                className={selected ? "btn btn-primary" : "btn btn-ghost"}
-              >
-                {s.name}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="card">
-        <h2 className="text-lg font-bold">Links</h2>
-        <div className="mt-4 grid gap-4 md:grid-cols-3">
-          <div>
-            <Label>GitHub</Label>
-            <input className="input" value={form.github_url} onChange={(e) => set("github_url", e.target.value)} placeholder="https://github.com/you" />
-          </div>
-          <div>
-            <Label>LinkedIn</Label>
-            <input className="input" value={form.linkedin_url} onChange={(e) => set("linkedin_url", e.target.value)} placeholder="https://linkedin.com/in/you" />
-          </div>
-          <div>
-            <Label>Portfolio</Label>
-            <input className="input" value={form.portfolio_url} onChange={(e) => set("portfolio_url", e.target.value)} placeholder="https://you.dev" />
-          </div>
-        </div>
-      </div>
+      </Card>
     </div>
   );
 }

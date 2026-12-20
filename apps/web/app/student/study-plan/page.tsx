@@ -2,11 +2,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import NextLink from "next/link";
 import { api, get, apiError } from "@/lib/api";
-import { Loading, PageHeader } from "@/components/ui";
+import { Loading, PageHeader } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
 import { DriveSummary } from "@/lib/types";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { DateInput } from "@astryxdesign/core/DateInput";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Link } from "@astryxdesign/core/Link";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
 
 interface Task {
   id: string;
@@ -137,8 +148,6 @@ export default function StudyPlanPage() {
   const doneTasks =
     view?.days.reduce((n, d) => n + d.tasks.filter((t) => t.done).length, 0) ?? 0;
 
-  const inputCls = "rounded-xl border border-neutral-300 px-3 py-2 text-sm";
-
   return (
     <div>
       <PageHeader
@@ -146,192 +155,197 @@ export default function StudyPlanPage() {
         subtitle="Form se plan banao, phir chat me bolo kya change karna hai — 'Day 4 light kar do' jaisa."
       />
 
-      <div className="card mb-6">
-        <p className="mb-3 font-bold">
-          {view ? "Naya plan banao (purana archive ho jayega)" : "Apna plan banao"}
-        </p>
+      <div className="mb-6">
+        <Card padding={4}>
+          <Heading level={3}>
+            {view ? "Naya plan banao (purana archive ho jayega)" : "Apna plan banao"}
+          </Heading>
 
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="flex flex-col gap-1 text-sm">
-            Target
-            <select
-              className={inputCls}
-              value={driveId}
-              onChange={(e) => setDriveId(e.target.value)}
-            >
-              <option value="">General placement prep</option>
-              {drives.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.company.name} — {d.role_title}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="mt-3 flex flex-wrap items-end gap-3">
+            <Selector
+              label="Target"
+              placeholder="General placement prep"
+              value={driveId || undefined}
+              onChange={(v) => setDriveId(v ?? "")}
+              options={drives.map((d) => ({
+                value: d.id,
+                label: `${d.company.name} — ${d.role_title}`,
+              }))}
+            />
 
-          <label className="flex flex-col gap-1 text-sm">
-            Hours / day
-            <input
-              type="number"
+            <NumberInput
+              label="Hours / day"
+              value={hours}
               min={1}
               max={10}
-              className={`${inputCls} w-24`}
-              value={hours}
-              onChange={(e) => setHours(Number(e.target.value))}
+              width={96}
+              onChange={(v) => setHours(v)}
             />
-          </label>
 
-          <label className="flex flex-col gap-1 text-sm">
-            Days
-            <input
-              type="number"
+            <NumberInput
+              label="Days"
+              value={days}
               min={3}
               max={60}
-              className={`${inputCls} w-24`}
-              value={days}
-              onChange={(e) => setDays(Number(e.target.value))}
+              width={96}
+              onChange={(v) => setDays(v)}
             />
-          </label>
 
-          <label className="flex flex-col gap-1 text-sm">
-            Start date
-            <input
-              type="date"
-              className={inputCls}
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
+            <DateInput
+              label="Start date"
+              value={
+                startDate as `${number}${number}${number}${number}-${number}${number}-${number}${number}`
+              }
+              onChange={(v) => {
+                if (v) setStartDate(v);
+              }}
             />
-          </label>
 
-          <button
-            onClick={generate}
-            disabled={generating}
-            className="btn btn-primary"
-          >
-            {generating ? "Plan ban raha hai..." : "Generate plan"}
-          </button>
-        </div>
+            <Button
+              label={generating ? "Plan ban raha hai..." : "Generate plan"}
+              variant="primary"
+              isLoading={generating}
+              onClick={generate}
+            />
+          </div>
 
-        <p className="mt-2 text-sm text-muted">
-          Plan tumhari skill gaps, drive deadline aur Prepare library ke asli
-          resources dekh kar banta hai. Thoda time lag sakta hai.
-        </p>
+          <Text type="supporting" color="secondary" display="block">
+            Plan tumhari skill gaps, drive deadline aur Prepare library ke asli
+            resources dekh kar banta hai. Thoda time lag sakta hai.
+          </Text>
+        </Card>
       </div>
 
       {view && (
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="lg:col-span-2">
-            <div className="card mb-4">
-              <p className="font-bold">{view.plan.title}</p>
-              <p className="mt-1 text-sm text-muted">
-                {doneTasks} of {totalTasks} tasks done
-              </p>
-              <div className="mt-2 h-2.5 rounded-full bg-neutral-100">
-                <div
-                  className="h-2.5 rounded-full bg-green-600"
-                  style={{
-                    width: `${totalTasks ? (doneTasks / totalTasks) * 100 : 0}%`,
-                  }}
-                />
-              </div>
+            <div className="mb-4">
+              <Card padding={4}>
+                <Text weight="semibold" display="block">
+                  {view.plan.title}
+                </Text>
+                <Text type="supporting" color="secondary" display="block">
+                  {doneTasks} of {totalTasks} tasks done
+                </Text>
+                <div className="mt-2">
+                  <ProgressBar
+                    label="Tasks done"
+                    isLabelHidden
+                    value={doneTasks}
+                    max={totalTasks || 1}
+                    variant="success"
+                  />
+                </div>
+              </Card>
             </div>
 
             <div className="space-y-3">
               {view.days.map((d) => (
-                <div key={d.id} className="card">
-                  <p className="font-bold">
+                <Card key={d.id} padding={4}>
+                  <Text weight="semibold" display="block">
                     Day {d.dayNumber} · {d.date}
-                  </p>
-                  <p className="mt-0.5 text-sm text-muted">{d.focus}</p>
+                  </Text>
+                  <Text type="supporting" color="secondary" display="block">
+                    {d.focus}
+                  </Text>
 
                   <div className="mt-3 space-y-2">
                     {d.tasks.map((t) => (
-                      <label key={t.id} className="flex items-start gap-2 text-sm">
-                        <input
-                          type="checkbox"
-                          checked={t.done}
+                      <div key={t.id} className="flex items-start gap-2">
+                        <CheckboxInput
+                          label={t.title}
+                          isLabelHidden
+                          value={t.done}
                           onChange={() => toggleTask(t)}
-                          className="mt-0.5 h-4 w-4"
                         />
-                        <span className={t.done ? "text-muted line-through" : ""}>
+                        <Text
+                          color={t.done ? "secondary" : "primary"}
+                          hasStrikethrough={t.done}
+                        >
                           {t.title} · {t.minutes} min
                           {t.resource && (
                             <>
                               {" — "}
-                              <a
+                              <Link
                                 href={t.resource.url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="font-semibold text-accent"
+                                isExternalLink
+                                weight="semibold"
                               >
                                 {t.resource.title} ↗
-                              </a>
+                              </Link>
                             </>
                           )}
-                        </span>
-                      </label>
+                        </Text>
+                      </div>
                     ))}
                   </div>
-                </div>
+                </Card>
               ))}
             </div>
           </div>
 
-          <div className="flex h-[70vh] flex-col rounded-2xl border border-neutral-200 bg-white lg:sticky lg:top-4">
-            <p className="border-b border-neutral-200 px-4 py-3 font-bold">
-              Plan refine karo
-            </p>
-
-            <div className="flex-1 space-y-3 overflow-y-auto p-4">
-              {view.messages.map((m, i) => (
-                <div
-                  key={i}
-                  className={`max-w-[90%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm ${
-                    m.role === "student"
-                      ? "ml-auto bg-neutral-900 text-white"
-                      : "bg-neutral-100 text-neutral-800"
-                  }`}
-                >
-                  {renderChatText(m.text)}
+          <div className="lg:sticky lg:top-4">
+            <Card padding={0} height="70vh">
+              <div className="flex h-full flex-col">
+                <div className="border-b border-neutral-200 px-4 py-3">
+                  <Text weight="semibold">Plan refine karo</Text>
                 </div>
-              ))}
 
-              {sending && (
-                <div className="max-w-[90%] rounded-2xl bg-neutral-100 px-3.5 py-2.5 text-sm text-neutral-500">
-                  Agent plan adjust kar raha hai...
+                <div className="flex-1 space-y-3 overflow-y-auto p-4">
+                  {view.messages.map((m, i) => (
+                    <div
+                      key={i}
+                      className={`max-w-[90%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm ${
+                        m.role === "student"
+                          ? "ml-auto bg-neutral-900 text-white"
+                          : "bg-neutral-100 text-neutral-800"
+                      }`}
+                    >
+                      {renderChatText(m.text)}
+                    </div>
+                  ))}
+
+                  {sending && (
+                    <div className="max-w-[90%] rounded-2xl bg-neutral-100 px-3.5 py-2.5 text-sm text-neutral-500">
+                      Agent plan adjust kar raha hai...
+                    </div>
+                  )}
+
+                  <div ref={chatEnd} />
                 </div>
-              )}
 
-              <div ref={chatEnd} />
-            </div>
-
-            <div className="flex gap-2 border-t border-neutral-200 p-3">
-              <input
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && send()}
-                placeholder="Jaise: Day 4 light kar do"
-                className="flex-1 rounded-xl border border-neutral-300 px-3 py-2 text-sm"
-              />
-              <button
-                onClick={send}
-                disabled={sending}
-                className="rounded-xl bg-neutral-900 px-4 py-2 text-white disabled:opacity-50"
-              >
-                Send
-              </button>
-            </div>
+                <div className="flex gap-2 border-t border-neutral-200 p-3">
+                  <div className="min-w-0 flex-1">
+                    <TextInput
+                      label="Refine message"
+                      isLabelHidden
+                      value={input}
+                      onChange={(v) => setInput(v)}
+                      onEnter={send}
+                      placeholder="Jaise: Day 4 light kar do"
+                    />
+                  </div>
+                  <Button
+                    label="Send"
+                    variant="primary"
+                    isLoading={sending}
+                    onClick={send}
+                  />
+                </div>
+              </div>
+            </Card>
           </div>
         </div>
       )}
 
       {!view && (
-        <p className="text-sm text-muted">
+        <Text type="supporting" color="secondary" display="block">
           Abhi koi plan nahi hai. Upar form bharo aur Generate dabao — ya{" "}
-          <Link href="/student/prepare" className="font-semibold text-accent">
+          <Link href="/student/prepare" as={NextLink} weight="semibold">
             Prepare library
           </Link>{" "}
           se khud resources chun kar shuru karo.
-        </p>
+        </Text>
       )}
     </div>
   );

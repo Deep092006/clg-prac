@@ -5,14 +5,15 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { get, post } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { Loading } from "@/components/ui";
+import { Card } from "@astryxdesign/core/Card";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { ApplicationSummary, DriveSummary, Offer } from "@/lib/types";
 
-// wireframe palette
-const ink = "#212933";
-const muted = "#616e80";
-const line = "#8c99a8";
-const panel = "#f5f7fa";
 
 interface Home {
   ready_to_apply: boolean;
@@ -93,7 +94,15 @@ export default function StudentHome() {
     get<Profile>("/student/profile").then(setProfile).catch(() => {});
   }, []);
 
-  if (!home) return <Loading />;
+  if (!home) {
+    return (
+      <div className="space-y-4">
+        <Skeleton height={40} width="40%" />
+        <Skeleton height={140} />
+        <Skeleton height={220} />
+      </div>
+    );
+  }
 
   const appliedDriveIds = new Set(applications.map((a) => a.drive.id));
   const eligibleDrives = drives.filter(
@@ -154,53 +163,43 @@ export default function StudentHome() {
   }).format(new Date()).replace(", 20", " 20");
 
   return (
-    <div style={{ color: ink }}>
+    <div>
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <h1 className="text-[42px] font-bold leading-tight">
-          Hi, {user?.full_name.split(" ")[0]}
-        </h1>
-        <p className="text-[18px]" style={{ color: muted }}>
+        <Heading level={1}>Hi, {user?.full_name.split(" ")[0]}</Heading>
+        <Text type="supporting" color="secondary">
           {todayIst} · IST
-        </p>
+        </Text>
       </div>
 
       {/* needs your attention */}
-      <section
-        className="mt-5 rounded-[16px] border-[1.5px] p-[26px]"
-        style={{ background: panel, borderColor: line }}
-      >
-        <h2 className="text-[28px] font-bold">
-          Needs your attention ({attentionCount})
-        </h2>
-
+      <Card variant="muted" padding={5}>
+        <Heading level={2}>Needs your attention ({attentionCount})</Heading>
         {attentionCount === 0 ? (
-          <p className="mt-3 text-[18px]" style={{ color: muted }}>
+          <Text type="supporting" color="secondary" display="block">
             Nothing waiting on you right now. New deadlines, rounds and offers
             will show up here first.
-          </p>
+          </Text>
         ) : (
-          <div className="mt-4 space-y-2.5">
+          <div className="mt-3 space-y-2">
             {pendingOffers.map((o) => (
-              <Link
-                key={o.id}
-                href="/student/offers"
-                className="block rounded-[16px] border-[1.5px] bg-white px-5 py-2.5 sm:rounded-full text-[19px] font-bold transition-colors hover:border-[#212933]"
-                style={{ borderColor: line }}
-              >
-                Offer — {o.drive.company}, {o.drive.role_title} · Respond by{" "}
-                {o.expires_ist}
+              <Link key={o.id} href="/student/offers" className="block">
+                <Card padding={3}>
+                  <Text weight="semibold">
+                    Offer — {o.drive.company}, {o.drive.role_title} · Respond
+                    by {o.expires_ist}
+                  </Text>
+                </Card>
               </Link>
             ))}
 
             {eligibleDrives.slice(0, 2).map((d) => (
-              <Link
-                key={d.id}
-                href={`/student/drives/${d.id}`}
-                className="block rounded-[16px] border-[1.5px] bg-white px-5 py-2.5 sm:rounded-full text-[19px] font-bold transition-colors hover:border-[#212933]"
-                style={{ borderColor: line }}
-              >
-                Deadline — {d.company.name}, {d.role_title} · Apply by{" "}
-                {d.deadline_ist}
+              <Link key={d.id} href={`/student/drives/${d.id}`} className="block">
+                <Card padding={3}>
+                  <Text weight="semibold">
+                    Deadline — {d.company.name}, {d.role_title} · Apply by{" "}
+                    {d.deadline_ist}
+                  </Text>
+                </Card>
               </Link>
             ))}
 
@@ -209,206 +208,191 @@ export default function StudentHome() {
               const confirmed =
                 round.attendance_confirmed || confirmedRounds.has(round.id);
               return (
-                <div
-                  key={a.id}
-                  className="flex flex-wrap items-center gap-x-2 rounded-[16px] border-[1.5px] bg-white px-5 py-2.5 sm:rounded-full text-[19px] font-bold"
-                  style={{ borderColor: line }}
-                >
-                  <span>
-                    Next round — {a.drive.company} {round.name}
-                    {round.scheduled_at_ist
-                      ? ` · ${round.scheduled_at_ist}`
-                      : ""}
-                  </span>
-                  {confirmed ? (
-                    <span style={{ color: muted }}>· Attendance confirmed ✓</span>
-                  ) : (
-                    <button
-                      onClick={() => confirmAttendance(a.id, round.id)}
-                      className="underline underline-offset-4"
-                    >
-                      · Confirm attendance
-                    </button>
-                  )}
-                </div>
+                <Card key={a.id} padding={3}>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Text weight="semibold">
+                      Next round — {a.drive.company} {round.name}
+                      {round.scheduled_at_ist
+                        ? ` · ${round.scheduled_at_ist}`
+                        : ""}
+                    </Text>
+                    {confirmed ? (
+                      <Badge variant="success" label="Attendance confirmed" />
+                    ) : (
+                      <Button
+                        label="Confirm attendance"
+                        size="sm"
+                        variant="primary"
+                        onClick={() => confirmAttendance(a.id, round.id)}
+                      />
+                    )}
+                  </div>
+                </Card>
               );
             })}
           </div>
         )}
-      </section>
+      </Card>
 
       {/* two columns: drives left, summaries right */}
-      <div className="mt-9 grid gap-10 lg:grid-cols-[850fr_470fr]">
+      <div className="mt-8 grid gap-8 lg:grid-cols-[2fr_1fr]">
         <section className="min-w-0">
-          <h2 className="text-[32px] font-bold leading-tight">
-            Open drives you&apos;re eligible for
-          </h2>
-          <p className="mt-1 text-[18px]" style={{ color: muted }}>
+          <Heading level={2}>Open drives you&apos;re eligible for</Heading>
+          <Text type="supporting" color="secondary" display="block">
             Summary only — full details in Company drives
-          </p>
+          </Text>
 
           {driveRows.length === 0 ? (
-            <p className="mt-5 text-[18px]" style={{ color: muted }}>
+            <Text type="supporting" color="secondary" display="block">
               No open drives right now. New drives appear here as soon as your
               placement cell publishes them.
-            </p>
+            </Text>
           ) : (
-            <div className="mt-4 space-y-4">
+            <div className="mt-4 space-y-3">
               {driveRows.map((d) => (
-                <Link
-                  key={d.id}
-                  href={`/student/drives/${d.id}`}
-                  className="relative flex min-h-24 items-center gap-5 rounded-[16px] border-[1.5px] bg-white px-[18px] py-3 transition-colors hover:border-[#212933]"
-                  style={{ borderColor: line }}
-                >
-                  <span
-                    className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[12px] border-[1.5px] text-[20px] font-bold"
-                    style={{ background: panel, borderColor: line }}
-                  >
-                    {initials(d.company.name)}
-                  </span>
-                  <span className="min-w-0 sm:pr-[110px]">
-                    <span className="block text-[22px] font-bold leading-snug sm:truncate">
-                      {d.role_title} — {d.company.name}
-                    </span>
-                    <span
-                      className="block text-[17px] font-bold"
-                      style={{ color: muted }}
-                    >
-                      {d.eligible
-                        ? "✓ Eligible"
-                        : "✕ Not eligible — see why in Company drives"}
-                    </span>
-                    <span
-                      className="block text-[16px]"
-                      style={{ color: muted }}
-                    >
-                      {d.eligible
-                        ? `Apply by ${d.deadline_ist}`
-                        : "No Apply button on Home"}
-                    </span>
-                    {d.eligible && d.match.total > 0 && (
-                      <span className="block text-[16px] font-bold sm:hidden">
-                        {d.match.matched} of {d.match.total} skills
+                <Link key={d.id} href={`/student/drives/${d.id}`} className="block">
+                  <Card padding={4}>
+                    <div className="flex items-center gap-4">
+                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface2 font-bold">
+                        {initials(d.company.name)}
                       </span>
-                    )}
-                  </span>
-                  {d.eligible && d.match.total > 0 && (
-                    <span className="absolute right-[18px] top-[14px] hidden text-[17px] font-bold sm:block">
-                      {d.match.matched} of {d.match.total} skills
-                    </span>
-                  )}
+                      <span className="min-w-0 flex-1">
+                        <Text weight="semibold" display="block">
+                          {d.role_title} — {d.company.name}
+                        </Text>
+                        <span className="mt-1 flex flex-wrap items-center gap-2">
+                          {d.eligible ? (
+                            <Badge variant="success" label="Eligible" />
+                          ) : (
+                            <Badge variant="error" label="Not eligible" />
+                          )}
+                          <Text type="supporting" color="secondary">
+                            {d.eligible
+                              ? `Apply by ${d.deadline_ist}`
+                              : "Open the drive to see why"}
+                          </Text>
+                        </span>
+                      </span>
+                      {d.eligible && d.match.total > 0 && (
+                        <Text weight="semibold">
+                          {d.match.matched} of {d.match.total} skills
+                        </Text>
+                      )}
+                    </div>
+                  </Card>
                 </Link>
               ))}
             </div>
           )}
 
-          <Link
-            href="/student/drives"
-            className="mt-4 inline-block text-[20px] font-bold"
-          >
-            See all company drives →
-          </Link>
+          <div className="mt-4">
+            <Button
+              label="See all company drives"
+              variant="secondary"
+              href="/student/drives"
+              as={Link}
+            />
+          </div>
         </section>
 
-        <section className="min-w-0 space-y-6">
-          <div
-            className="rounded-[16px] border-[1.5px] bg-white p-[22px]"
-            style={{ borderColor: line }}
-          >
-            <h3 className="text-[26px] font-bold">Your applications</h3>
+        <section className="min-w-0 space-y-4">
+          <Card padding={4}>
+            <Heading level={3}>Your applications</Heading>
             {latestApplication ? (
               <>
-                <p className="mt-3 text-[20px] font-bold">
+                <Text weight="semibold" display="block">
                   {latestApplication.drive.company} —{" "}
                   {statusWords[latestApplication.status] ??
                     latestApplication.status}
-                </p>
-                <p className="mt-1.5 text-[18px]" style={{ color: muted }}>
+                </Text>
+                <Text type="supporting" color="secondary" display="block">
                   Next:{" "}
                   {latestApplication.who_acts_next === "You"
                     ? "waiting on you — respond to your offer."
                     : latestApplication.who_acts_next === "Nobody"
                       ? "nothing pending."
                       : `placement cell reviews after ${dateOnly(latestApplication.drive.deadline_ist)} deadline.`}
-                </p>
+                </Text>
               </>
             ) : (
-              <p className="mt-3 text-[18px]" style={{ color: muted }}>
+              <Text type="supporting" color="secondary" display="block">
                 No applications yet. Eligible drives are a good start.
-              </p>
+              </Text>
             )}
-            <Link
-              href="/student/applications"
-              className="mt-4 inline-block text-[18px] font-bold"
-            >
-              View applications →
-            </Link>
-          </div>
+            <div className="mt-3">
+              <Button
+                label="View applications"
+                variant="ghost"
+                size="sm"
+                href="/student/applications"
+                as={Link}
+              />
+            </div>
+          </Card>
 
-          <div
-            className="rounded-[16px] border-[1.5px] p-[22px]"
-            style={{ background: panel, borderColor: line }}
-          >
-            <h3 className="text-[26px] font-bold">Prepare</h3>
+          <Card variant="muted" padding={4}>
+            <Heading level={3}>Prepare</Heading>
             {prepare ? (
               <>
-                <p className="mt-3 text-[20px] font-bold">
+                <Text weight="semibold" display="block">
                   Practise {prepare.skill} basics — about 30 minutes
-                </p>
-                <p className="mt-1.5 text-[18px]" style={{ color: muted }}>
+                </Text>
+                <Text type="supporting" color="secondary" display="block">
                   For your {prepare.company} drive. Why: listed for the drive,
                   not on your profile.
-                </p>
+                </Text>
               </>
             ) : (
-              <p className="mt-3 text-[18px]" style={{ color: muted }}>
+              <Text type="supporting" color="secondary" display="block">
                 Your skills cover the drives you are eligible for. Keep them
                 sharp.
-              </p>
+              </Text>
             )}
-            <Link
-              href="/student/prepare"
-              className="mt-4 inline-block text-[18px] font-bold"
-            >
-              Open prepare →
-            </Link>
-          </div>
+            <div className="mt-3">
+              <Button
+                label="Open prepare"
+                variant="ghost"
+                size="sm"
+                href="/student/prepare"
+                as={Link}
+              />
+            </div>
+          </Card>
 
-          <div
-            className="rounded-[16px] border-[1.5px] bg-white p-[22px]"
-            style={{ borderColor: line }}
-          >
-            <h3 className="text-[24px] font-bold">
+          <Card padding={4}>
+            <Heading level={3}>
               Profile checklist — {neededDone + optionalDone} of{" "}
               {neededFields.length + optionalFields.length} done
-            </h3>
-            <p className="mt-3 text-[19px] font-bold">
+            </Heading>
+            <div className="mt-3">
+              <ProgressBar
+                label="Profile completeness"
+                value={neededDone + optionalDone}
+                max={neededFields.length + optionalFields.length}
+                variant={home.ready_to_apply ? "success" : "accent"}
+              />
+            </div>
+            <Text weight="semibold" display="block">
               Needed to apply: {neededDone} of {neededFields.length} done
-            </p>
-            <p className="mt-1.5 text-[18px]" style={{ color: muted }}>
+            </Text>
+            <Text type="supporting" color="secondary" display="block">
               {nextNeeded
                 ? `Next: add ${nextNeeded.label}.`
                 : "Everything needed to apply is complete."}{" "}
               Optional: {optionalDone} of {optionalFields.length} done.
-            </p>
-            <p className="mt-2 text-[16px]" style={{ color: muted }}>
-              Checklist with exact counts — not a percentage.
-            </p>
-            <Link
-              href="/student/profile"
-              className="mt-4 inline-block text-[18px] font-bold"
-            >
-              {home.ready_to_apply ? "View profile →" : "Complete profile →"}
-            </Link>
-          </div>
+            </Text>
+            <div className="mt-3">
+              <Button
+                label={home.ready_to_apply ? "View profile" : "Complete profile"}
+                variant={home.ready_to_apply ? "ghost" : "primary"}
+                size="sm"
+                href="/student/profile"
+                as={Link}
+              />
+            </div>
+          </Card>
         </section>
       </div>
-
-      <p className="mt-12 text-[17px]" style={{ color: muted }}>
-        Home shows summaries only. Eligibility, deadlines and next steps first;
-        full drive detail lives in Company drives.
-      </p>
     </div>
   );
 }

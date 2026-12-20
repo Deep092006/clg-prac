@@ -2,11 +2,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import NextLink from "next/link";
 import { api, get, apiError } from "@/lib/api";
-import { Loading, PageHeader } from "@/components/ui";
+import { Loading, PageHeader } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
 import { DriveSummary } from "@/lib/types";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Heading } from "@astryxdesign/core/Heading";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Text } from "@astryxdesign/core/Text";
 
 interface Interview {
   id: string;
@@ -54,10 +61,10 @@ const BAND_LABEL: Record<string, string> = {
   NEEDS_WORK: "Needs work",
 };
 
-const BAND_COLOR: Record<string, string> = {
-  STRONG: "bg-green-100 text-green-700",
-  OKAY: "bg-amber-100 text-amber-700",
-  NEEDS_WORK: "bg-red-100 text-red-700",
+const BAND_VARIANT: Record<string, "success" | "warning" | "error"> = {
+  STRONG: "success",
+  OKAY: "warning",
+  NEEDS_WORK: "error",
 };
 
 export default function MockInterviewPage() {
@@ -194,263 +201,318 @@ export default function MockInterviewPage() {
       />
 
       {!interview && (
-        <div className="card mb-6">
-          <p className="mb-3 font-bold">Set up your mock interview</p>
+        <div className="mb-6">
+          <Card padding={4}>
+            <Heading level={3}>Set up your mock interview</Heading>
 
-          <div className="flex flex-wrap items-end gap-4">
-            <label className="flex flex-col gap-1 text-sm">
-              Target drive
-              <select
-                className="rounded-xl border border-neutral-300 px-3 py-2 text-sm"
-                value={driveId}
-                onChange={(e) => setDriveId(e.target.value)}
-              >
-                <option value="">General interview</option>
-                {drives.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.company.name} — {d.role_title}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="mt-3 flex flex-wrap items-end gap-4">
+              <Selector
+                label="Target drive"
+                placeholder="General interview"
+                value={driveId || undefined}
+                onChange={(v) => setDriveId(v ?? "")}
+                options={drives.map((d) => ({
+                  value: d.id,
+                  label: `${d.company.name} — ${d.role_title}`,
+                }))}
+              />
 
-            <div>
-              <p className="mb-1 text-sm">Round type</p>
-              <div className="flex gap-2">
-                {["TECHNICAL", "HR", "MIXED"].map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => setRoundType(t)}
-                    className={`rounded-full px-3 py-1.5 text-sm font-semibold ${roundType === t ? "bg-neutral-900 text-white" : "border border-neutral-300 bg-white"}`}
-                  >
-                    {t === "HR" ? "HR" : t.charAt(0) + t.slice(1).toLowerCase()}
-                  </button>
-                ))}
+              <div>
+                <Text type="supporting" display="block">
+                  Round type
+                </Text>
+                <div className="mt-1 flex gap-2">
+                  {["TECHNICAL", "HR", "MIXED"].map((t) => (
+                    <Button
+                      key={t}
+                      label={t === "HR" ? "HR" : t.charAt(0) + t.slice(1).toLowerCase()}
+                      size="sm"
+                      variant={roundType === t ? "primary" : "secondary"}
+                      onClick={() => setRoundType(t)}
+                    />
+                  ))}
+                </div>
               </div>
+
+              <div>
+                <Text type="supporting" display="block">
+                  Questions
+                </Text>
+                <div className="mt-1 flex gap-2">
+                  {[5, 8].map((n) => (
+                    <Button
+                      key={n}
+                      label={String(n)}
+                      size="sm"
+                      variant={totalQuestions === n ? "primary" : "secondary"}
+                      onClick={() => setTotalQuestions(n)}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <Button
+                label={busy ? "Interviewer is joining..." : "Start interview"}
+                variant="primary"
+                isLoading={busy}
+                onClick={start}
+              />
             </div>
 
-            <div>
-              <p className="mb-1 text-sm">Questions</p>
-              <div className="flex gap-2">
-                {[5, 8].map((n) => (
-                  <button
-                    key={n}
-                    onClick={() => setTotalQuestions(n)}
-                    className={`rounded-full px-3 py-1.5 text-sm font-semibold ${totalQuestions === n ? "bg-neutral-900 text-white" : "border border-neutral-300 bg-white"}`}
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <button onClick={start} disabled={busy} className="btn btn-primary">
-              {busy ? "Interviewer is joining..." : "Start interview"}
-            </button>
-          </div>
-
-          <p className="mt-3 text-xs text-muted">
-            Tip: answer in full sentences, like a real interview. Short answers
-            get a follow-up question.
-          </p>
+            <Text type="supporting" color="secondary" display="block">
+              Tip: answer in full sentences, like a real interview. Short answers
+              get a follow-up question.
+            </Text>
+          </Card>
         </div>
       )}
 
       {interview && (
         <div className="space-y-4">
-          <div className="card flex h-[calc(100vh-230px)] min-h-[480px] flex-col">
-            <div className="mb-3 flex flex-wrap items-center gap-3">
-              <p className="font-bold">
-                {interview.roundType === "HR" ? "HR" : interview.roundType.charAt(0) + interview.roundType.slice(1).toLowerCase()} round
-              </p>
+          <Card padding={4} height="calc(100vh - 230px)" minHeight={480}>
+            <div className="flex h-full flex-col">
+              <div className="mb-3 flex flex-wrap items-center gap-3">
+                <Heading level={3}>
+                  {interview.roundType === "HR" ? "HR" : interview.roundType.charAt(0) + interview.roundType.slice(1).toLowerCase()} round
+                </Heading>
 
-              {interview.status === "IN_PROGRESS" ? (
-                <>
-                  <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700">
-                    Question {currentQuestion} of {interview.totalQuestions}
-                  </span>
-                  <div className="h-2 w-40 rounded-full bg-neutral-100">
-                    <div
-                      className="h-2 rounded-full bg-blue-700"
-                      style={{
-                        width: `${(currentQuestion / interview.totalQuestions) * 100}%`,
-                        transition: "width 0.6s ease",
-                      }}
+                {interview.status === "IN_PROGRESS" ? (
+                  <>
+                    <Badge
+                      variant="info"
+                      label={`Question ${currentQuestion} of ${interview.totalQuestions}`}
+                    />
+                    <div className="w-40">
+                      <ProgressBar
+                        label="Interview progress"
+                        isLabelHidden
+                        value={currentQuestion}
+                        max={interview.totalQuestions}
+                        variant="accent"
+                      />
+                    </div>
+                    <div className="ml-auto">
+                      <Button
+                        label="End interview"
+                        variant="ghost"
+                        isDisabled={busy}
+                        onClick={end}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <Badge variant="success" label="Completed" />
+                    <div className="ml-auto">
+                      <Button
+                        label="View feedback report"
+                        variant="primary"
+                        onClick={() => setShowReport(true)}
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div ref={chatRef} className="flex-1 space-y-3 overflow-y-auto pr-1">
+                {interview.messages
+                  .filter(
+                    (m) =>
+                      m.text !== "I am ready. Please start the interview." &&
+                      m.text !==
+                        "Please end the interview now and give me the feedback report based on my answers so far.",
+                  )
+                  .map((m, i) => (
+                  <div
+                    key={i}
+                    className={`max-w-[85%] rounded-2xl px-4 py-2.5 ${m.role === "student" ? "ml-auto bg-neutral-900 text-white" : "bg-neutral-100"}`}
+                  >
+                    <Text
+                      type="supporting"
+                      weight="semibold"
+                      color="inherit"
+                      display="block"
+                    >
+                      {m.role === "student" ? "You" : "Interviewer"}
+                    </Text>
+                    <div className="whitespace-pre-wrap">
+                      <Text color="inherit">{m.text}</Text>
+                    </div>
+                  </div>
+                ))}
+
+                {busy && interview.status === "IN_PROGRESS" && (
+                  <Text type="supporting" color="secondary" display="block">
+                    Interviewer is thinking...
+                  </Text>
+                )}
+              </div>
+
+              {interview.status === "IN_PROGRESS" && (
+                <div className="mt-3 flex gap-2">
+                  {/* native textarea kept: astryx TextArea has no ctrl+enter key handler */}
+                  <textarea
+                    className="flex-1 rounded-xl border border-neutral-300 px-3 py-2 text-sm"
+                    rows={3}
+                    placeholder="Type your answer in English..."
+                    value={answer}
+                    onChange={(e) => setAnswer(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send();
+                    }}
+                  />
+                  <div className="self-end">
+                    <Button
+                      label="Send answer"
+                      variant="primary"
+                      isLoading={busy}
+                      isDisabled={!answer.trim()}
+                      onClick={send}
                     />
                   </div>
-                  <button onClick={end} disabled={busy} className="btn btn-ghost ml-auto">
-                    End interview
-                  </button>
-                </>
-              ) : (
-                <>
-                  <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
-                    Completed
-                  </span>
-                  <button
-                    onClick={() => setShowReport(true)}
-                    className="btn btn-primary ml-auto"
-                  >
-                    View feedback report
-                  </button>
-                </>
-              )}
-            </div>
-
-            <div ref={chatRef} className="flex-1 space-y-3 overflow-y-auto pr-1">
-              {interview.messages
-                .filter(
-                  (m) =>
-                    m.text !== "I am ready. Please start the interview." &&
-                    m.text !==
-                      "Please end the interview now and give me the feedback report based on my answers so far.",
-                )
-                .map((m, i) => (
-                <div
-                  key={i}
-                  className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm ${m.role === "student" ? "ml-auto bg-neutral-900 text-white" : "bg-neutral-100"}`}
-                >
-                  <p className={`mb-0.5 text-xs font-semibold ${m.role === "student" ? "text-neutral-300" : "text-muted"}`}>
-                    {m.role === "student" ? "You" : "Interviewer"}
-                  </p>
-                  <p className="whitespace-pre-wrap">{m.text}</p>
                 </div>
-              ))}
-
-              {busy && interview.status === "IN_PROGRESS" && (
-                <p className="text-sm text-muted">Interviewer is thinking...</p>
               )}
             </div>
-
-            {interview.status === "IN_PROGRESS" && (
-              <div className="mt-3 flex gap-2">
-                <textarea
-                  className="flex-1 rounded-xl border border-neutral-300 px-3 py-2 text-sm"
-                  rows={3}
-                  placeholder="Type your answer in English..."
-                  value={answer}
-                  onChange={(e) => setAnswer(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send();
-                  }}
-                />
-                <button onClick={send} disabled={busy || !answer.trim()} className="btn btn-primary self-end">
-                  Send answer
-                </button>
-              </div>
-            )}
-          </div>
+          </Card>
 
           {r && showReport && (
             <div className="fixed inset-0 z-50 overflow-y-auto bg-white">
               <div className="mx-auto max-w-5xl space-y-4 px-4 py-6">
                 <div className="flex items-center gap-3">
-                  <p className="text-xl font-bold">Feedback report</p>
-                  <button
-                    onClick={() => setShowReport(false)}
-                    className="btn btn-ghost ml-auto"
-                  >
-                    Back to chat
-                  </button>
+                  <Heading level={2}>Feedback report</Heading>
+                  <div className="ml-auto">
+                    <Button
+                      label="Back to chat"
+                      variant="ghost"
+                      onClick={() => setShowReport(false)}
+                    />
+                  </div>
                 </div>
-              <div className="card flex flex-wrap items-center gap-4">
-                <span className={`rounded-full px-3 py-1 text-sm font-semibold ${BAND_COLOR[r.overallBand]}`}>
-                  {BAND_LABEL[r.overallBand]}
-                </span>
-                <p className="max-w-2xl text-sm">{r.summary}</p>
-              </div>
+              <Card padding={4}>
+                <div className="flex flex-wrap items-center gap-4">
+                  <Badge
+                    variant={BAND_VARIANT[r.overallBand] ?? "neutral"}
+                    label={BAND_LABEL[r.overallBand]}
+                  />
+                  <div className="max-w-2xl">
+                    <Text display="block">{r.summary}</Text>
+                  </div>
+                </div>
+              </Card>
 
               <div className="grid gap-4 md:grid-cols-2">
-                <div className="card">
-                  <p className="mb-2 font-bold text-green-700">Strengths</p>
-                  <ul className="list-disc space-y-1 pl-5 text-sm">
+                <Card padding={4}>
+                  <Heading level={3}>Strengths</Heading>
+                  <ul className="mt-2 list-disc space-y-1 pl-5">
                     {r.strengths.map((s, i) => (
-                      <li key={i}>{s}</li>
+                      <li key={i}>
+                        <Text>{s}</Text>
+                      </li>
                     ))}
                   </ul>
-                </div>
+                </Card>
 
-                <div className="card">
-                  <p className="mb-2 font-bold text-red-700">Weak areas</p>
-                  <div className="flex flex-wrap gap-1.5">
+                <Card padding={4}>
+                  <Heading level={3}>Weak areas</Heading>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
                     {r.weakAreas.map((w) => (
-                      <span key={w} className="rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-700">
-                        {w}
-                      </span>
+                      <Badge key={w} variant="error" label={w} />
                     ))}
                   </div>
 
                   {interview.suggestedResources.length > 0 && (
                     <>
-                      <p className="mb-2 mt-4 font-bold">Study these next</p>
-                      <div className="space-y-2">
+                      <div className="mt-4">
+                        <Heading level={3}>Study these next</Heading>
+                      </div>
+                      <div className="mt-2 space-y-2">
                         {interview.suggestedResources.map((res) => (
                           <a
                             key={res.id}
                             href={res.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="block rounded-xl border border-neutral-200 px-3 py-2 text-sm hover:border-neutral-400"
+                            className="block"
                           >
-                            <span className="font-semibold">{res.title}</span>
-                            <span className="text-muted"> · for {res.forArea}</span>
+                            <Card padding={3}>
+                              <Text weight="semibold">{res.title}</Text>
+                              <Text type="supporting" color="secondary">
+                                {" "}· for {res.forArea}
+                              </Text>
+                            </Card>
                           </a>
                         ))}
                       </div>
                     </>
                   )}
-                </div>
+                </Card>
               </div>
 
-              <div className="card">
-                <p className="mb-3 font-bold">Question by question</p>
-                <div className="space-y-4">
+              <Card padding={4}>
+                <Heading level={3}>Question by question</Heading>
+                <div className="mt-3 space-y-4">
                   {r.perQuestion.map((q, i) => (
-                    <div key={i} className="rounded-xl border border-neutral-200 p-3">
-                      <p className="text-sm font-bold">Q{i + 1}. {q.question}</p>
-                      <p className="mt-1.5 text-sm"><span className="font-semibold">You said:</span> {q.yourAnswerSummary}</p>
-                      <p className="mt-1 text-sm"><span className="font-semibold">Feedback:</span> {q.feedback}</p>
-                      <div className="mt-2 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-900">
-                        <span className="font-semibold">Better answer:</span> {q.betterAnswer}
+                    <Card key={i} padding={3} variant="muted">
+                      <Text weight="semibold" display="block">
+                        Q{i + 1}. {q.question}
+                      </Text>
+                      <Text display="block">
+                        <Text weight="semibold">You said:</Text> {q.yourAnswerSummary}
+                      </Text>
+                      <Text display="block">
+                        <Text weight="semibold">Feedback:</Text> {q.feedback}
+                      </Text>
+                      <div className="mt-2">
+                        <Card padding={3} variant="green">
+                          <Text display="block">
+                            <Text weight="semibold">Better answer:</Text> {q.betterAnswer}
+                          </Text>
+                        </Card>
                       </div>
-                    </div>
+                    </Card>
                   ))}
                 </div>
-              </div>
+              </Card>
 
               <div className="grid gap-4 md:grid-cols-2">
-                <div className="card">
-                  <p className="mb-2 font-bold">Communication notes</p>
-                  <ul className="list-disc space-y-1 pl-5 text-sm">
+                <Card padding={4}>
+                  <Heading level={3}>Communication notes</Heading>
+                  <ul className="mt-2 list-disc space-y-1 pl-5">
                     {r.communicationNotes.map((n, i) => (
-                      <li key={i}>{n}</li>
+                      <li key={i}>
+                        <Text>{n}</Text>
+                      </li>
                     ))}
                   </ul>
-                </div>
+                </Card>
 
-                <div className="card">
-                  <p className="mb-2 font-bold">Next steps</p>
-                  <ol className="list-decimal space-y-1 pl-5 text-sm">
+                <Card padding={4}>
+                  <Heading level={3}>Next steps</Heading>
+                  <ol className="mt-2 list-decimal space-y-1 pl-5">
                     {r.nextSteps.map((n, i) => (
-                      <li key={i}>{n}</li>
+                      <li key={i}>
+                        <Text>{n}</Text>
+                      </li>
                     ))}
                   </ol>
 
                   <div className="mt-4 flex gap-2">
-                    <button
+                    <Button
+                      label="New mock interview"
+                      variant="primary"
                       onClick={() => {
                         setInterview(null);
                         loadHistory();
                       }}
-                      className="btn btn-primary"
-                    >
-                      New mock interview
-                    </button>
-                    <Link href="/student/study-plan" className="btn btn-ghost">
-                      Make a study plan
-                    </Link>
+                    />
+                    <Button
+                      label="Make a study plan"
+                      variant="ghost"
+                      href="/student/study-plan"
+                      as={NextLink}
+                    />
                   </div>
-                </div>
+                </Card>
               </div>
               </div>
             </div>
@@ -459,21 +521,21 @@ export default function MockInterviewPage() {
       )}
 
       {history.length > 0 && (
-        <div className="card mt-4">
-          <p className="mb-2 font-bold">Past interviews</p>
-          <div className="flex flex-wrap gap-2">
-            {history.map((h) => (
-              <button
-                key={h.id}
-                onClick={() => openHistory(h.id)}
-                className="rounded-full border border-neutral-300 bg-white px-3 py-1.5 text-sm"
-              >
-                {h.roundType} · {h.totalQuestions}Q ·{" "}
-                {h.status === "COMPLETED" && h.band ? BAND_LABEL[h.band] : "In progress"} ·{" "}
-                {new Date(h.createdAt).toLocaleDateString("en-IN")}
-              </button>
-            ))}
-          </div>
+        <div className="mt-4">
+          <Card padding={4}>
+            <Heading level={3}>Past interviews</Heading>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {history.map((h) => (
+                <Button
+                  key={h.id}
+                  label={`${h.roundType} · ${h.totalQuestions}Q · ${h.status === "COMPLETED" && h.band ? BAND_LABEL[h.band] : "In progress"} · ${new Date(h.createdAt).toLocaleDateString("en-IN")}`}
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => openHistory(h.id)}
+                />
+              ))}
+            </div>
+          </Card>
         </div>
       )}
     </div>

@@ -8,6 +8,33 @@ import { ReactNode, useEffect, useState } from "react";
 import { useAuth, User } from "@/lib/auth";
 import { get } from "@/lib/api";
 import { Logo } from "./logo";
+import { AppShell } from "@astryxdesign/core/AppShell";
+import {
+  SideNav,
+  SideNavHeading,
+  SideNavItem,
+  SideNavSection,
+} from "@astryxdesign/core/SideNav";
+import { TopNav } from "@astryxdesign/core/TopNav";
+import { Avatar } from "@astryxdesign/core/Avatar";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { Icon } from "@astryxdesign/core/Icon";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import {
+  Bell,
+  BookOpen,
+  Briefcase,
+  CalendarCheck,
+  FileText,
+  Gauge,
+  Home,
+  MessagesSquare,
+  Send,
+  Sparkles,
+  Trophy,
+  UserRound,
+} from "lucide-react";
 
 interface NavItem {
   href: string;
@@ -96,104 +123,99 @@ export function Shell({
 
   const nav = navFor(role);
 
-  // student layout: figma wireframe frame with top navigation bar
+  // student layout: astryx app shell with grouped side navigation
   if (role === "STUDENT") {
+    const journey = [
+      { href: "/student", label: "Home", icon: Home },
+      { href: "/student/drives", label: "Company drives", icon: Briefcase },
+      { href: "/student/applications", label: "Applications", icon: Send },
+      { href: "/student/offers", label: "Offers", icon: Trophy },
+    ];
+    const grow = [
+      { href: "/student/prepare", label: "Prepare", icon: BookOpen },
+      { href: "/student/study-plan", label: "Study Plan", icon: CalendarCheck },
+      { href: "/student/resume-builder", label: "Resume Builder", icon: FileText },
+      { href: "/student/ats-checker", label: "ATS Checker", icon: Gauge },
+      { href: "/student/mock-interview", label: "Mock Interview", icon: MessagesSquare },
+    ];
+
+    const sideNav = (
+      <SideNav
+        header={
+          <SideNavHeading
+            heading="PlacePath"
+            subheading="Campus Placements"
+            headingHref="/student"
+            as={Link}
+          />
+        }
+      >
+        <SideNavSection title="Journey">
+          {journey.map((item) => (
+            <SideNavItem
+              key={item.href}
+              label={item.label}
+              href={item.href}
+              as={Link}
+              icon={<Icon icon={item.icon} />}
+              isSelected={isActive(pathname, item.href)}
+            />
+          ))}
+        </SideNavSection>
+        <SideNavSection title="Grow">
+          {grow.map((item) => (
+            <SideNavItem
+              key={item.href}
+              label={item.label}
+              href={item.href}
+              as={Link}
+              icon={<Icon icon={item.icon} />}
+              isSelected={isActive(pathname, item.href)}
+            />
+          ))}
+        </SideNavSection>
+        <SideNavSection title="Account">
+          <SideNavItem
+            label="Profile"
+            href="/student/profile"
+            as={Link}
+            icon={<Icon icon={UserRound} />}
+            isSelected={isActive(pathname, "/student/profile")}
+          />
+        </SideNavSection>
+      </SideNav>
+    );
+
+    const topNav = (
+      <TopNav
+        endContent={
+          <div className="flex items-center gap-2">
+            <span className="relative inline-flex">
+              <IconButton
+                label="Notifications"
+                variant="ghost"
+                icon={<Icon icon={Bell} />}
+                onClick={() => router.push("/student/notifications")}
+              />
+              {unread > 0 && (
+                <span className="absolute -right-1 -top-1">
+                  <Badge variant="error" label={unread} />
+                </span>
+              )}
+            </span>
+            <Avatar name={user.full_name} size="sm" />
+            <Button label="Log out" variant="ghost" size="sm" onClick={logout} />
+          </div>
+        }
+      />
+    );
+
     return (
-      <div className="min-h-screen bg-white">
-        <div className="mx-auto max-w-[1440px] px-4 py-5 md:px-[38px] md:py-6">
-          <header
-            className="flex min-h-[76px] flex-wrap items-center gap-x-2 gap-y-3 rounded-[14px] border-[1.5px] px-3 py-3 md:gap-x-6 md:px-4"
-            style={{ background: "#f0f2f5", borderColor: "#8c99a8" }}
-          >
-            <Link href="/student">
-              <Logo />
-            </Link>
-
-            <nav className="order-3 flex w-full flex-wrap gap-x-7 gap-y-2 lg:order-2 lg:w-auto">
-              {nav.map((item) => {
-                const active = isActive(pathname, item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className="text-[21px] font-bold"
-                    style={{
-                      color: "#212933",
-                      textDecoration: active ? "underline" : "none",
-                      textUnderlineOffset: 6,
-                    }}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
-
-            <div className="order-2 ml-auto flex items-center gap-3 md:gap-5 lg:order-3">
-              <Link
-                href="/student/notifications"
-                className="relative flex h-10 w-10 items-center justify-center rounded-full border-[1.5px] bg-white"
-                style={{ borderColor: "#8c99a8" }}
-                aria-label="Notifications"
-              >
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#212933"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden
-                >
-                  <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-                  <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-                </svg>
-                {unread > 0 && (
-                  <span
-                    className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold text-white"
-                    style={{ background: "#b3261e" }}
-                  >
-                    {unread}
-                  </span>
-                )}
-              </Link>
-
-              <span className="flex items-center gap-2.5">
-                <span
-                  className="flex h-10 w-10 items-center justify-center rounded-full text-[15px] font-bold text-white"
-                  style={{ background: "#123361" }}
-                  aria-hidden
-                >
-                  {user.full_name
-                    .split(" ")
-                    .map((part) => part[0])
-                    .slice(0, 2)
-                    .join("")
-                    .toUpperCase()}
-                </span>
-                <span
-                  className="hidden text-[15px] font-bold 2xl:inline"
-                  style={{ color: "#212933" }}
-                >
-                  {user.full_name}
-                </span>
-              </span>
-
-              <button
-                onClick={logout}
-                className="text-[15px] font-bold"
-                style={{ color: "#616e80" }}
-              >
-                Log out
-              </button>
-            </div>
-          </header>
-
-          <main className="pt-8">{children}</main>
+      <AppShell sideNav={sideNav} topNav={topNav} contentPadding={0}>
+        <div className="mx-auto w-full max-w-[1200px] px-4 py-6 md:px-6">
+          {children}
         </div>
-      </div>
+      </AppShell>
     );
   }
 
