@@ -1,5 +1,6 @@
 // department operations routes
 import { Router } from "express";
+import multer from "multer";
 import {
   bulkApplicationsSchema,
   createRoundSchema,
@@ -24,6 +25,10 @@ import {
   extendOffer,
   revokeOffer,
 } from "./offerController.js";
+import {
+  previewStudentsImport,
+  getImportJob,
+} from "./importController.js";
 import {
   exportApplicants,
   exportResumes,
@@ -124,6 +129,26 @@ router.get(
   protect,
   requireRole("COLLEGE_DEPARTMENT"),
   asyncHandler(listAuditLogs),
+);
+
+// import file upload: memory, max 5 MB
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+});
+
+router.post(
+  "/dept/imports/students/preview",
+  protect,
+  requireRole("COLLEGE_DEPARTMENT"),
+  upload.single("file"),
+  asyncHandler(previewStudentsImport),
+);
+router.get(
+  "/dept/imports/:id",
+  protect,
+  requireRole("COLLEGE_DEPARTMENT"),
+  asyncHandler(getImportJob),
 );
 
 export default router;
