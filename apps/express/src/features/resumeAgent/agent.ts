@@ -2,6 +2,7 @@
 import { createAgent, dynamicSystemPromptMiddleware } from "langchain";
 import { MemorySaver } from "@langchain/langgraph";
 import { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";
+import { Pool } from "pg";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { z } from "zod";
 import { eq, asc } from "drizzle-orm";
@@ -99,7 +100,14 @@ export async function getResumeAgent() {
     return cachedAgent;
   }
 
-  const checkpointer = PostgresSaver.fromConnString(process.env.DATABASE_URL!);
+  // neon needs ssl; strip sslmode from the url so our ssl option wins
+  const dbUrl = new URL(process.env.DATABASE_URL!);
+  dbUrl.searchParams.delete("sslmode");
+  const pool = new Pool({
+    connectionString: dbUrl.toString(),
+    ssl: { rejectUnauthorized: false },
+  });
+  const checkpointer = new PostgresSaver(pool);
 
   if (!checkpointerReady) {
     await checkpointer.setup();
@@ -124,6 +132,8 @@ export async function getThreadMessages(draftId: string) {
 
   return messages
     .filter((m: any) => m.getType() === "human" || m.getType() === "ai")
+    // tool-calling turns are internal, the next reply explains them
+    .filter((m: any) => !(m.tool_calls?.length > 0))
     .map((m: any) => ({
       role: m.getType() === "human" ? "student" : "agent",
       text: typeof m.content === "string" ? m.content : "",
