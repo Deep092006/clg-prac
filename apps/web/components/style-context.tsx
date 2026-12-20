@@ -4,7 +4,7 @@
 
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
 
-export type DesignStyle = "fresh" | "editorial" | "console" | "notebook" | "bento" | "luxe" | "pop" | "kinetic" | "brutal" | "glass";
+export type DesignStyle = "fresh" | "editorial" | "console" | "notebook" | "bento" | "luxe" | "pop" | "kinetic" | "brutal" | "glass" | "swiss" | "clay" | "aurora" | "y2k" | "riso";
 
 const StyleContext = createContext<DesignStyle>("fresh");
 

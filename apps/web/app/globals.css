@@ -198,3 +198,12 @@ body {
 [data-style="glass"] .astryx-button[data-variant="primary"] {
   color: #ffffff;
 }
+[data-style="swiss"] .astryx-button[data-variant="primary"],
+[data-style="clay"] .astryx-button[data-variant="primary"],
+[data-style="y2k"] .astryx-button[data-variant="primary"],
+[data-style="riso"] .astryx-button[data-variant="primary"] {
+  color: #ffffff;
+}
+[data-style="aurora"] .astryx-button[data-variant="primary"] {
+  color: #04211c;
+}

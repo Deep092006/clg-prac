@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Fraunces, Newsreader, Public_Sans, JetBrains_Mono, Caveat, Space_Grotesk, Sora, Anton, Archivo } from "next/font/google";
+import { Inter, Fraunces, Newsreader, Public_Sans, JetBrains_Mono, Caveat, Space_Grotesk, Sora, Anton, Archivo, Fredoka, Outfit } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth";
 import { ToastProvider } from "@/components/toast";
@@ -16,6 +16,8 @@ const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-grote
 const sora = Sora({ subsets: ["latin"], variable: "--font-sora" });
 const anton = Anton({ subsets: ["latin"], weight: "400", variable: "--font-anton" });
 const archivo = Archivo({ subsets: ["latin"], variable: "--font-archivo" });
+const fredoka = Fredoka({ subsets: ["latin"], variable: "--font-fredoka" });
+const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit" });
 
 export const metadata: Metadata = {
   title: "PlacePath — Campus Placements",
@@ -30,7 +32,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${inter.className} ${fraunces.variable} ${newsreader.variable} ${publicSans.variable} ${jetbrains.variable} ${caveat.variable} ${spaceGrotesk.variable} ${sora.variable} ${anton.variable} ${archivo.variable}`}
+        className={`${inter.className} ${fraunces.variable} ${newsreader.variable} ${publicSans.variable} ${jetbrains.variable} ${caveat.variable} ${spaceGrotesk.variable} ${sora.variable} ${anton.variable} ${archivo.variable} ${fredoka.variable} ${outfit.variable}`}
       >
         <StyleProvider>
           <AstryxProvider>

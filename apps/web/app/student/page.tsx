@@ -18,6 +18,11 @@ import { HomeBento } from "@/components/styles/home-bento";
 import { HomeKinetic } from "@/components/styles/home-kinetic";
 import { HomeBrutal } from "@/components/styles/home-brutal";
 import { HomeGlass } from "@/components/styles/home-glass";
+import { HomeSwiss } from "@/components/styles/home-swiss";
+import { HomeClay } from "@/components/styles/home-clay";
+import { HomeAurora } from "@/components/styles/home-aurora";
+import { HomeY2k } from "@/components/styles/home-y2k";
+import { HomeRiso } from "@/components/styles/home-riso";
 import { HomeLuxe } from "@/components/styles/home-luxe";
 import { HomePop } from "@/components/styles/home-pop";
 
@@ -235,5 +240,10 @@ export default function StudentHome() {
   if (style === "kinetic") return <HomeKinetic {...props} />;
   if (style === "brutal") return <HomeBrutal {...props} />;
   if (style === "glass") return <HomeGlass {...props} />;
+  if (style === "swiss") return <HomeSwiss {...props} />;
+  if (style === "clay") return <HomeClay {...props} />;
+  if (style === "aurora") return <HomeAurora {...props} />;
+  if (style === "y2k") return <HomeY2k {...props} />;
+  if (style === "riso") return <HomeRiso {...props} />;
   return <HomeFresh {...props} />;
 }

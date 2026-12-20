@@ -15,6 +15,11 @@ import { DrivesBento } from "@/components/styles/drives-bento";
 import { DrivesKinetic } from "@/components/styles/drives-kinetic";
 import { DrivesBrutal } from "@/components/styles/drives-brutal";
 import { DrivesGlass } from "@/components/styles/drives-glass";
+import { DrivesSwiss } from "@/components/styles/drives-swiss";
+import { DrivesClay } from "@/components/styles/drives-clay";
+import { DrivesAurora } from "@/components/styles/drives-aurora";
+import { DrivesY2k } from "@/components/styles/drives-y2k";
+import { DrivesRiso } from "@/components/styles/drives-riso";
 import { DrivesLuxe } from "@/components/styles/drives-luxe";
 import { DrivesPop } from "@/components/styles/drives-pop";
 
@@ -106,5 +111,10 @@ export default function StudentDrives() {
   if (style === "kinetic") return <DrivesKinetic {...props} />;
   if (style === "brutal") return <DrivesBrutal {...props} />;
   if (style === "glass") return <DrivesGlass {...props} />;
+  if (style === "swiss") return <DrivesSwiss {...props} />;
+  if (style === "clay") return <DrivesClay {...props} />;
+  if (style === "aurora") return <DrivesAurora {...props} />;
+  if (style === "y2k") return <DrivesY2k {...props} />;
+  if (style === "riso") return <DrivesRiso {...props} />;
   return <DrivesFresh {...props} />;
 }

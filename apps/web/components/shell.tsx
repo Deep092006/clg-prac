@@ -26,6 +26,7 @@ import { freshSidebarTheme } from "../themes/fresh-sidebar.js";
 import "../themes/fresh-sidebar.css";
 import { consoleSidebarTheme } from "../themes/console-sidebar.js";
 import { luxeTheme } from "../themes/luxe.js";
+import { auroraTheme } from "../themes/aurora.js";
 import "../themes/console-sidebar.css";
 import { useDesignStyle } from "./style-context";
 
@@ -230,6 +231,12 @@ export function Shell({
       ) : designStyle === "luxe" ? (
         <Theme theme={luxeTheme} mode="dark">
           <div className="h-full" style={{ background: "#141110" }}>
+            {sideNav}
+          </div>
+        </Theme>
+      ) : designStyle === "aurora" ? (
+        <Theme theme={auroraTheme} mode="dark">
+          <div className="h-full" style={{ background: "#070B14" }}>
             {sideNav}
           </div>
         </Theme>

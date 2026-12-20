@@ -24,6 +24,16 @@ import { brutalTheme } from "../themes/brutal.js";
 import "../themes/brutal.css";
 import { glassTheme } from "../themes/glass.js";
 import "../themes/glass.css";
+import { swissTheme } from "../themes/swiss.js";
+import "../themes/swiss.css";
+import { clayTheme } from "../themes/clay.js";
+import "../themes/clay.css";
+import { auroraTheme } from "../themes/aurora.js";
+import "../themes/aurora.css";
+import { y2kTheme } from "../themes/y2k.js";
+import "../themes/y2k.css";
+import { risoTheme } from "../themes/riso.js";
+import "../themes/riso.css";
 
 const themes = {
   fresh: freshTheme,
@@ -36,12 +46,17 @@ const themes = {
   kinetic: kineticTheme,
   brutal: brutalTheme,
   glass: glassTheme,
+  swiss: swissTheme,
+  clay: clayTheme,
+  aurora: auroraTheme,
+  y2k: y2kTheme,
+  riso: risoTheme,
 };
 
 export function AstryxProvider({ children }: { children: ReactNode }) {
   const style = useDesignStyle();
   return (
-    <Theme theme={themes[style]} mode={style === "luxe" ? "dark" : "light"}>
+    <Theme theme={themes[style]} mode={style === "luxe" || style === "aurora" ? "dark" : "light"}>
       {children}
     </Theme>
   );
