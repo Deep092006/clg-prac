@@ -31,6 +31,7 @@ const deptNav: NavItem[] = [
   { href: "/dept/companies", label: "Companies" },
   { href: "/dept/masters", label: "Masters" },
   { href: "/dept/imports", label: "Imports" },
+  { href: "/dept/prepare", label: "Prepare" },
   { href: "/dept/audit", label: "Audit Logs" },
 ];
 

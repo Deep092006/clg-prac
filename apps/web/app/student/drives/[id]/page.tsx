@@ -17,10 +17,20 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [applied, setApplied] = useState(false);
+  const [pack, setPack] = useState<any[]>([]);
 
   useEffect(() => {
     get<DriveSummary>(`/student/drives/${id}`).then(setDrive).catch(() => {});
   }, [id]);
+
+  // company prep pack: resources the department tagged for this company
+  useEffect(() => {
+    if (!drive) return;
+
+    get<any>(`/student/prepare/resources?company_id=${drive.company.id}`)
+      .then((d) => setPack(d.resources))
+      .catch(() => setPack([]));
+  }, [drive]);
 
   async function apply() {
     setBusy(true);
@@ -101,6 +111,34 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
           ))}
         </div>
       </div>
+
+      {/* company prep pack */}
+      {pack.length > 0 && (
+        <div className="card mt-4">
+          <h2 className="text-lg font-bold">Prep for {drive.company.name}</h2>
+          <p className="mt-1 text-sm text-muted">
+            Resources your department picked for this company.
+          </p>
+
+          <div className="mt-3 space-y-2">
+            {pack.map((r) => (
+              <div key={r.id} className="flex items-start gap-2 text-sm">
+                <span>{r.status === "DONE" ? "✓" : "•"}</span>
+                <div>
+                  <a href={r.url} target="_blank" rel="noreferrer" className="font-semibold text-accent">
+                    {r.title} ↗
+                  </a>
+                  {r.description && <p className="text-muted">{r.description}</p>}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <Link href="/student/prepare" className="mt-3 inline-block text-sm font-semibold text-accent">
+            Open full Prepare library →
+          </Link>
+        </div>
+      )}
 
       {/* eligibility in words */}
       <div className="card mt-4">
