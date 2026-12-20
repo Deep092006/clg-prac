@@ -1,10 +1,15 @@
-// astryx theme provider: wraps the app so astryx components get the neutral theme
+// astryx theme provider: PlacePath fresh theme (midnight + sunrise)
 "use client";
 
 import { ReactNode } from "react";
 import { Theme } from "@astryxdesign/core/theme";
-import { themes, defaultThemeSlug } from "../astryx-themes";
+import { freshTheme } from "../themes/fresh.js";
+import "../themes/fresh.css";
 
 export function AstryxProvider({ children }: { children: ReactNode }) {
-  return <Theme theme={themes[defaultThemeSlug]}>{children}</Theme>;
+  return (
+    <Theme theme={freshTheme} mode="light">
+      {children}
+    </Theme>
+  );
 }

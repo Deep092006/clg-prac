@@ -198,7 +198,7 @@ export default function PreparePage() {
     <div>
       <PageHeader
         title="Prepare"
-        subtitle="Skill gaps first, then the full resource library. Tick things off as you finish them."
+        subtitle="Close one gap at a time. Small sessions, done daily, beat panic before rounds."
       />
 
       <div className="mb-4">

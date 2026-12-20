@@ -145,3 +145,38 @@ body {
 .table-row:hover {
   background: var(--surface-2);
 }
+
+/* vibe motion: gentle rise-in, card lift, confetti */
+@keyframes pp-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.pp-rise { animation: pp-rise 0.55s cubic-bezier(.22,1,.36,1) both; }
+.pp-rise-1 { animation-delay: 0.05s; }
+.pp-rise-2 { animation-delay: 0.12s; }
+.pp-rise-3 { animation-delay: 0.2s; }
+.pp-rise-4 { animation-delay: 0.28s; }
+
+.pp-lift { transition: transform 0.18s ease, box-shadow 0.18s ease; }
+.pp-lift:hover { transform: translateY(-3px); box-shadow: 0 10px 28px rgba(20,27,52,0.14); }
+
+@keyframes pp-fall {
+  0% { transform: translateY(-12px) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(150px) rotate(340deg); opacity: 0; }
+}
+.pp-confetti {
+  position: absolute; top: 0; border-radius: 2px;
+  animation: pp-fall 1.6s ease-in both;
+}
+
+@keyframes pp-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.pp-pop { animation: pp-pop 0.5s cubic-bezier(.22,1,.36,1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pp-rise, .pp-pop, .pp-confetti { animation: none; }
+  .pp-lift { transition: none; }
+}

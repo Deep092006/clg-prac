@@ -147,7 +147,7 @@ export default function ProfilePage() {
     <div>
       <PageHeader
         title="My Profile"
-        subtitle="Companies see this when you apply"
+        subtitle="This is what companies see when you apply. Complete it once, and every drive checks itself against you."
         action={
           <Button
             label={busy ? "Saving…" : "Save profile"}

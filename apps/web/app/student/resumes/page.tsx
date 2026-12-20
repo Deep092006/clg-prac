@@ -77,7 +77,7 @@ export default function ResumesPage() {
     <div>
       <PageHeader
         title="Resumes"
-        subtitle="Your active resume goes with every application"
+        subtitle="Your active resume rides with every application. Keep one strong version ready to fire."
         action={
           <>
             <input

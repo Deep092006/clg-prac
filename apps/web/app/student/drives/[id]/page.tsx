@@ -1,11 +1,12 @@
+// drive detail: the company, your fit, and one clear apply moment
 "use client";
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { get, post, apiError } from "@/lib/api";
 import { DriveSummary, packageText } from "@/lib/types";
 import { EligibleBadge, Loading, StatusBadge } from "@/components/astryx-ui";
+import { Celebration, CompanyTile, SkillDots } from "@/components/vibe";
 import { useToast } from "@/components/toast";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
@@ -28,13 +29,13 @@ function hoursLeft(timeLeft: string) {
 
 export default function DriveDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const router = useRouter();
   const toast = useToast();
   const [drive, setDrive] = useState<DriveSummary | null>(null);
   const [showConsent, setShowConsent] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [applied, setApplied] = useState(false);
+  const [justApplied, setJustApplied] = useState(false);
   const [pack, setPack] = useState<any[]>([]);
 
   useEffect(() => {
@@ -55,8 +56,8 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
     try {
       await post(`/student/drives/${id}/apply`, { accept_drive_share: true });
       setApplied(true);
+      setJustApplied(true);
       setShowConsent(false);
-      toast("Application submitted");
     } catch (err) {
       toast(apiError(err), "error");
     } finally {
@@ -68,6 +69,7 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
 
   const hours = hoursLeft(drive.time_left);
   const closed = drive.status === "CLOSED" || drive.time_left === "Deadline passed";
+  const urgent = hours !== null && hours < 48;
 
   const facts: [string, string][] = [
     ["Package", packageText(drive.package_min_lpa, drive.package_max_lpa)],
@@ -76,7 +78,6 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
     ["Openings", drive.openings !== null ? String(drive.openings) : "—"],
     ["Deadline", drive.deadline_ist],
     ["Time left", drive.time_left],
-    ["Skill match", drive.match.text],
     ["Resume", drive.resume_required ? "Required" : "Optional"],
   ];
 
@@ -84,29 +85,64 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
     <div>
       <Button label="← All drives" variant="ghost" size="sm" href="/student/drives" as={Link} />
 
-      <div className="mt-4">
-        <Card padding={5}>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <Heading level={1}>{drive.company.name}</Heading>
-              <Text type="supporting" color="secondary" display="block">
-                {drive.role_title} · {drive.title}
-              </Text>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+      {/* company hero */}
+      <section
+        className="pp-rise relative mt-4 overflow-hidden rounded-3xl p-6 sm:p-8"
+        style={{
+          background:
+            "radial-gradient(520px 280px at 92% -40px, rgba(255,122,26,0.30), transparent 65%), #141B34",
+        }}
+      >
+        <div className="flex flex-wrap items-start gap-5">
+          <CompanyTile name={drive.company.name} size={72} />
+          <div className="min-w-[240px] flex-1">
+            <h1 className="text-3xl font-bold leading-tight sm:text-4xl" style={{ color: "#FFFFFF" }}>
+              {drive.company.name}
+            </h1>
+            <p className="mt-1 text-base" style={{ color: "#C7CEE2" }}>
+              {drive.role_title} · {drive.title}
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
               <EligibleBadge eligible={drive.eligible} />
               {closed ? (
                 <StatusBadge status="CLOSED" />
               ) : (
                 <Badge
-                  variant={hours !== null && hours < 48 ? "error" : "warning"}
-                  label={drive.time_left}
+                  variant={urgent ? "error" : "warning"}
+                  label={urgent ? `${drive.time_left} — apply today` : drive.time_left}
                 />
+              )}
+              {drive.package_min_lpa !== null && (
+                <span className="text-lg font-bold" style={{ color: "#FFB37A" }}>
+                  {packageText(drive.package_min_lpa, drive.package_max_lpa)}
+                </span>
               )}
             </div>
           </div>
+        </div>
+      </section>
 
-          <div className="mt-5 grid grid-cols-2 gap-4 md:grid-cols-4">
+      {/* applied celebration */}
+      {justApplied && (
+        <section className="pp-pop relative mt-4 overflow-hidden rounded-3xl p-6 text-center" style={{ background: "#E9F9EE" }}>
+          <Celebration />
+          <div className="relative">
+            <p className="text-3xl" aria-hidden>🎉</p>
+            <Heading level={2}>Application in. Nicely done.</Heading>
+            <Text type="supporting" color="secondary" display="block">
+              {drive.company.name} has your profile. While they review, start the prep pack below — that's how shortlists happen.
+            </Text>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <Button label="Track application" variant="primary" href="/student/applications" as={Link} />
+              <Button label="Start preparing" variant="ghost" href="/student/prepare" as={Link} />
+            </div>
+          </div>
+        </section>
+      )}
+
+      <div className="pp-rise pp-rise-1 mt-4">
+        <Card padding={5}>
+          <div className="grid grid-cols-2 gap-5 md:grid-cols-4">
             {facts.map(([label, value]) => (
               <div key={label}>
                 <Text type="supporting" color="secondary" display="block">
@@ -117,10 +153,16 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
                 </Text>
               </div>
             ))}
+            <div>
+              <Text type="supporting" color="secondary" display="block">
+                Skill match
+              </Text>
+              <SkillDots matched={drive.match.matched} total={drive.match.total} />
+            </div>
           </div>
 
           {drive.description && (
-            <div className="mt-5">
+            <div className="mt-6">
               <Heading level={3}>About this role</Heading>
               <div className="mt-2 whitespace-pre-wrap">
                 <Text type="supporting" color="secondary">
@@ -130,9 +172,46 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
             </div>
           )}
 
-          <div className="mt-5 flex flex-wrap gap-2">
-            {drive.skills.map((s) => (
-              <Badge key={s.id} variant="neutral" label={s.name} />
+          {drive.skills.length > 0 && (
+            <div className="mt-5">
+              <Text type="supporting" color="secondary" display="block">
+                Skills they listed
+              </Text>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {drive.skills.map((s) => (
+                  <Badge key={s.id} variant="neutral" label={s.name} />
+                ))}
+              </div>
+            </div>
+          )}
+        </Card>
+      </div>
+
+      {/* eligibility in words */}
+      <div className="pp-rise pp-rise-2 mt-4">
+        <Card padding={5}>
+          <Heading level={2}>{drive.eligible ? "You clear every bar" : "Your eligibility"}</Heading>
+          <Text type="supporting" color="secondary" display="block">
+            {drive.eligible
+              ? "Department, batch, marks — everything checks out. The only step left is applying."
+              : "Here's exactly where you stand. Fix what's fixable, then this drive opens."}
+          </Text>
+          <div className="mt-4 space-y-2">
+            {drive.reasons.map((r) => (
+              <div
+                key={r.rule}
+                className="flex items-center gap-3 rounded-xl px-3 py-2"
+                style={{ background: r.passed ? "#E9F9EE" : "#FDECEC" }}
+              >
+                <span
+                  aria-hidden
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+                  style={{ background: r.passed ? "#1E9E4A" : "#D92D20" }}
+                >
+                  {r.passed ? "✓" : "✗"}
+                </span>
+                <Text>{r.message}</Text>
+              </div>
             ))}
           </div>
         </Card>
@@ -140,16 +219,16 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
 
       {/* company prep pack */}
       {pack.length > 0 && (
-        <div className="mt-4">
+        <div className="pp-rise pp-rise-3 mt-4">
           <Card padding={5}>
             <Heading level={2}>Prep for {drive.company.name}</Heading>
             <Text type="supporting" color="secondary" display="block">
-              Resources your department picked for this company.
+              Picked by your department for this company. Finish these before the first round.
             </Text>
 
-            <div className="mt-3 space-y-3">
+            <div className="mt-4 space-y-3">
               {pack.map((r) => (
-                <div key={r.id} className="flex items-start gap-2">
+                <div key={r.id} className="flex items-start gap-3">
                   <Badge
                     variant={r.status === "DONE" ? "success" : "neutral"}
                     label={r.status === "DONE" ? "Done" : "To do"}
@@ -173,7 +252,7 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
               ))}
             </div>
 
-            <div className="mt-3">
+            <div className="mt-4">
               <Button
                 label="Open full Prepare library →"
                 variant="ghost"
@@ -186,38 +265,19 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
         </div>
       )}
 
-      <div className="mt-4">
+      <div className="pp-rise pp-rise-4 mt-4">
         <Card padding={5}>
           <div className="flex flex-wrap items-center gap-3">
             <div>
-              <Heading level={3}>Resume fit check</Heading>
+              <Heading level={3}>Walk in ready</Heading>
               <Text type="supporting" color="secondary" display="block">
-                Dekho tumhara resume is role ke against kaisa khada hai — score,
-                missing skills aur bullet fixes ke saath.
+                Check how your resume scores against this role, then rehearse the interview out loud.
               </Text>
             </div>
             <div className="ml-auto flex flex-wrap gap-2">
-              <Button label="ATS check karo →" variant="primary" href="/student/ats-checker" as={Link} />
-              <Button label="Mock interview do →" variant="ghost" href="/student/mock-interview" as={Link} />
+              <Button label="ATS check →" variant="primary" href="/student/ats-checker" as={Link} />
+              <Button label="Mock interview →" variant="ghost" href="/student/mock-interview" as={Link} />
             </div>
-          </div>
-        </Card>
-      </div>
-
-      {/* eligibility in words */}
-      <div className="mt-4">
-        <Card padding={5}>
-          <Heading level={2}>Your eligibility</Heading>
-          <div className="mt-3 space-y-2">
-            {drive.reasons.map((r) => (
-              <div key={r.rule} className="flex items-center gap-3">
-                <Badge
-                  variant={r.passed ? "success" : "error"}
-                  label={r.passed ? "✓" : "✗"}
-                />
-                <Text>{r.message}</Text>
-              </div>
-            ))}
           </div>
         </Card>
       </div>
@@ -231,7 +291,7 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
                 Apply by {drive.deadline_ist}
               </Text>
               <Text type="supporting" color="secondary" display="block">
-                {drive.time_left}
+                {urgent ? `${drive.time_left} — this is the last stretch.` : drive.time_left}
               </Text>
             </div>
 

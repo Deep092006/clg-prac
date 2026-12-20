@@ -152,7 +152,7 @@ export default function StudyPlanPage() {
     <div>
       <PageHeader
         title="AI Study Plan"
-        subtitle="Form se plan banao, phir chat me bolo kya change karna hai — 'Day 4 light kar do' jaisa."
+        subtitle="Your days, planned around your gaps and deadlines. Tell the chat what to change — like 'make Day 4 lighter'."
       />
 
       <div className="mb-6">

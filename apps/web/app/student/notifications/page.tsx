@@ -37,7 +37,7 @@ export default function NotificationsPage() {
 
   return (
     <div>
-      <PageHeader title="Notifications" subtitle="Updates on your applications" />
+      <PageHeader title="Notifications" subtitle="Deadlines, rounds and offers — the updates that actually move your season" />
 
       {items.length === 0 ? (
         <EmptyState

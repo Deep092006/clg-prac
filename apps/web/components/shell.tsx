@@ -21,6 +21,10 @@ import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
+import { Theme } from "@astryxdesign/core/theme";
+import { freshSidebarTheme } from "../themes/fresh-sidebar.js";
+import "../themes/fresh-sidebar.css";
+
 import {
   Bell,
   BookOpen,
@@ -210,8 +214,17 @@ export function Shell({
       />
     );
 
+    // midnight sidebar region
+    const themedSideNav = (
+      <Theme theme={freshSidebarTheme} mode="dark">
+        <div className="h-full" style={{ background: "#141B34" }}>
+          {sideNav}
+        </div>
+      </Theme>
+    );
+
     return (
-      <AppShell sideNav={sideNav} topNav={topNav} contentPadding={0}>
+      <AppShell sideNav={themedSideNav} topNav={topNav} contentPadding={0}>
         <div className="mx-auto w-full max-w-[1200px] px-4 py-6 md:px-6">
           {children}
         </div>
