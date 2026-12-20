@@ -6,7 +6,7 @@ welcome email as backup. AI Import Agent: LLM suggests mapping only, never write
 
 ## Steps
 
-### 5.1 Schema + dry-run preview (students)
+### 5.1 Schema + dry-run preview (students) — DONE 20 Dec (a446140)
 - Tables: `import_jobs` (id, college_id, type STUDENT/ROUND_RESULTS, status PREVIEW/CONFIRMED, created_by, created_at), `import_job_rows` (id, job_id, row_number, raw jsonb, status VALID/DUPLICATE/ERROR, message, created_user_id nullable)
 - `POST /dept/imports/students/preview` (multipart file) → parse → alias-map headers → validate every row → save job + rows → return counts + rows. Nothing created yet.
 - Row validation: email format, roll unique in college and inside file, department + batch exist, cgpa 0–10, tenth/twelfth 0–100, backlogs ≥ 0, gap ≥ 0, name required.
@@ -25,7 +25,7 @@ welcome email as backup. AI Import Agent: LLM suggests mapping only, never write
 - Applies results exactly like manual marking (PASS → IN_ROUNDS, FAIL → REJECTED, ABSENT correctable).
 - Tests: import PASS/FAIL moves statuses; unknown roll = error row; re-import same round updates result.
 
-### 5.4 Dept UI
+### 5.4 Dept UI — DONE 20 Dec (a90c25d + fe1c940), built before 5.3 on Deep's call
 - `/dept/imports`: template CSV download, upload, preview table with VALID/DUPLICATE/ERROR chips + messages, confirm button, credentials CSV download after confirm.
 - Round results: import button on drive detail rounds section.
 - Screenshot proof (desktop + mobile) before push, per visual proof rule.
@@ -37,3 +37,7 @@ welcome email as backup. AI Import Agent: LLM suggests mapping only, never write
 1. Parser scope: **B locked (20 Dec)** — CSV + XLSX via exceljs.
 2. Headers: **B locked (20 Dec)** — template download + alias mapping for common header variants; missing required column = clear error listing what is missing.
 3. AI Import Agent: **B locked (20 Dec)** — parked to Phase 6; core import ships first.
+
+## Changes after Deep's review (20 Dec)
+- Manual column mapping added: parse endpoint + mapping screen when required columns are missing; "Adjust column mapping" on preview.
+- 10th/12th percent removed from import completely (template, parsing, validation, confirm). Profile fields stay for students to fill themselves.
