@@ -34,6 +34,12 @@ import { y2kTheme } from "../themes/y2k.js";
 import "../themes/y2k.css";
 import { risoTheme } from "../themes/riso.js";
 import "../themes/riso.css";
+import { bankerTheme } from "../themes/banker.js";
+import "../themes/banker.css";
+import { precisionTheme } from "../themes/precision.js";
+import "../themes/precision.css";
+import { atelierTheme } from "../themes/atelier.js";
+import "../themes/atelier.css";
 
 const themes = {
   fresh: freshTheme,
@@ -51,12 +57,15 @@ const themes = {
   aurora: auroraTheme,
   y2k: y2kTheme,
   riso: risoTheme,
+  banker: bankerTheme,
+  precision: precisionTheme,
+  atelier: atelierTheme,
 };
 
 export function AstryxProvider({ children }: { children: ReactNode }) {
   const style = useDesignStyle();
   return (
-    <Theme theme={themes[style]} mode={style === "luxe" || style === "aurora" ? "dark" : "light"}>
+    <Theme theme={themes[style]} mode={style === "luxe" || style === "aurora" || style === "precision" ? "dark" : "light"}>
       {children}
     </Theme>
   );

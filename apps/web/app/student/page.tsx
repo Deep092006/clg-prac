@@ -23,6 +23,9 @@ import { HomeClay } from "@/components/styles/home-clay";
 import { HomeAurora } from "@/components/styles/home-aurora";
 import { HomeY2k } from "@/components/styles/home-y2k";
 import { HomeRiso } from "@/components/styles/home-riso";
+import { HomeBanker } from "@/components/styles/home-banker";
+import { HomePrecision } from "@/components/styles/home-precision";
+import { HomeAtelier } from "@/components/styles/home-atelier";
 import { HomeLuxe } from "@/components/styles/home-luxe";
 import { HomePop } from "@/components/styles/home-pop";
 
@@ -245,5 +248,8 @@ export default function StudentHome() {
   if (style === "aurora") return <HomeAurora {...props} />;
   if (style === "y2k") return <HomeY2k {...props} />;
   if (style === "riso") return <HomeRiso {...props} />;
+  if (style === "banker") return <HomeBanker {...props} />;
+  if (style === "precision") return <HomePrecision {...props} />;
+  if (style === "atelier") return <HomeAtelier {...props} />;
   return <HomeFresh {...props} />;
 }

@@ -20,6 +20,9 @@ import { DrivesClay } from "@/components/styles/drives-clay";
 import { DrivesAurora } from "@/components/styles/drives-aurora";
 import { DrivesY2k } from "@/components/styles/drives-y2k";
 import { DrivesRiso } from "@/components/styles/drives-riso";
+import { DrivesBanker } from "@/components/styles/drives-banker";
+import { DrivesPrecision } from "@/components/styles/drives-precision";
+import { DrivesAtelier } from "@/components/styles/drives-atelier";
 import { DrivesLuxe } from "@/components/styles/drives-luxe";
 import { DrivesPop } from "@/components/styles/drives-pop";
 
@@ -116,5 +119,8 @@ export default function StudentDrives() {
   if (style === "aurora") return <DrivesAurora {...props} />;
   if (style === "y2k") return <DrivesY2k {...props} />;
   if (style === "riso") return <DrivesRiso {...props} />;
+  if (style === "banker") return <DrivesBanker {...props} />;
+  if (style === "precision") return <DrivesPrecision {...props} />;
+  if (style === "atelier") return <DrivesAtelier {...props} />;
   return <DrivesFresh {...props} />;
 }
