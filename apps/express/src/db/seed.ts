@@ -12,7 +12,9 @@ import {
   consents,
   studentProfiles,
   companies,
+  prepResources,
 } from "./schema/index.js";
+import { prepareSeedResources } from "./prepareSeedData.js";
 
 export async function seed() {
 
@@ -170,6 +172,46 @@ export async function seed() {
     if (existing.length === 0) {
       await db.insert(skills).values({ collegeId: college.id, name, category });
     }
+  }
+
+  // prepare resources: starter library, seeded once per college
+  const collegeSkills = await db
+    .select()
+    .from(skills)
+    .where(eq(skills.collegeId, college.id));
+
+  const skillIdByName = new Map(collegeSkills.map((s) => [s.name, s.id]));
+
+  let sortOrder = 0;
+
+  for (const r of prepareSeedResources) {
+
+    sortOrder++;
+
+    const existing = await db
+      .select()
+      .from(prepResources)
+      .where(
+        and(
+          eq(prepResources.collegeId, college.id),
+          eq(prepResources.title, r.title),
+        ),
+      );
+
+    if (existing.length > 0) continue;
+
+    await db.insert(prepResources).values({
+      collegeId: college.id,
+      title: r.title,
+      url: r.url,
+      description: r.why,
+      category: r.category,
+      type: r.type,
+      difficulty: r.difficulty,
+      skillId: r.skillName ? (skillIdByName.get(r.skillName) ?? null) : null,
+      isFree: r.free === "free",
+      sortOrder,
+    });
   }
 
   // demo student with an empty profile

@@ -19,6 +19,10 @@ import {
   confirmAttendance,
 } from "./applicationController.js";
 import {
+  listPrepareResources,
+  setPrepareProgress,
+} from "./prepareController.js";
+import {
   listNotifications,
   markNotificationRead,
 } from "./notificationController.js";
@@ -180,3 +184,20 @@ router.post(
 );
 
 export default router;
+
+router.get(
+  "/student/prepare/resources",
+  protect,
+  requireRole("STUDENT"),
+  passwordChangeGate,
+  termsGate,
+  asyncHandler(listPrepareResources),
+);
+router.put(
+  "/student/prepare/resources/:id/progress",
+  protect,
+  requireRole("STUDENT"),
+  passwordChangeGate,
+  termsGate,
+  asyncHandler(setPrepareProgress),
+);

@@ -99,6 +99,13 @@
       "when": 1797741927025,
       "tag": "0013_low_spot",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797747474609,
+      "tag": "0014_supreme_firestar",
+      "breakpoints": true
     }
   ]
 }
