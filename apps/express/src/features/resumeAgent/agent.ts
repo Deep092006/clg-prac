@@ -6,9 +6,6 @@ import {
   modelFallbackMiddleware,
   modelRetryMiddleware,
 } from "langchain";
-import { MemorySaver } from "@langchain/langgraph";
-import { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";
-import { Pool } from "pg";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { z } from "zod";
 import { eq, asc } from "drizzle-orm";
@@ -24,6 +21,7 @@ import {
   users,
 } from "../../db/schema/index.js";
 import { getChatModel } from "../../lib/llm.js";
+import { getCheckpointer } from "../../lib/checkpointer.js";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { resumeTools } from "./tools.js";
 
@@ -205,60 +203,17 @@ export function buildResumeAgent(model: BaseChatModel, checkpointer: any) {
 }
 
 let cachedAgent: ReturnType<typeof buildResumeAgent> | null = null;
-let cachedCheckpointer: any = null;
-let checkpointerReady = false;
 
-// production agent: postgres checkpointer on neon, ollama model from env
+// production agent: postgres checkpointer on neon, model from env
 export async function getResumeAgent() {
 
   if (cachedAgent) {
     return cachedAgent;
   }
 
-  if (process.env.CHECKPOINTER === "memory") {
-
-    cachedCheckpointer = new MemorySaver();
-    cachedAgent = buildResumeAgent(getChatModel(), cachedCheckpointer);
-    return cachedAgent;
-  }
-
-  // neon needs ssl; strip sslmode from the url so our ssl option wins
-  const dbUrl = new URL(process.env.DATABASE_URL!);
-  dbUrl.searchParams.delete("sslmode");
-  const pool = new Pool({
-    connectionString: dbUrl.toString(),
-    ssl: { rejectUnauthorized: false },
-  });
-  const checkpointer = new PostgresSaver(pool);
-
-  if (!checkpointerReady) {
-    await checkpointer.setup();
-    checkpointerReady = true;
-  }
-
-  cachedCheckpointer = checkpointer;
+  const checkpointer = await getCheckpointer();
   cachedAgent = buildResumeAgent(getChatModel(), checkpointer);
   return cachedAgent;
 }
 
-// chat history lives in the checkpoint, read it back for the ui
-export async function getThreadMessages(draftId: string) {
-
-  await getResumeAgent();
-
-  const tuple = await cachedCheckpointer.getTuple({
-    configurable: { thread_id: draftId },
-  });
-
-  const messages = tuple?.checkpoint?.channel_values?.messages ?? [];
-
-  return messages
-    .filter((m: any) => m.getType() === "human" || m.getType() === "ai")
-    // tool-calling turns are internal, the next reply explains them
-    .filter((m: any) => !(m.tool_calls?.length > 0))
-    .map((m: any) => ({
-      role: m.getType() === "human" ? "student" : "agent",
-      text: typeof m.content === "string" ? m.content : "",
-    }))
-    .filter((m: any) => m.text !== "");
-}
+export { getThreadMessages } from "../../lib/checkpointer.js";

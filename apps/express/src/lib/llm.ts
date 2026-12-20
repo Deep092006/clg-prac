@@ -13,6 +13,57 @@ export function getChatModel(): BaseChatModel {
   const modelName = process.env.LLM_MODEL ?? "gpt-oss:20b";
 
   // tests and curl runs use a scripted fake, no key needed
+  if (provider === "fake" && process.env.LLM_FAKE_SCRIPT === "study-plan") {
+
+    return fakeModel()
+      .respondWithTools([
+        {
+          name: "save_plan",
+          args: {
+            title: "Test 3-day plan",
+            days: [
+              {
+                day_number: 1,
+                focus: "DSA basics",
+                tasks: [
+                  { title: "Arrays practice", resource_id: null, minutes: 45 },
+                  { title: "Aptitude warmup", resource_id: null, minutes: 30 },
+                ],
+              },
+              {
+                day_number: 2,
+                focus: "SQL day",
+                tasks: [
+                  { title: "SQL joins practice", resource_id: null, minutes: 45 },
+                ],
+              },
+              {
+                day_number: 3,
+                focus: "Revision and HR prep",
+                tasks: [
+                  { title: "Revise weak topics", resource_id: null, minutes: 30 },
+                ],
+              },
+            ],
+          },
+        },
+      ])
+      .respond(new AIMessage("Your 3-day plan is ready. Day 1 starts with DSA basics."))
+      .respondWithTools([
+        {
+          name: "replace_day",
+          args: {
+            day_number: 2,
+            focus: "Light day - rest and revision",
+            tasks: [
+              { title: "Light revision only", resource_id: null, minutes: 20 },
+            ],
+          },
+        },
+      ])
+      .respond(new AIMessage("Day 2 is now a light revision day."));
+  }
+
   if (provider === "fake") {
 
     return fakeModel()
