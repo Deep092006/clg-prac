@@ -1,10 +1,10 @@
 // resume pdf from draft json: pdfmake takes a json doc definition
 // ats rules: single column, standard headings, selectable text, no tables or icons
-import pdfMake from "pdfmake";
+import pdfMake from "pdfmake/build/pdfmake.js";
 // @ts-ignore pdfmake ships no types for the font bundle
-import Roboto from "pdfmake/fonts/Roboto.js";
+import pdfFonts from "pdfmake/build/vfs_fonts.js";
 
-pdfMake.addFonts(Roboto);
+(pdfMake as any).vfs = (pdfFonts as any).pdfMake?.vfs ?? (pdfFonts as any).vfs;
 
 export type ResumeTemplate = "classic" | "modern" | "compact";
 
@@ -179,5 +179,10 @@ export async function generateResumePdf(
 ): Promise<Buffer> {
 
   const docDefinition = buildDocDefinition(header, sections, template);
-  return pdfMake.createPdf(docDefinition as any).getBuffer();
+
+  return new Promise<Buffer>((resolve) => {
+    (pdfMake as any).createPdf(docDefinition).getBuffer((buf: Buffer) => {
+      resolve(buf);
+    });
+  });
 }

@@ -9,9 +9,5 @@
   "devDependencies": {
     "turbo": "^2.0.0"
   },
-  "pnpm": {
-    "overrides": {
-      "fontkit": "2.0.4"
-    }
-  }
+  "pnpm": {}
 }
