@@ -19,6 +19,10 @@ export function StatusBadge({ status }: { status: string }) {
     ISSUED: "bg-warningsoft text-warning",
     EXPIRED: "bg-surface2 text-muted",
     REVOKED: "bg-dangersoft text-danger",
+    VALID: "bg-successsoft text-success",
+    IMPORTED: "bg-successsoft text-success",
+    DUPLICATE: "bg-warningsoft text-warning",
+    ERROR: "bg-dangersoft text-danger",
   };
 
   return (

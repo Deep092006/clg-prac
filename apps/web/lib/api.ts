@@ -99,3 +99,22 @@ export async function put<T>(url: string, body?: unknown): Promise<T> {
   const res = await api.put(url, body);
   return res.data.data as T;
 }
+
+// upload a file as multipart form data
+export async function postForm<T>(url: string, form: FormData): Promise<T> {
+  const res = await api.post(url, form, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return res.data.data as T;
+}
+
+// download a file response (csv, zip) and save it in the browser
+export async function downloadFile(url: string, fileName: string) {
+  const res = await api.get(url, { responseType: "blob" });
+  const objectUrl = URL.createObjectURL(res.data as Blob);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(objectUrl);
+}
