@@ -27,6 +27,7 @@ export const importJobs = pgTable(
     credentialsDownloadedAt: timestamp("credentials_downloaded_at", {
       withTimezone: true,
     }),
+    credentialsFile: varchar("credentials_file", { length: 255 }),
     createdBy: uuid("created_by").references(() => users.id),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()

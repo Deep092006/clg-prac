@@ -82,6 +82,11 @@ export const users = pgTable(
       .notNull()
       .default(false),
 
+    // temp passwords from bulk import stop working after this time
+    tempPasswordExpiresAt: timestamp("temp_password_expires_at", {
+      withTimezone: true,
+    }),
+
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

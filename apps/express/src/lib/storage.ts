@@ -26,3 +26,13 @@ export async function readFile(storedName: string) {
 
   return fs.readFile(path.join(uploadDir, storedName));
 }
+
+// delete a stored file (missing file is fine)
+export async function deleteFile(storedName: string) {
+
+  try {
+    await fs.unlink(path.join(uploadDir, storedName));
+  } catch {
+    // already gone
+  }
+}

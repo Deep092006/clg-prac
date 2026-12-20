@@ -1,6 +1,7 @@
 // bulk import: upload a file, preview every row, confirm later
 // step 5.1 is preview only — nothing is created yet
 import { Response } from "express";
+import bcrypt from "bcryptjs";
 import { eq, and } from "drizzle-orm";
 import db from "../../db/index.js";
 import {
@@ -9,12 +10,17 @@ import {
   batches,
   skills,
   studentProfiles,
+  studentSkills,
+  profileFieldVerifications,
   importJobs,
   importJobRows,
 } from "../../db/schema/index.js";
 import { AppError } from "../../middleware/error.js";
 import { AuthRequest } from "../../middleware/auth.js";
 import { parseStudentFile } from "../../lib/importParse.js";
+import { audit } from "../../lib/audit.js";
+import { saveFile, readFile, deleteFile } from "../../lib/storage.js";
+import { sendWelcomeEmail } from "../../lib/mailer.js";
 
 // is this string shaped like a uuid? bad shape means not found
 function looksLikeUuid(value: string) {
@@ -291,4 +297,290 @@ export async function getImportJob(req: AuthRequest, res: Response) {
       })),
     },
   });
+}
+
+// temp password: readable random, 10 chars
+function makeTempPassword() {
+  const chars = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+  let password = "";
+  for (let i = 0; i < 10; i++) {
+    password += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return password;
+}
+
+// text -> number or null (blank stays null)
+function toNumber(value: string | undefined) {
+  if (!value) return null;
+  const num = Number(value);
+  return Number.isNaN(num) ? null : num;
+}
+
+// load a job of this college or 404
+async function findJob(jobId: string, collegeId: string) {
+
+  if (!looksLikeUuid(jobId)) {
+    throw new AppError(404, "NOT_FOUND", "Import job not found");
+  }
+
+  const jobRows = await db
+    .select()
+    .from(importJobs)
+    .where(
+      and(eq(importJobs.id, jobId), eq(importJobs.collegeId, collegeId)),
+    );
+
+  if (jobRows.length === 0) {
+    throw new AppError(404, "NOT_FOUND", "Import job not found");
+  }
+
+  return jobRows[0];
+}
+
+// confirm: create students from the VALID rows
+export async function confirmStudentsImport(req: AuthRequest, res: Response) {
+
+  const collegeId = req.user!.college_id!;
+  const job = await findJob(req.params.id as string, collegeId);
+
+  if (job.type !== "STUDENTS") {
+    throw new AppError(400, "VALIDATION_ERROR", "This job is not a students import");
+  }
+
+  if (job.status === "CONFIRMED") {
+    throw new AppError(400, "ALREADY_CONFIRMED", "This import is already confirmed");
+  }
+
+  const rows = await db
+    .select()
+    .from(importJobRows)
+    .where(eq(importJobRows.jobId, job.id));
+
+  const departmentRows = await db
+    .select()
+    .from(departments)
+    .where(eq(departments.collegeId, collegeId));
+
+  const batchRows = await db
+    .select()
+    .from(batches)
+    .where(eq(batches.collegeId, collegeId));
+
+  const skillRows = await db
+    .select()
+    .from(skills)
+    .where(eq(skills.collegeId, collegeId));
+
+  const credentials: { roll: string; email: string; password: string }[] = [];
+  let imported = 0;
+  let failed = 0;
+
+  for (const row of rows) {
+    if (row.status !== "VALID") continue;
+
+    const data = row.data as Record<string, string>;
+
+    try {
+
+      const department = departmentRows.find(
+        (d) =>
+          d.code.toLowerCase() === (data.department ?? "").toLowerCase() ||
+          d.name.toLowerCase() === (data.department ?? "").toLowerCase(),
+      );
+
+      const batch = batchRows.find(
+        (b) => b.name.toLowerCase() === (data.batch ?? "").toLowerCase(),
+      );
+
+      const tempPassword = makeTempPassword();
+      const expiresAt = new Date(Date.now() + 7 * 24 * 3600 * 1000);
+
+      // the student account (email counts as verified: dept imported it)
+      const userRows = await db
+        .insert(users)
+        .values({
+          collegeId,
+          email: data.email.toLowerCase(),
+          passwordHash: await bcrypt.hash(tempPassword, 10),
+          fullName: data.full_name,
+          role: "STUDENT",
+          status: "ACTIVE",
+          emailVerifiedAt: new Date(),
+          mustChangePassword: true,
+          tempPasswordExpiresAt: expiresAt,
+        })
+        .returning();
+
+      const user = userRows[0];
+
+      // profile with the imported values
+      await db.insert(studentProfiles).values({
+        userId: user.id,
+        collegeId,
+        rollNumber: data.roll_number,
+        phone: data.phone || null,
+        departmentId: department ? department.id : null,
+        batchId: batch ? batch.id : null,
+        cgpa: toNumber(data.cgpa)?.toString() ?? null,
+        activeBacklogs: toNumber(data.backlogs),
+        tenthPercent: toNumber(data.tenth_percent)?.toString() ?? null,
+        twelfthPercent: toNumber(data.twelfth_percent)?.toString() ?? null,
+        gapYears: toNumber(data.gap_years),
+      });
+
+      // academics from dept import count as verified
+      const academicFields: { key: string; value: string | undefined }[] = [
+        { key: "CGPA", value: data.cgpa },
+        { key: "ACTIVE_BACKLOGS", value: data.backlogs },
+        { key: "TENTH_PERCENT", value: data.tenth_percent },
+        { key: "TWELFTH_PERCENT", value: data.twelfth_percent },
+        { key: "GAP_YEARS", value: data.gap_years },
+      ];
+
+      for (const field of academicFields) {
+        if (!field.value) continue;
+        await db.insert(profileFieldVerifications).values({
+          collegeId,
+          studentId: user.id,
+          fieldKey: field.key,
+          status: "VERIFIED",
+          reviewedBy: req.user!.sub,
+          reviewedAt: new Date(),
+        });
+      }
+
+      // skills by name, unknown ones were already warned in preview
+      if (data.skills) {
+        const names = data.skills
+          .split(/[;,]/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+
+        for (const name of names) {
+          const skill = skillRows.find(
+            (s) => s.name.toLowerCase() === name.toLowerCase(),
+          );
+          if (skill) {
+            await db.insert(studentSkills).values({
+              collegeId,
+              studentId: user.id,
+              skillId: skill.id,
+            });
+          }
+        }
+      }
+
+      await db
+        .update(importJobRows)
+        .set({ status: "IMPORTED", createdUserId: user.id })
+        .where(eq(importJobRows.id, row.id));
+
+      credentials.push({
+        roll: data.roll_number,
+        email: data.email.toLowerCase(),
+        password: tempPassword,
+      });
+
+      await sendWelcomeEmail(data.email.toLowerCase(), tempPassword);
+
+      imported += 1;
+
+    } catch (err) {
+
+      // one bad row should not stop the rest
+      failed += 1;
+      await db
+        .update(importJobRows)
+        .set({
+          status: "ERROR",
+          message: "Could not import this row (maybe a duplicate)",
+        })
+        .where(eq(importJobRows.id, row.id));
+    }
+  }
+
+  // credentials csv: saved once, downloaded once, then deleted
+  let credentialsFile: string | null = null;
+  if (credentials.length > 0) {
+    const csvLines = ["roll_number,email,temp_password"];
+    for (const c of credentials) {
+      csvLines.push(`${c.roll},${c.email},${c.password}`);
+    }
+    credentialsFile = await saveFile(
+      Buffer.from(csvLines.join("\n"), "utf8"),
+      "import-credentials.csv",
+    );
+  }
+
+  await db
+    .update(importJobs)
+    .set({
+      status: "CONFIRMED",
+      confirmedAt: new Date(),
+      credentialsFile,
+    })
+    .where(eq(importJobs.id, job.id));
+
+  await audit(collegeId, req.user!.sub, "IMPORT_CONFIRMED", "import_job", job.id, {
+    imported,
+    failed,
+  });
+
+  res.json({
+    data: {
+      id: job.id,
+      status: "CONFIRMED",
+      imported,
+      failed,
+      credentials_available: credentialsFile !== null,
+    },
+  });
+}
+
+// one-time credentials csv download (dept only, audit logged)
+export async function downloadCredentials(req: AuthRequest, res: Response) {
+
+  const collegeId = req.user!.college_id!;
+  const job = await findJob(req.params.id as string, collegeId);
+
+  if (job.status !== "CONFIRMED" || !job.credentialsFile) {
+    throw new AppError(400, "VALIDATION_ERROR", "No credentials for this import");
+  }
+
+  if (job.credentialsDownloadedAt) {
+    throw new AppError(
+      410,
+      "ALREADY_DOWNLOADED",
+      "Credentials were already downloaded once",
+    );
+  }
+
+  let csv: Buffer;
+  try {
+    csv = await readFile(job.credentialsFile);
+  } catch {
+    throw new AppError(410, "ALREADY_DOWNLOADED", "Credentials file is gone");
+  }
+
+  await db
+    .update(importJobs)
+    .set({ credentialsDownloadedAt: new Date() })
+    .where(eq(importJobs.id, job.id));
+
+  await deleteFile(job.credentialsFile);
+
+  await audit(
+    collegeId,
+    req.user!.sub,
+    "IMPORT_CREDENTIALS_DOWNLOADED",
+    "import_job",
+    job.id,
+  );
+
+  res.setHeader("Content-Type", "text/csv");
+  res.setHeader(
+    "Content-Disposition",
+    'attachment; filename="import-credentials.csv"',
+  );
+  res.send(csv);
 }

@@ -4,7 +4,8 @@ import request from "supertest";
 import ExcelJS from "exceljs";
 import app from "./app.js";
 import db from "./db/index.js";
-import { batches } from "./db/schema/index.js";
+import { eq } from "drizzle-orm";
+import { batches, users, auditLogs } from "./db/schema/index.js";
 
 const ts = Date.now();
 let deptToken = "";
@@ -158,5 +159,98 @@ describe("students import preview", () => {
       .get("/api/v1/dept/imports/not-a-uuid")
       .set("Authorization", `Bearer ${deptToken}`);
     expect(bad.status).toBe(404);
+  });
+});
+
+describe("students import confirm", () => {
+  let jobId = "";
+  let tempPassword = "";
+  let studentEmail = "";
+
+  it("confirm creates the student", async () => {
+    studentEmail = `conf1-${ts}@demo.edu`;
+    const csv = csvFile([
+      "full_name,email,roll_number,department,batch,cgpa,skills",
+      `Confirm One,${studentEmail},CONF${ts},CSE,${batchName},8.6,JavaScript`,
+    ]);
+
+    const preview = await request(app)
+      .post("/api/v1/dept/imports/students/preview")
+      .set("Authorization", `Bearer ${deptToken}`)
+      .attach("file", csv, "confirm.csv");
+    jobId = preview.body.data.id;
+
+    const res = await request(app)
+      .post(`/api/v1/dept/imports/${jobId}/confirm`)
+      .set("Authorization", `Bearer ${deptToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.imported).toBe(1);
+    expect(res.body.data.credentials_available).toBe(true);
+
+    const userRows = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, studentEmail));
+    expect(userRows.length).toBe(1);
+    expect(userRows[0].mustChangePassword).toBe(true);
+  });
+
+  it("confirm twice gives 400", async () => {
+    const res = await request(app)
+      .post(`/api/v1/dept/imports/${jobId}/confirm`)
+      .set("Authorization", `Bearer ${deptToken}`);
+    expect(res.status).toBe(400);
+  });
+
+  it("credentials download works once, then 410", async () => {
+    const res = await request(app)
+      .get(`/api/v1/dept/imports/${jobId}/credentials`)
+      .set("Authorization", `Bearer ${deptToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain("roll_number,email,temp_password");
+    tempPassword = res.text.trim().split("\n")[1].split(",")[2];
+    expect(tempPassword.length).toBe(10);
+
+    const second = await request(app)
+      .get(`/api/v1/dept/imports/${jobId}/credentials`)
+      .set("Authorization", `Bearer ${deptToken}`);
+    expect(second.status).toBe(410);
+  });
+
+  it("temp password signin works and hits the change gate", async () => {
+    const signin = await request(app)
+      .post("/api/v1/auth/signin")
+      .send({ email: studentEmail, password: tempPassword });
+    expect(signin.status).toBe(200);
+
+    const token = signin.body.data.access_token;
+    const profile = await request(app)
+      .get("/api/v1/student/profile")
+      .set("Authorization", `Bearer ${token}`);
+    expect(profile.status).toBe(403);
+    expect(profile.body.error.code).toBe("PASSWORD_CHANGE_REQUIRED");
+  });
+
+  it("expired temp password gives 403 on signin", async () => {
+    await db
+      .update(users)
+      .set({ tempPasswordExpiresAt: new Date(Date.now() - 1000) })
+      .where(eq(users.email, studentEmail));
+
+    const signin = await request(app)
+      .post("/api/v1/auth/signin")
+      .send({ email: studentEmail, password: tempPassword });
+    expect(signin.status).toBe(403);
+    expect(signin.body.error.code).toBe("TEMP_PASSWORD_EXPIRED");
+  });
+
+  it("confirm wrote an audit log", async () => {
+    const logs = await db
+      .select()
+      .from(auditLogs)
+      .where(eq(auditLogs.action, "IMPORT_CONFIRMED"));
+    expect(logs.some((l) => l.targetId === jobId)).toBe(true);
   });
 });

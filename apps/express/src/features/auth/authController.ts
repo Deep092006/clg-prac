@@ -252,6 +252,19 @@ export async function signin(req: Request, res: Response) {
     throw new AppError(401, "INVALID_CREDENTIALS", "Invalid email or password");
   }
 
+  // imported temp passwords stop working after 7 days
+  if (
+    user.mustChangePassword &&
+    user.tempPasswordExpiresAt &&
+    user.tempPasswordExpiresAt.getTime() < Date.now()
+  ) {
+    throw new AppError(
+      403,
+      "TEMP_PASSWORD_EXPIRED",
+      "Temp password expired, ask your placement cell",
+    );
+  }
+
   if (user.status === "PENDING_VERIFICATION") {
     throw new AppError(
       403,
@@ -364,6 +377,7 @@ export async function resetPassword(req: Request, res: Response) {
     .set({
       passwordHash: await bcrypt.hash(password, 10),
       mustChangePassword: false,
+      tempPasswordExpiresAt: null,
     })
     .where(eq(users.id, user.id));
 

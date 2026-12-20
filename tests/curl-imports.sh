@@ -61,5 +61,27 @@ check "job rows 2" 2 "$(field "len(d['data']['rows'])")"
 C=$(code $BASE/dept/imports/not-a-uuid -H "Authorization: Bearer $DEPT")
 check "bad job id 404" 404 "$C"
 
+# confirm flow: create a student, download credentials once, sign in
+C=$(code -X POST $BASE/dept/imports/$JOB/confirm -H "Authorization: Bearer $DEPT")
+check "confirm import" 200 "$C"
+check "imported 2" 2 "$(field "d['data']['imported']")"
+
+C=$(code -X POST $BASE/dept/imports/$JOB/confirm -H "Authorization: Bearer $DEPT")
+check "confirm twice 400" 400 "$C"
+
+C=$(code $BASE/dept/imports/$JOB/credentials -H "Authorization: Bearer $DEPT")
+check "credentials download" 200 "$C"
+TEMP=$(sed -n '2p' /tmp/resp.json | cut -d, -f3)
+
+C=$(code $BASE/dept/imports/$JOB/credentials -H "Authorization: Bearer $DEPT")
+check "credentials second time 410" 410 "$C"
+
+C=$(code -X POST $BASE/auth/signin -H 'Content-Type: application/json' -d "{\"email\":\"curl1-$TS@demo.edu\",\"password\":\"$TEMP\"}")
+check "temp password signin" 200 "$C"
+STOKEN=$(field "d['data']['access_token']")
+
+C=$(code $BASE/student/profile -H "Authorization: Bearer $STOKEN")
+check "password change gate 403" 403 "$C"
+
 echo ""
 echo "curl-imports: $PASS passed, $FAIL failed"

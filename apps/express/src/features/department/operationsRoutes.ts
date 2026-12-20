@@ -28,6 +28,8 @@ import {
 import {
   previewStudentsImport,
   getImportJob,
+  confirmStudentsImport,
+  downloadCredentials,
 } from "./importController.js";
 import {
   exportApplicants,
@@ -149,6 +151,18 @@ router.get(
   protect,
   requireRole("COLLEGE_DEPARTMENT"),
   asyncHandler(getImportJob),
+);
+router.post(
+  "/dept/imports/:id/confirm",
+  protect,
+  requireRole("COLLEGE_DEPARTMENT"),
+  asyncHandler(confirmStudentsImport),
+);
+router.get(
+  "/dept/imports/:id/credentials",
+  protect,
+  requireRole("COLLEGE_DEPARTMENT"),
+  asyncHandler(downloadCredentials),
 );
 
 export default router;
