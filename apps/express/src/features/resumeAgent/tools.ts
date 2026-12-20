@@ -34,11 +34,27 @@ export const saveBullets = tool(
 
     if (existing.length > 0) {
 
+      // append keeps old bullets, replace rewrites the whole section
+      let nextBullets = input.bullets;
+
+      if (input.mode === "APPEND") {
+
+        const old = existing[0].bullets as string[];
+        nextBullets = [...old];
+
+        for (const b of input.bullets) {
+
+          if (!nextBullets.includes(b)) {
+            nextBullets.push(b);
+          }
+        }
+      }
+
       await db
         .update(resumeSections)
         .set({
           title: input.title,
-          bullets: input.bullets,
+          bullets: nextBullets,
           updatedAt: new Date(),
         })
         .where(eq(resumeSections.id, existing[0].id));
@@ -53,16 +69,17 @@ export const saveBullets = tool(
       });
     }
 
-    return `Saved ${input.bullets.length} bullets to ${input.section_type}.`;
+    return `Saved bullets to ${input.section_type} (${input.mode}).`;
   },
   {
     name: "save_bullets",
     description:
-      "Save polished resume bullets for one section. Call this after the student shares facts worth writing.",
+      "Save polished resume bullets for one section. Use APPEND for new facts (keeps existing bullets), REPLACE only when rewriting the whole section.",
     schema: z.object({
       section_type: sectionType,
       title: z.string().describe("Section heading, e.g. Projects"),
       bullets: z.array(z.string()).describe("Resume bullet lines, action verb first"),
+      mode: z.enum(["APPEND", "REPLACE"]).default("APPEND"),
       sort_order: z.number().default(0),
     }),
   },

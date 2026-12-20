@@ -5,7 +5,7 @@ import db from "../../db/index.js";
 import { resumeDrafts, resumeSections } from "../../db/schema/index.js";
 import { AppError } from "../../middleware/error.js";
 import type { AuthRequest } from "../../middleware/auth.js";
-import { getResumeAgent, getThreadMessages } from "./agent.js";
+import { getResumeAgent, getThreadMessages, getStudentContext } from "./agent.js";
 
 // draft must exist and belong to this student, else 404
 async function getOwnDraft(studentId: string, draftId: string) {
@@ -52,6 +52,33 @@ async function runTurn(studentId: string, draftId: string, text: string) {
       context: { draftId, studentId },
     },
   );
+
+  // all six sections done means the resume is ready, agent or not
+  const sections = await db
+    .select()
+    .from(resumeSections)
+    .where(eq(resumeSections.draftId, draftId));
+
+  const doneTypes = new Set(
+    sections.filter((s) => s.done).map((s) => s.type),
+  );
+
+  const allTypes = [
+    "SUMMARY",
+    "PROJECTS",
+    "SKILLS",
+    "EXPERIENCE",
+    "ACHIEVEMENTS",
+    "EDUCATION",
+  ];
+
+  if (allTypes.every((t) => doneTypes.has(t))) {
+
+    await db
+      .update(resumeDrafts)
+      .set({ status: "READY", updatedAt: new Date() })
+      .where(eq(resumeDrafts.id, draftId));
+  }
 }
 
 // start a new draft and let the agent greet first
@@ -65,6 +92,49 @@ export async function startDraft(req: AuthRequest, res: any) {
     .returning();
 
   const draft = inserted[0];
+
+  // pre-fill education and skills from the profile, agent reviews them later
+  const ctx = await getStudentContext(studentId);
+
+  const educationBullets: string[] = [];
+
+  if (ctx.college !== "not filled") {
+    educationBullets.push(
+      `${ctx.college} — ${ctx.department}, Batch ${ctx.batch}`,
+    );
+  }
+
+  if (ctx.cgpa) {
+    educationBullets.push(`CGPA: ${ctx.cgpa}`);
+  }
+
+  if (ctx.tenthPercent && ctx.twelfthPercent) {
+    educationBullets.push(
+      `Class 10: ${ctx.tenthPercent}%, Class 12: ${ctx.twelfthPercent}%`,
+    );
+  }
+
+  if (educationBullets.length > 0) {
+
+    await db.insert(resumeSections).values({
+      draftId: draft.id,
+      type: "EDUCATION",
+      title: "Education",
+      bullets: educationBullets,
+      sortOrder: 5,
+    });
+  }
+
+  if (ctx.skills.length > 0) {
+
+    await db.insert(resumeSections).values({
+      draftId: draft.id,
+      type: "SKILLS",
+      title: "Skills",
+      bullets: [ctx.skills.join(", ")],
+      sortOrder: 2,
+    });
+  }
 
   await runTurn(studentId, draft.id, "Hi, I want to build my resume.");
 

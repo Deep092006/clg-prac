@@ -1,5 +1,11 @@
 // resume interview agent: langchain createagent core, ollama model, tools write the draft
-import { createAgent, dynamicSystemPromptMiddleware, modelFallbackMiddleware } from "langchain";
+import {
+  createAgent,
+  createMiddleware,
+  dynamicSystemPromptMiddleware,
+  modelFallbackMiddleware,
+  modelRetryMiddleware,
+} from "langchain";
 import { MemorySaver } from "@langchain/langgraph";
 import { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";
 import { Pool } from "pg";
@@ -10,6 +16,11 @@ import db from "../../db/index.js";
 import {
   resumeSections,
   studentProfiles,
+  studentSkills,
+  skills,
+  departments,
+  batches,
+  colleges,
   users,
 } from "../../db/schema/index.js";
 import { getChatModel } from "../../lib/llm.js";
@@ -23,8 +34,8 @@ const contextSchema = z.object({
 
 type AgentContext = z.infer<typeof contextSchema>;
 
-// the interviewer rules, rebuilt every turn with live draft state
-async function buildSystemPrompt(draftId: string, studentId: string) {
+// everything the profile already knows, agent should not ask these again
+export async function getStudentContext(studentId: string) {
 
   const studentRows = await db
     .select()
@@ -35,6 +46,74 @@ async function buildSystemPrompt(draftId: string, studentId: string) {
     .select()
     .from(studentProfiles)
     .where(eq(studentProfiles.userId, studentId));
+
+  const profile = profileRows[0];
+
+  let departmentLine = "not filled";
+  if (profile?.departmentId) {
+
+    const deptRows = await db
+      .select()
+      .from(departments)
+      .where(eq(departments.id, profile.departmentId));
+    departmentLine = deptRows[0]
+      ? `${deptRows[0].name} (${deptRows[0].code})`
+      : "not filled";
+  }
+
+  let batchLine = "not filled";
+  if (profile?.batchId) {
+
+    const batchRows = await db
+      .select()
+      .from(batches)
+      .where(eq(batches.id, profile.batchId));
+    batchLine = batchRows[0]?.name ?? "not filled";
+  }
+
+  let collegeLine = "not filled";
+  if (profile?.collegeId) {
+
+    const collegeRows = await db
+      .select()
+      .from(colleges)
+      .where(eq(colleges.id, profile.collegeId));
+    collegeLine = collegeRows[0]?.name ?? "not filled";
+  }
+
+  const skillRows = await db
+    .select({ name: skills.name })
+    .from(studentSkills)
+    .innerJoin(skills, eq(studentSkills.skillId, skills.id))
+    .where(eq(studentSkills.studentId, studentId));
+
+  const skillNames = skillRows.map((r) => r.name);
+
+  return {
+    fullName: studentRows[0]?.fullName ?? "unknown",
+    email: studentRows[0]?.email ?? "",
+    rollNumber: profile?.rollNumber ?? "",
+    phone: profile?.phone ?? "",
+    department: departmentLine,
+    batch: batchLine,
+    college: collegeLine,
+    currentSemester: profile?.currentSemester ?? null,
+    cgpa: profile?.cgpa ?? null,
+    activeBacklogs: profile?.activeBacklogs ?? null,
+    tenthPercent: profile?.tenthPercent ?? null,
+    twelfthPercent: profile?.twelfthPercent ?? null,
+    gapYears: profile?.gapYears ?? null,
+    githubUrl: profile?.githubUrl ?? "",
+    linkedinUrl: profile?.linkedinUrl ?? "",
+    portfolioUrl: profile?.portfolioUrl ?? "",
+    skills: skillNames,
+  };
+}
+
+// the interviewer rules, rebuilt every turn with live draft state
+async function buildSystemPrompt(draftId: string, studentId: string) {
+
+  const ctx = await getStudentContext(studentId);
 
   const sections = await db
     .select()
@@ -53,14 +132,27 @@ async function buildSystemPrompt(draftId: string, studentId: string) {
     "Your job: interview the student and build their resume section by section.",
     "",
     "Sections to cover: SUMMARY, PROJECTS, SKILLS, EXPERIENCE, ACHIEVEMENTS, EDUCATION.",
+    "EDUCATION and SKILLS are pre-filled from the student profile. Review them with the student, improve wording, then mark done. Do not ask for facts already listed below.",
+    "If the student shares facts for ANY section, save them with save_bullets immediately, even if you asked about another section. Never lose shared facts.",
+    "Do not get stuck on one section: ask at most one review question per pre-filled section. If the student moves on or shares other facts, save what you have, mark it done, and follow the student.",
     "Ask ONE question at a time. Keep language simple; the student may reply in Hinglish.",
     "After the student shares facts, call save_bullets with polished bullets (action verb + result).",
     "Never invent facts, numbers, or experience. If a number is missing, ask for it.",
     "When a section has enough, call mark_section_done and move to the next open section.",
     "When all sections are done, call finish_resume and congratulate the student.",
+    "The current draft sections below are the source of truth. Never drop existing bullets when saving; use APPEND for new facts.",
+    "When the student confirms everything or asks to complete the resume, in that same turn: call mark_section_done for every section not yet done, then call finish_resume. Do not ask more questions after that.",
     "",
-    `Student name: ${studentRows[0]?.fullName ?? "unknown"}`,
-    `CGPA: ${profileRows[0]?.cgpa ?? "not filled"}`,
+    "Known profile facts (already on record, do not ask again):",
+    `- Name: ${ctx.fullName}`,
+    `- Email: ${ctx.email}`,
+    `- College: ${ctx.college}`,
+    `- Department: ${ctx.department}`,
+    `- Batch: ${ctx.batch}, Semester: ${ctx.currentSemester ?? "not filled"}`,
+    `- CGPA: ${ctx.cgpa ?? "not filled"}, Active backlogs: ${ctx.activeBacklogs ?? 0}`,
+    `- 10th: ${ctx.tenthPercent ?? "not filled"}%, 12th: ${ctx.twelfthPercent ?? "not filled"}%`,
+    `- Skills on profile: ${ctx.skills.length > 0 ? ctx.skills.join(", ") : "none listed"}`,
+    `- GitHub: ${ctx.githubUrl || "not filled"}, LinkedIn: ${ctx.linkedinUrl || "not filled"}`,
     "",
     "Current draft sections:",
     sectionLines.length > 0 ? sectionLines.join("\n") : "(none yet)",
@@ -74,6 +166,20 @@ export function buildResumeAgent(model: BaseChatModel, checkpointer: any) {
     dynamicSystemPromptMiddleware<AgentContext>(async (_state, runtime) =>
       buildSystemPrompt(runtime.context.draftId, runtime.context.studentId),
     ),
+    // free tiers cap tokens per minute, keep only recent chat in each call
+    createMiddleware({
+      name: "trim-history",
+      wrapModelCall: async (request, handler) =>
+        handler({ ...request, messages: request.messages.slice(-10) }),
+    }),
+    // rate limit aaye to thoda ruk kar dobara try karo
+    modelRetryMiddleware({
+      maxRetries: 4,
+      initialDelayMs: 6000,
+      backoffFactor: 2,
+      retryOn: () => true,
+      onFailure: "error",
+    }),
   ];
 
   // groq rate limit mare to gemini par gir jao, jab key ho
