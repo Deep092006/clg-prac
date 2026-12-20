@@ -1,5 +1,6 @@
 // read an uploaded csv or xlsx file into simple rows
 // headers are matched through an alias map, so "Roll No" and "roll_number" both work
+// when a header does not match, the dept maps columns by hand (mapping option)
 import ExcelJS from "exceljs";
 import { Readable } from "stream";
 
@@ -11,8 +12,6 @@ const headerAliases: Record<string, string[]> = {
   department: ["department", "dept", "branch", "departmentcode", "branchcode"],
   batch: ["batch", "batchyear", "year", "passingyear"],
   cgpa: ["cgpa"],
-  tenth_percent: ["tenthpercent", "tenth", "10th", "10thpercent", "ssc", "sscpercent"],
-  twelfth_percent: ["twelfthpercent", "twelfth", "12th", "12thpercent", "hsc", "hscpercent"],
   backlogs: ["backlogs", "activebacklogs", "backlog"],
   gap_years: ["gapyears", "gapyear", "gap"],
   phone: ["phone", "mobile", "mobilenumber", "contact", "phonenumber"],
@@ -25,6 +24,20 @@ export const requiredStudentColumns = [
   "roll_number",
   "department",
   "batch",
+];
+
+// every field the import understands, in display order
+export const studentImportFields = [
+  "full_name",
+  "email",
+  "roll_number",
+  "department",
+  "batch",
+  "cgpa",
+  "backlogs",
+  "gap_years",
+  "phone",
+  "skills",
 ];
 
 // "Roll No." -> "rollno"
@@ -44,16 +57,16 @@ function cellText(value: unknown) {
   return String(value).trim();
 }
 
-export interface ParsedFile {
-  missingColumns: string[];
-  rows: Record<string, string>[];
+export interface RawFile {
+  headers: string[];
+  rows: string[][];
 }
 
-// parse the file buffer into rows keyed by our field names
-export async function parseStudentFile(
+// read the file as-is: header row + data rows of plain text
+export async function parseFileRaw(
   buffer: Buffer,
   fileName: string,
-): Promise<ParsedFile> {
+): Promise<RawFile> {
 
   const workbook = new ExcelJS.Workbook();
 
@@ -65,46 +78,76 @@ export async function parseStudentFile(
 
   const sheet = workbook.worksheets[0];
   if (!sheet) {
-    return { missingColumns: requiredStudentColumns, rows: [] };
+    return { headers: [], rows: [] };
   }
 
-  // first row is the header row
-  const headerRow = sheet.getRow(1);
-  const columnField: Record<number, string> = {};
-
-  headerRow.eachCell((cell, colNumber) => {
-    const cleaned = cleanHeader(cellText(cell.value));
-    for (const field of Object.keys(headerAliases)) {
-      if (headerAliases[field].includes(cleaned)) {
-        columnField[colNumber] = field;
-      }
-    }
+  const headers: string[] = [];
+  sheet.getRow(1).eachCell((cell, colNumber) => {
+    headers[colNumber - 1] = cellText(cell.value);
   });
 
-  const foundFields = new Set(Object.values(columnField));
-  const missingColumns = requiredStudentColumns.filter(
-    (f) => !foundFields.has(f),
-  );
-
-  const rows: Record<string, string>[] = [];
+  const rows: string[][] = [];
 
   sheet.eachRow((row, rowNumber) => {
     if (rowNumber === 1) return;
 
-    const record: Record<string, string> = {};
+    const values: string[] = [];
     let hasValue = false;
 
     row.eachCell((cell, colNumber) => {
-      const field = columnField[colNumber];
-      if (!field) return;
       const text = cellText(cell.value);
-      record[field] = text;
+      values[colNumber - 1] = text;
       if (text) hasValue = true;
     });
 
     // skip fully empty lines
-    if (hasValue) rows.push(record);
+    if (hasValue) rows.push(values);
   });
 
-  return { missingColumns, rows };
+  return { headers, rows };
+}
+
+// guess field -> header matches from the alias list
+export function suggestMapping(headers: string[]) {
+
+  const mapping: Record<string, string> = {};
+
+  headers.forEach((header) => {
+    const cleaned = cleanHeader(header);
+    for (const field of Object.keys(headerAliases)) {
+      if (headerAliases[field].includes(cleaned) && !mapping[field]) {
+        mapping[field] = header;
+      }
+    }
+  });
+
+  const missing = requiredStudentColumns.filter((f) => !mapping[f]);
+
+  return { mapping, missing };
+}
+
+// turn raw rows into records using a field -> header mapping
+export function applyMapping(
+  raw: RawFile,
+  mapping: Record<string, string>,
+): Record<string, string>[] {
+
+  const columnField: Record<number, string> = {};
+
+  raw.headers.forEach((header, index) => {
+    for (const field of Object.keys(mapping)) {
+      if (mapping[field] === header && columnField[index] === undefined) {
+        columnField[index] = field;
+      }
+    }
+  });
+
+  return raw.rows.map((values) => {
+    const record: Record<string, string> = {};
+    values.forEach((text, index) => {
+      const field = columnField[index];
+      if (field) record[field] = text ?? "";
+    });
+    return record;
+  });
 }

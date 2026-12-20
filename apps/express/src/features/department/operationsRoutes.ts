@@ -26,6 +26,7 @@ import {
   revokeOffer,
 } from "./offerController.js";
 import {
+  parseStudentsFile,
   previewStudentsImport,
   getImportJob,
   confirmStudentsImport,
@@ -139,6 +140,13 @@ const upload = multer({
   limits: { fileSize: 5 * 1024 * 1024 },
 });
 
+router.post(
+  "/dept/imports/students/parse",
+  protect,
+  requireRole("COLLEGE_DEPARTMENT"),
+  upload.single("file"),
+  asyncHandler(parseStudentsFile),
+);
 router.post(
   "/dept/imports/students/preview",
   protect,

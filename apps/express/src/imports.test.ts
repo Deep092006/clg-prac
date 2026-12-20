@@ -28,9 +28,9 @@ function csvFile(lines: string[]) {
 describe("students import preview", () => {
   it("valid csv gives valid rows", async () => {
     const csv = csvFile([
-      "full_name,email,roll_number,department,batch,cgpa,tenth_percent,twelfth_percent,backlogs,gap_years,skills",
-      `Import One,imp1-${ts}@demo.edu,IMP${ts}A,CSE,${batchName},8.5,90,85,0,0,"JavaScript, React"`,
-      `Import Two,imp2-${ts}@demo.edu,IMP${ts}B,CSE,${batchName},7.9,88,80,1,0,SQL`,
+      "full_name,email,roll_number,department,batch,cgpa,backlogs,gap_years,skills",
+      `Import One,imp1-${ts}@demo.edu,IMP${ts}A,CSE,${batchName},8.5,0,0,"JavaScript, React"`,
+      `Import Two,imp2-${ts}@demo.edu,IMP${ts}B,CSE,${batchName},7.9,1,0,SQL`,
     ]);
 
     const res = await request(app)
@@ -49,8 +49,8 @@ describe("students import preview", () => {
 
   it("alias headers work", async () => {
     const csv = csvFile([
-      "Name,Email Id,Roll No,Branch,Batch Year,CGPA,10th,12th",
-      `Alias One,alias1-${ts}@demo.edu,AL${ts},CSE,${batchName},8.1,91,86`,
+      "Name,Email Id,Roll No,Branch,Batch Year,CGPA",
+      `Alias One,alias1-${ts}@demo.edu,AL${ts},CSE,${batchName},8.1`,
     ]);
 
     const res = await request(app)
@@ -252,5 +252,72 @@ describe("students import confirm", () => {
       .from(auditLogs)
       .where(eq(auditLogs.action, "IMPORT_CONFIRMED"));
     expect(logs.some((l) => l.targetId === jobId)).toBe(true);
+  });
+});
+
+describe("column mapping", () => {
+  it("parse returns headers and suggested mapping", async () => {
+    const csv = csvFile([
+      "Student Name,Mail,Enrol No,Dept Code,Batch",
+      `Map One,map1-${ts}@demo.edu,MAP${ts},CSE,${batchName}`,
+    ]);
+
+    const res = await request(app)
+      .post("/api/v1/dept/imports/students/parse")
+      .set("Authorization", `Bearer ${deptToken}`)
+      .attach("file", csv, "map.csv");
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.headers).toContain("Enrol No");
+    expect(res.body.data.suggested_mapping.email).toBe("Mail");
+    expect(res.body.data.missing_required).toContain("roll_number");
+    expect(res.body.data.sample["Enrol No"]).toBe(`MAP${ts}`);
+  });
+
+  it("preview works with a manual mapping", async () => {
+    const csv = csvFile([
+      "Student Name,Mail,Enrol No,Dept Code,Batch",
+      `Map One,map1-${ts}@demo.edu,MAP${ts},CSE,${batchName}`,
+    ]);
+
+    const mapping = JSON.stringify({
+      full_name: "Student Name",
+      email: "Mail",
+      roll_number: "Enrol No",
+      department: "Dept Code",
+      batch: "Batch",
+    });
+
+    const res = await request(app)
+      .post("/api/v1/dept/imports/students/preview")
+      .set("Authorization", `Bearer ${deptToken}`)
+      .field("mapping", mapping)
+      .attach("file", csv, "map.csv");
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.counts.valid).toBe(1);
+  });
+
+  it("manual mapping missing a required field gives 400", async () => {
+    const csv = csvFile([
+      "Student Name,Mail,Enrol No,Dept Code,Batch",
+      `Map Two,map2-${ts}@demo.edu,MAP2${ts},CSE,${batchName}`,
+    ]);
+
+    const mapping = JSON.stringify({
+      full_name: "Student Name",
+      email: "Mail",
+      department: "Dept Code",
+      batch: "Batch",
+    });
+
+    const res = await request(app)
+      .post("/api/v1/dept/imports/students/preview")
+      .set("Authorization", `Bearer ${deptToken}`)
+      .field("mapping", mapping)
+      .attach("file", csv, "map.csv");
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toContain("roll_number");
   });
 });

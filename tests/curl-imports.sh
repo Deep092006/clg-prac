@@ -83,5 +83,19 @@ STOKEN=$(field "d['data']['access_token']")
 C=$(code $BASE/student/profile -H "Authorization: Bearer $STOKEN")
 check "password change gate 403" 403 "$C"
 
+# mapping flow: messy headers -> parse -> manual mapping preview
+cat > /tmp/students-messy-$TS.csv <<EOF
+Student Name,Mail,Enrol No,Dept Code,Batch
+Map Curl,mapcurl-$TS@demo.edu,MAPC$TS,CSE,$BATCH
+EOF
+
+C=$(code -X POST $BASE/dept/imports/students/parse -H "Authorization: Bearer $DEPT" -F "file=@/tmp/students-messy-$TS.csv")
+check "parse messy file" 200 "$C"
+check "parse suggests email" "Mail" "$(field "d['data']['suggested_mapping']['email']")"
+
+C=$(code -X POST $BASE/dept/imports/students/preview -H "Authorization: Bearer $DEPT" -F "file=@/tmp/students-messy-$TS.csv" -F "mapping={\"full_name\":\"Student Name\",\"email\":\"Mail\",\"roll_number\":\"Enrol No\",\"department\":\"Dept Code\",\"batch\":\"Batch\"}")
+check "preview with mapping" 201 "$C"
+check "mapped valid 1" 1 "$(field "d['data']['counts']['valid']")"
+
 echo ""
 echo "curl-imports: $PASS passed, $FAIL failed"

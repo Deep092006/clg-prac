@@ -1,6 +1,6 @@
 "use client";
 
-// bulk import: upload a students file, preview, confirm, download credentials
+// bulk import: upload, map columns if needed, preview, confirm, credentials
 import { useRef, useState } from "react";
 import { post, postForm, downloadFile, apiError } from "@/lib/api";
 import { PageHeader, StatusBadge } from "@/components/ui";
@@ -26,16 +26,41 @@ interface ImportResult {
   credentials_available: boolean;
 }
 
+interface ParseResult {
+  headers: string[];
+  suggested_mapping: Record<string, string>;
+  missing_required: string[];
+  total_rows: number;
+  sample: Record<string, string>;
+}
+
+// fields the import understands, required ones first
+const fields: { key: string; label: string; required: boolean }[] = [
+  { key: "full_name", label: "Full name", required: true },
+  { key: "email", label: "Email", required: true },
+  { key: "roll_number", label: "Roll number", required: true },
+  { key: "department", label: "Department", required: true },
+  { key: "batch", label: "Batch", required: true },
+  { key: "cgpa", label: "CGPA", required: false },
+  { key: "backlogs", label: "Backlogs", required: false },
+  { key: "gap_years", label: "Gap years", required: false },
+  { key: "phone", label: "Phone", required: false },
+  { key: "skills", label: "Skills", required: false },
+];
+
 const templateCsv = [
-  "full_name,email,roll_number,department,batch,cgpa,tenth_percent,twelfth_percent,backlogs,gap_years,phone,skills",
-  'Example Student,example@college.edu,21CSE001,CSE,2027,8.5,90,85,0,0,9876543210,"JavaScript, React"',
+  "full_name,email,roll_number,department,batch,cgpa,backlogs,gap_years,phone,skills",
+  'Example Student,example@college.edu,21CSE001,CSE,2027,8.5,0,0,9876543210,"JavaScript, React"',
 ].join("\n");
 
 export default function ImportsPage() {
   const toast = useToast();
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const [fileName, setFileName] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [parsed, setParsed] = useState<ParseResult | null>(null);
+  const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [showMapping, setShowMapping] = useState(false);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [downloaded, setDownloaded] = useState(false);
@@ -52,22 +77,61 @@ export default function ImportsPage() {
     URL.revokeObjectURL(url);
   }
 
-  // file picked -> straight to preview
-  async function onFile(file: File) {
+  // run the preview with a column mapping
+  async function runPreview(
+    chosenFile: File,
+    chosenMapping: Record<string, string>,
+  ) {
+    const form = new FormData();
+    form.append("file", chosenFile);
+    form.append("mapping", JSON.stringify(chosenMapping));
+    const data = await postForm<ImportPreview>(
+      "/dept/imports/students/preview",
+      form,
+    );
+    setPreview(data);
+  }
+
+  // file picked -> read headers; map by hand if something is missing
+  async function onFile(chosen: File) {
     setBusy(true);
+    setFile(chosen);
+    setParsed(null);
     setPreview(null);
     setResult(null);
     setDownloaded(false);
-    setFileName(file.name);
+    setShowMapping(false);
 
     try {
       const form = new FormData();
-      form.append("file", file);
-      const data = await postForm<ImportPreview>(
-        "/dept/imports/students/preview",
+      form.append("file", chosen);
+      const data = await postForm<ParseResult>(
+        "/dept/imports/students/parse",
         form,
       );
-      setPreview(data);
+      setParsed(data);
+      setMapping(data.suggested_mapping);
+
+      if (data.missing_required.length === 0) {
+        await runPreview(chosen, data.suggested_mapping);
+      } else {
+        setShowMapping(true);
+      }
+    } catch (err) {
+      toast(apiError(err), "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // preview from the mapping screen
+  async function previewFromMapping() {
+    if (!file) return;
+    setBusy(true);
+
+    try {
+      await runPreview(file, mapping);
+      setShowMapping(false);
     } catch (err) {
       toast(apiError(err), "error");
     } finally {
@@ -109,12 +173,19 @@ export default function ImportsPage() {
   }
 
   function reset() {
+    setFile(null);
+    setParsed(null);
+    setMapping({});
+    setShowMapping(false);
     setPreview(null);
     setResult(null);
     setDownloaded(false);
-    setFileName("");
     if (fileInput.current) fileInput.current.value = "";
   }
+
+  const missingRequired = fields.filter(
+    (f) => f.required && !mapping[f.key],
+  );
 
   return (
     <div>
@@ -126,8 +197,9 @@ export default function ImportsPage() {
       <div className="card">
         <h2 className="text-lg font-bold">1. Upload students file</h2>
         <p className="mt-1 text-sm text-muted">
-          Required columns: full name, email, roll number, department, batch.
-          Headers like "Roll No" and "Branch" also work.
+          Required: full name, email, roll number, department, batch. If your
+          file uses different headers, you can map the columns in the next
+          step.
         </p>
 
         <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -143,17 +215,78 @@ export default function ImportsPage() {
               accept=".csv,.xlsx"
               className="hidden"
               onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) onFile(file);
+                const chosen = e.target.files?.[0];
+                if (chosen) onFile(chosen);
               }}
             />
           </label>
 
-          {fileName && <span className="text-sm text-muted">{fileName}</span>}
+          {file && <span className="text-sm text-muted">{file.name}</span>}
         </div>
       </div>
 
-      {preview && (
+      {parsed && showMapping && (
+        <div className="card mt-4">
+          <h2 className="text-lg font-bold">2. Map your columns</h2>
+          <p className="mt-1 text-sm text-muted">
+            Tell PlacePath which column in your file holds what. Columns we
+            recognised are already filled in.
+          </p>
+
+          {missingRequired.length > 0 && (
+            <p className="mt-3 text-sm text-danger">
+              Still missing:{" "}
+              {missingRequired.map((f) => f.label).join(", ")}
+            </p>
+          )}
+
+          <div className="mt-4 space-y-3">
+            {fields.map((field) => (
+              <div
+                key={field.key}
+                className="grid items-center gap-2 sm:grid-cols-[180px_1fr]"
+              >
+                <span className="text-sm font-medium">
+                  {field.label}
+                  {field.required && <span className="text-danger"> *</span>}
+                </span>
+                <select
+                  className="input"
+                  value={mapping[field.key] ?? ""}
+                  onChange={(e) =>
+                    setMapping({ ...mapping, [field.key]: e.target.value })
+                  }
+                >
+                  <option value="">— not in file —</option>
+                  {parsed.headers.map((header) => (
+                    <option key={header} value={header}>
+                      {header}
+                      {parsed.sample[header]
+                        ? ` (e.g. ${parsed.sample[header]})`
+                        : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button
+              className="btn btn-primary"
+              disabled={busy || missingRequired.length > 0}
+              onClick={previewFromMapping}
+            >
+              {busy ? "Checking…" : "Preview import"}
+            </button>
+            <button className="btn btn-ghost" onClick={reset}>
+              Start over
+            </button>
+          </div>
+        </div>
+      )}
+
+      {preview && !showMapping && (
         <div className="card mt-4">
           <h2 className="text-lg font-bold">2. Preview</h2>
 
@@ -216,12 +349,18 @@ export default function ImportsPage() {
                   ? "Importing…"
                   : `Import ${preview.counts.valid} valid students`}
               </button>
+              <button
+                className="btn btn-ghost"
+                onClick={() => setShowMapping(true)}
+              >
+                Adjust column mapping
+              </button>
               <button className="btn btn-ghost" onClick={reset}>
                 Start over
               </button>
               {preview.counts.valid === 0 && (
                 <span className="text-sm text-muted">
-                  Fix the file and upload again — no valid rows yet.
+                  No valid rows yet — check the mapping or fix the file.
                 </span>
               )}
             </div>

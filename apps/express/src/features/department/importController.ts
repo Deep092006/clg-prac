@@ -17,7 +17,12 @@ import {
 } from "../../db/schema/index.js";
 import { AppError } from "../../middleware/error.js";
 import { AuthRequest } from "../../middleware/auth.js";
-import { parseStudentFile } from "../../lib/importParse.js";
+import {
+  parseFileRaw,
+  suggestMapping,
+  applyMapping,
+  requiredStudentColumns,
+} from "../../lib/importParse.js";
 import { audit } from "../../lib/audit.js";
 import { saveFile, readFile, deleteFile } from "../../lib/storage.js";
 import { sendWelcomeEmail } from "../../lib/mailer.js";
@@ -55,17 +60,32 @@ export async function previewStudentsImport(req: AuthRequest, res: Response) {
     throw new AppError(400, "VALIDATION_ERROR", "Only CSV or XLSX files work");
   }
 
-  const parsed = await parseStudentFile(req.file.buffer, fileName);
+  const raw = await parseFileRaw(req.file.buffer, fileName);
 
-  if (parsed.missingColumns.length > 0) {
+  // dept can send a manual column mapping; otherwise we guess from aliases
+  let mapping: Record<string, string>;
+  if (req.body.mapping) {
+    try {
+      mapping = JSON.parse(req.body.mapping);
+    } catch {
+      throw new AppError(400, "VALIDATION_ERROR", "Column mapping looks wrong");
+    }
+  } else {
+    mapping = suggestMapping(raw.headers).mapping;
+  }
+
+  const missing = requiredStudentColumns.filter((f) => !mapping[f]);
+  if (missing.length > 0) {
     throw new AppError(
       400,
       "VALIDATION_ERROR",
-      `Missing columns: ${parsed.missingColumns.join(", ")}`,
+      `Missing columns: ${missing.join(", ")}`,
     );
   }
 
-  if (parsed.rows.length === 0) {
+  const parsedRows = applyMapping(raw, mapping);
+
+  if (parsedRows.length === 0) {
     throw new AppError(400, "VALIDATION_ERROR", "The file has no data rows");
   }
 
@@ -126,7 +146,7 @@ export async function previewStudentsImport(req: AuthRequest, res: Response) {
 
   let rowNumber = 1;
 
-  for (const row of parsed.rows) {
+  for (const row of parsedRows) {
     rowNumber += 1;
 
     const problems: string[] = [];
@@ -161,12 +181,6 @@ export async function previewStudentsImport(req: AuthRequest, res: Response) {
 
     const cgpaProblem = numberProblem(row.cgpa, "CGPA", 0, 10);
     if (cgpaProblem) problems.push(cgpaProblem);
-
-    const tenthProblem = numberProblem(row.tenth_percent, "10th percent", 0, 100);
-    if (tenthProblem) problems.push(tenthProblem);
-
-    const twelfthProblem = numberProblem(row.twelfth_percent, "12th percent", 0, 100);
-    if (twelfthProblem) problems.push(twelfthProblem);
 
     const backlogProblem = numberProblem(row.backlogs, "Backlogs", 0, 50);
     if (backlogProblem) problems.push(backlogProblem);
@@ -423,8 +437,6 @@ export async function confirmStudentsImport(req: AuthRequest, res: Response) {
         batchId: batch ? batch.id : null,
         cgpa: toNumber(data.cgpa)?.toString() ?? null,
         activeBacklogs: toNumber(data.backlogs),
-        tenthPercent: toNumber(data.tenth_percent)?.toString() ?? null,
-        twelfthPercent: toNumber(data.twelfth_percent)?.toString() ?? null,
         gapYears: toNumber(data.gap_years),
       });
 
@@ -432,8 +444,6 @@ export async function confirmStudentsImport(req: AuthRequest, res: Response) {
       const academicFields: { key: string; value: string | undefined }[] = [
         { key: "CGPA", value: data.cgpa },
         { key: "ACTIVE_BACKLOGS", value: data.backlogs },
-        { key: "TENTH_PERCENT", value: data.tenth_percent },
-        { key: "TWELFTH_PERCENT", value: data.twelfth_percent },
         { key: "GAP_YEARS", value: data.gap_years },
       ];
 
@@ -583,4 +593,36 @@ export async function downloadCredentials(req: AuthRequest, res: Response) {
     'attachment; filename="import-credentials.csv"',
   );
   res.send(csv);
+}
+
+// read a file's headers so the dept can map columns by hand
+export async function parseStudentsFile(req: AuthRequest, res: Response) {
+
+  if (!req.file) {
+    throw new AppError(400, "VALIDATION_ERROR", "Upload a CSV or XLSX file");
+  }
+
+  const fileName = req.file.originalname.toLowerCase();
+  if (!fileName.endsWith(".csv") && !fileName.endsWith(".xlsx")) {
+    throw new AppError(400, "VALIDATION_ERROR", "Only CSV or XLSX files work");
+  }
+
+  const raw = await parseFileRaw(req.file.buffer, fileName);
+  const suggested = suggestMapping(raw.headers);
+
+  // first data row, so the mapping screen can show example values
+  const sample: Record<string, string> = {};
+  raw.headers.forEach((header, index) => {
+    sample[header] = raw.rows[0]?.[index] ?? "";
+  });
+
+  res.json({
+    data: {
+      headers: raw.headers.filter(Boolean),
+      suggested_mapping: suggested.mapping,
+      missing_required: suggested.missing,
+      total_rows: raw.rows.length,
+      sample,
+    },
+  });
 }
