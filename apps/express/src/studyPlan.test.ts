@@ -12,6 +12,7 @@ let studentToken = "";
 let deptToken = "";
 let planId = "";
 let taskId = "";
+let day2TaskId = "";
 
 beforeAll(async () => {
 
@@ -42,6 +43,7 @@ describe("study plan", () => {
     expect(res.body.data.days[0].date).toBe("2026-12-21");
     expect(res.body.data.days[1].date).toBe("2026-12-22");
     taskId = res.body.data.days[0].tasks[0].id;
+    day2TaskId = res.body.data.days[1].tasks[0].id;
   });
 
   it("active plan loads with chat history", async () => {
@@ -55,7 +57,13 @@ describe("study plan", () => {
     expect(res.body.data.messages.length).toBeGreaterThan(0);
   });
 
-  it("chat refine replaces one day only", async () => {
+  it("chat refine replaces one day only and keeps finished work", async () => {
+
+    // student finishes the day 2 task before asking for a lighter day
+    await request(app)
+      .patch(`/api/v1/student/study-plan/tasks/${day2TaskId}`)
+      .set("Authorization", `Bearer ${studentToken}`)
+      .send({ done: true });
 
     const res = await request(app)
       .post(`/api/v1/student/study-plan/${planId}/message`)
@@ -67,8 +75,16 @@ describe("study plan", () => {
     const day2 = res.body.data.days.find((d: any) => d.dayNumber === 2);
     expect(day2.focus).toContain("Light day");
 
+    // the finished task survives the day change
+    expect(day2.tasks[0].done).toBe(true);
+
     const day1 = res.body.data.days.find((d: any) => d.dayNumber === 1);
     expect(day1.focus).toBe("DSA basics");
+
+    // agent replies never leak internal ids
+    const allText = res.body.data.messages.map((m: any) => m.text).join(" ");
+    expect(allText).not.toContain("01a2921b");
+    expect(allText).not.toContain("(resource");
   });
 
   it("task tick saves", async () => {
@@ -86,6 +102,44 @@ describe("study plan", () => {
 
     const task = plan.body.data.days[0].tasks.find((t: any) => t.id === taskId);
     expect(task.done).toBe(true);
+  });
+
+  it("task tick also updates prepare library progress", async () => {
+
+    const prepare = await request(app)
+      .get("/api/v1/student/prepare/resources")
+      .set("Authorization", `Bearer ${studentToken}`);
+
+    const resourceId = prepare.body.data.resources[0].id;
+
+    // link the day 1 task to a real library resource, like the agent does
+    const { default: db } = await import("./db/index.js");
+    const { studyPlanTasks } = await import("./db/schema/index.js");
+    const { eq } = await import("drizzle-orm");
+
+    await db
+      .update(studyPlanTasks)
+      .set({ resourceId })
+      .where(eq(studyPlanTasks.id, taskId));
+
+    await request(app)
+      .patch(`/api/v1/student/study-plan/tasks/${taskId}`)
+      .set("Authorization", `Bearer ${studentToken}`)
+      .send({ done: false });
+
+    await request(app)
+      .patch(`/api/v1/student/study-plan/tasks/${taskId}`)
+      .set("Authorization", `Bearer ${studentToken}`)
+      .send({ done: true });
+
+    const after = await request(app)
+      .get("/api/v1/student/prepare/resources")
+      .set("Authorization", `Bearer ${studentToken}`);
+
+    const resource = after.body.data.resources.find(
+      (r: any) => r.id === resourceId,
+    );
+    expect(resource.status).toBe("DONE");
   });
 
   it("bad hours are rejected", async () => {

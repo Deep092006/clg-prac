@@ -56,12 +56,16 @@ export function getChatModel(): BaseChatModel {
             day_number: 2,
             focus: "Light day - rest and revision",
             tasks: [
-              { title: "Light revision only", resource_id: null, minutes: 20 },
+              { title: "SQL joins practice", resource_id: null, minutes: 20 },
             ],
           },
         },
       ])
-      .respond(new AIMessage("Day 2 is now a light revision day."));
+      .respond(
+        new AIMessage(
+          "Day 2 is now a **light revision day** (resource 01a2921b-77f8-70f4-b3ad-7aee6a871c90).",
+        ),
+      );
   }
 
   if (provider === "fake") {

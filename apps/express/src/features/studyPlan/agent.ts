@@ -168,6 +168,7 @@ async function buildSystemPrompt(planId: string, studentId: string, collegeId: s
     "- Keep the last day light: revision + mock/interview prep.",
     "- When asked to build or rebuild the full plan, call save_plan with ALL days in one call, then summarise the plan in 3-4 short lines.",
     "- When the student asks to change one day, call replace_day for that day only. When they ask to add something, call add_task.",
+    "- When replacing a day, keep tasks marked done with the same title and resource_id, unless the student asks to remove them. Finished work must not disappear.",
     "- The student may write in Hinglish. Reply in simple language, short lines.",
     "- Never change days the student did not ask about.",
     "- Never mention resource ids or any internal ids in your replies. Refer to resources by their title only.",

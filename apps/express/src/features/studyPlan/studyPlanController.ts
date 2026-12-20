@@ -6,6 +6,7 @@ import {
   studyPlanDays,
   studyPlanTasks,
   prepResources,
+  prepProgress,
   drives,
   companies,
 } from "../../db/schema/index.js";
@@ -13,6 +14,16 @@ import { AppError } from "../../middleware/error.js";
 import { getStudyPlanAgent } from "./agent.js";
 import { getThreadMessages } from "../../lib/checkpointer.js";
 import type { AuthRequest } from "../../middleware/auth.js";
+
+// agent replies must never show internal ids to the student
+export function cleanAgentText(text: string) {
+
+  return text
+    .replace(/\(resource [0-9a-f-]{36}\)/gi, "")
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "")
+    .replace(/ {2,}/g, " ")
+    .trim();
+}
 
 async function getOwnPlan(studentId: string, planId: string) {
 
@@ -77,9 +88,24 @@ async function planView(plan: any) {
     });
   }
 
-  const messages = await getThreadMessages(`plan-${plan.id}`);
+  const rawMessages = await getThreadMessages(`plan-${plan.id}`);
+
+  const messages = rawMessages.map((m: any) => ({
+    ...m,
+    text: m.role === "agent" ? cleanAgentText(m.text) : m.text,
+  }));
 
   return { plan, days: dayViews, messages };
+}
+
+async function countPlanDays(planId: string) {
+
+  const days = await db
+    .select()
+    .from(studyPlanDays)
+    .where(eq(studyPlanDays.planId, planId));
+
+  return days.length;
 }
 
 async function runAgentTurn(
@@ -91,13 +117,24 @@ async function runAgentTurn(
 
   const agent = await getStudyPlanAgent();
 
-  await agent.invoke(
-    { messages: [{ role: "user", content: text }] },
-    {
-      configurable: { thread_id: `plan-${plan.id}` },
-      context: { planId: plan.id, studentId, collegeId },
-    },
-  );
+  try {
+
+    await agent.invoke(
+      { messages: [{ role: "user", content: text }] },
+      {
+        configurable: { thread_id: `plan-${plan.id}` },
+        context: { planId: plan.id, studentId, collegeId },
+      },
+    );
+  } catch {
+
+    // free-tier rate limits land here; keep raw model errors away from students
+    throw new AppError(
+      503,
+      "AI_BUSY",
+      "AI is busy right now (free-tier limit). Ek minute me dobara try karo.",
+    );
+  }
 }
 
 // form in, full plan out: agent builds it in one turn
@@ -143,7 +180,30 @@ export async function generateStudyPlan(req: AuthRequest, res: any) {
     title = `${companyRows[0]?.name ?? "Company"} ${totalDays}-day plan`;
   }
 
+  // remember the current plan so a failed build can bring it back
+  const previousRows = await db
+    .select()
+    .from(studyPlans)
+    .where(
+      and(
+        eq(studyPlans.studentId, studentId),
+        eq(studyPlans.status, "ACTIVE"),
+      ),
+    );
+
+  const previousPlanId = previousRows[0]?.id ?? null;
+
   // old active plans step aside, the new one takes over
+  const previousActive = await db
+    .select()
+    .from(studyPlans)
+    .where(
+      and(
+        eq(studyPlans.studentId, studentId),
+        eq(studyPlans.status, "ACTIVE"),
+      ),
+    );
+
   await db
     .update(studyPlans)
     .set({ status: "ARCHIVED", updatedAt: new Date() })
@@ -167,12 +227,55 @@ export async function generateStudyPlan(req: AuthRequest, res: any) {
 
   const plan = { ...planRows[0], collegeId };
 
-  await runAgentTurn(
-    plan,
-    studentId,
-    collegeId,
-    `Build my full study plan now. Total ${totalDays} days, ${hoursPerDay} hours per day, starting ${startDate}. Call save_plan with all ${totalDays} days, then summarise the plan in a few short lines.`,
-  );
+  const buildText = `Build my full study plan now. Total ${totalDays} days, ${hoursPerDay} hours per day, starting ${startDate}. Call save_plan with all ${totalDays} days, then summarise the plan in a few short lines.`;
+
+  let built = false;
+
+  try {
+
+    await runAgentTurn(plan, studentId, collegeId, buildText);
+
+    built = (await countPlanDays(plan.id)) > 0;
+
+    // model sometimes replies without saving; ask once more, plainly
+    if (!built) {
+
+      await runAgentTurn(
+        plan,
+        studentId,
+        collegeId,
+        "You did not save the plan yet. Call save_plan now with the full plan, then summarise it in a few short lines.",
+      );
+
+      built = (await countPlanDays(plan.id)) > 0;
+    }
+  } catch {
+
+    built = (await countPlanDays(plan.id)) > 0;
+  }
+
+  if (!built) {
+
+    // give the student their old plan back instead of an empty one
+    await db
+      .update(studyPlans)
+      .set({ status: "ARCHIVED", updatedAt: new Date() })
+      .where(eq(studyPlans.id, plan.id));
+
+    if (previousPlanId) {
+
+      await db
+        .update(studyPlans)
+        .set({ status: "ACTIVE", updatedAt: new Date() })
+        .where(eq(studyPlans.id, previousPlanId));
+    }
+
+    throw new AppError(
+      502,
+      "PLAN_EMPTY",
+      "Plan could not be built. Please try again in a minute.",
+    );
+  }
 
   res.status(201).json({ data: await planView(plan) });
 }
@@ -247,6 +350,35 @@ export async function setTaskDone(req: AuthRequest, res: any) {
     .update(studyPlanTasks)
     .set({ done })
     .where(eq(studyPlanTasks.id, taskId));
+
+  // a ticked plan task also counts in the prepare library progress
+  const resourceId = taskRows[0].resourceId;
+
+  if (resourceId) {
+
+    const status = done ? "DONE" : "TODO";
+
+    const existing = await db
+      .select()
+      .from(prepProgress)
+      .where(
+        and(
+          eq(prepProgress.studentId, studentId),
+          eq(prepProgress.resourceId, resourceId),
+        ),
+      );
+
+    if (existing.length > 0) {
+
+      await db
+        .update(prepProgress)
+        .set({ status, updatedAt: new Date() })
+        .where(eq(prepProgress.id, existing[0].id));
+    } else {
+
+      await db.insert(prepProgress).values({ studentId, resourceId, status });
+    }
+  }
 
   res.json({ data: { taskId, done } });
 }

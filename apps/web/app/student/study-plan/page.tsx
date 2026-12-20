@@ -37,6 +37,14 @@ interface PlanView {
   messages: { role: "student" | "agent"; text: string }[];
 }
 
+// agent writes **bold** sometimes; show it as bold, not raw stars
+function renderChatText(text: string) {
+
+  return text.split("**").map((part, i) =>
+    i % 2 === 1 ? <strong key={i}>{part}</strong> : part,
+  );
+}
+
 export default function StudyPlanPage() {
   const toast = useToast();
   const [view, setView] = useState<PlanView | null>(null);
@@ -283,7 +291,7 @@ export default function StudyPlanPage() {
                       : "bg-neutral-100 text-neutral-800"
                   }`}
                 >
-                  {m.text}
+                  {renderChatText(m.text)}
                 </div>
               ))}
 

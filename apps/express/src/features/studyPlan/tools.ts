@@ -42,7 +42,12 @@ async function cleanTasks(collegeId: string, tasks: any[]) {
   }));
 }
 
-async function writeDay(plan: any, day: any, collegeId: string) {
+async function writeDay(
+  plan: any,
+  day: any,
+  collegeId: string,
+  doneKeys: Set<string> = new Set(),
+) {
 
   const start = new Date(plan.startDate);
   const date = new Date(start);
@@ -66,11 +71,16 @@ async function writeDay(plan: any, day: any, collegeId: string) {
 
     sortOrder++;
 
+    // a task the student already finished stays finished after a change
+    const wasDone =
+      doneKeys.has(t.resourceId ?? "") || doneKeys.has(t.title);
+
     await db.insert(studyPlanTasks).values({
       dayId: dayRows[0].id,
       title: t.title,
       resourceId: t.resourceId,
       minutes: t.minutes,
+      done: wasDone,
       sortOrder,
     });
   }
@@ -165,6 +175,25 @@ export const replaceDay = tool(
       return `Day ${input.day_number} does not exist in this plan.`;
     }
 
+    const oldTasks = await db
+      .select()
+      .from(studyPlanTasks)
+      .where(eq(studyPlanTasks.dayId, dayRows[0].id));
+
+    const doneKeys = new Set<string>();
+
+    for (const t of oldTasks) {
+
+      if (t.done) {
+
+        doneKeys.add(t.title);
+
+        if (t.resourceId) {
+          doneKeys.add(t.resourceId);
+        }
+      }
+    }
+
     await db
       .delete(studyPlanTasks)
       .where(eq(studyPlanTasks.dayId, dayRows[0].id));
@@ -173,7 +202,7 @@ export const replaceDay = tool(
       .delete(studyPlanDays)
       .where(eq(studyPlanDays.id, dayRows[0].id));
 
-    await writeDay(planRows[0], input, collegeId);
+    await writeDay(planRows[0], input, collegeId, doneKeys);
 
     return `Day ${input.day_number} replaced.`;
   },
@@ -206,12 +235,17 @@ export const addTask = tool(
 
     const tasks = await cleanTasks(collegeId, [input.task]);
 
+    const existingTasks = await db
+      .select()
+      .from(studyPlanTasks)
+      .where(eq(studyPlanTasks.dayId, dayRows[0].id));
+
     await db.insert(studyPlanTasks).values({
       dayId: dayRows[0].id,
       title: tasks[0].title,
       resourceId: tasks[0].resourceId,
       minutes: tasks[0].minutes,
-      sortOrder: 99,
+      sortOrder: existingTasks.length + 1,
     });
 
     return `Task added to day ${input.day_number}.`;
