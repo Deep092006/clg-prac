@@ -70,6 +70,7 @@ export default function MockInterviewPage() {
   const [totalQuestions, setTotalQuestions] = useState(5);
   const [answer, setAnswer] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showReport, setShowReport] = useState(false);
   const chatRef = useRef<HTMLDivElement>(null);
 
   function loadHistory() {
@@ -244,7 +245,7 @@ export default function MockInterviewPage() {
 
       {interview && (
         <div className="space-y-4">
-          <div className="card">
+          <div className="card flex h-[calc(100vh-230px)] min-h-[480px] flex-col">
             <div className="mb-3 flex flex-wrap items-center gap-3">
               <p className="font-bold">
                 {interview.roundType === "HR" ? "HR" : interview.roundType.charAt(0) + interview.roundType.slice(1).toLowerCase()} round
@@ -269,13 +270,21 @@ export default function MockInterviewPage() {
                   </button>
                 </>
               ) : (
-                <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
-                  Completed
-                </span>
+                <>
+                  <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-700">
+                    Completed
+                  </span>
+                  <button
+                    onClick={() => setShowReport(true)}
+                    className="btn btn-primary ml-auto"
+                  >
+                    View feedback report
+                  </button>
+                </>
               )}
             </div>
 
-            <div ref={chatRef} className="max-h-[480px] space-y-3 overflow-y-auto pr-1">
+            <div ref={chatRef} className="flex-1 space-y-3 overflow-y-auto pr-1">
               {interview.messages
                 .filter(
                   (m) =>
@@ -319,8 +328,18 @@ export default function MockInterviewPage() {
             )}
           </div>
 
-          {r && (
-            <>
+          {r && showReport && (
+            <div className="fixed inset-0 z-50 overflow-y-auto bg-white">
+              <div className="mx-auto max-w-5xl space-y-4 px-4 py-6">
+                <div className="flex items-center gap-3">
+                  <p className="text-xl font-bold">Feedback report</p>
+                  <button
+                    onClick={() => setShowReport(false)}
+                    className="btn btn-ghost ml-auto"
+                  >
+                    Back to chat
+                  </button>
+                </div>
               <div className="card flex flex-wrap items-center gap-4">
                 <span className={`rounded-full px-3 py-1 text-sm font-semibold ${BAND_COLOR[r.overallBand]}`}>
                   {BAND_LABEL[r.overallBand]}
@@ -420,7 +439,8 @@ export default function MockInterviewPage() {
                   </div>
                 </div>
               </div>
-            </>
+              </div>
+            </div>
           )}
         </div>
       )}
