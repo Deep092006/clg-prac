@@ -1,16 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { CSSProperties, ReactNode, useEffect, useState } from "react";
 import NextLink from "next/link";
 import { get, patch, put, apiError } from "@/lib/api";
-import { Loading, PageHeader } from "@/components/astryx-ui";
+import { Loading } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
-import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Link } from "@astryxdesign/core/Link";
 import { Selector } from "@astryxdesign/core/Selector";
-import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 
 interface Profile {
@@ -45,6 +40,118 @@ interface Master {
 // number input value: empty string means not filled
 function num(value: string) {
   return value === "" ? undefined : Number(value);
+}
+
+// clay palette, same as home and drives
+const C = {
+  ink: "#2B2145",
+  muted: "#655691",
+  violet: "#6A45E8",
+  violetDeep: "#5F3FE0",
+  peach: "#FFB59E",
+  mint: "#9BE8C8",
+  mintTint: "#E4FAF0",
+  butter: "#FFE29A",
+  butterTint: "#FFF6DE",
+  skyTint: "#EAF5FF",
+  lavender: "#EAE4FF",
+  lavenderPale: "#F1EDFF",
+  white: "#FFFFFF",
+};
+
+const fredoka = "var(--font-fredoka), sans-serif";
+const SPRING = "cubic-bezier(0.34,1.56,0.64,1)";
+
+// the clay recipe: inner highlight top-left, inner shade bottom-right, soft outer drop
+function clay(bg: string, radius = 32, deep = false): CSSProperties {
+  return {
+    background: bg,
+    borderRadius: radius,
+    boxShadow: deep
+      ? "inset 6px 6px 12px rgba(255,255,255,0.35), inset -6px -6px 12px rgba(0,0,0,0.18), 12px 16px 24px rgba(90,70,180,0.28)"
+      : "inset 6px 6px 12px rgba(255,255,255,0.7), inset -6px -6px 12px rgba(43,33,69,0.08), 12px 16px 24px rgba(90,70,180,0.18)",
+  };
+}
+
+// smaller clay recipe for chips and skill pills
+function claySmall(bg: string): CSSProperties {
+  return {
+    background: bg,
+    borderRadius: 999,
+    boxShadow:
+      "inset 3px 3px 6px rgba(255,255,255,0.7), inset -3px -3px 6px rgba(43,33,69,0.08), 4px 6px 10px rgba(90,70,180,0.16)",
+  };
+}
+
+// puffy pill button: squashes when pressed, like real clay
+function PuffyButton({
+  children,
+  href,
+  onClick,
+  tone = "violet",
+  isDisabled = false,
+}: {
+  children: ReactNode;
+  href?: string;
+  onClick?: () => void;
+  tone?: "violet" | "soft";
+  isDisabled?: boolean;
+}) {
+  const style: CSSProperties = {
+    ...(tone === "violet" ? clay(C.violet, 999, true) : clay(C.white, 999)),
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    minHeight: 48,
+    padding: "12px 26px",
+    fontFamily: fredoka,
+    fontWeight: 600,
+    fontSize: 16,
+    color: tone === "violet" ? "#FFFFFF" : C.ink,
+    cursor: isDisabled ? "default" : "pointer",
+    opacity: isDisabled ? 0.65 : 1,
+    border: "none",
+    textDecoration: "none",
+    whiteSpace: "nowrap",
+  };
+  if (href) {
+    return (
+      <NextLink href={href} className="clay-btn" style={style}>
+        {children}
+      </NextLink>
+    );
+  }
+  return (
+    <button type="button" className="clay-btn" style={style} onClick={onClick} disabled={isDisabled}>
+      {children}
+    </button>
+  );
+}
+
+// section heading with a little clay blob, so the form feels like one family
+function SectionTitle({ blob, children, hint }: { blob: string; children: ReactNode; hint?: string }) {
+  return (
+    <div>
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden
+          style={{
+            width: 20,
+            height: 20,
+            borderRadius: "50% 46% 52% 48% / 48% 52% 46% 54%",
+            background: blob,
+            boxShadow:
+              "inset 3px 3px 5px rgba(255,255,255,0.7), inset -3px -3px 5px rgba(43,33,69,0.1), 3px 4px 7px rgba(90,70,180,0.16)",
+          }}
+        />
+        <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 22 }}>{children}</h2>
+      </div>
+      {hint && (
+        <p style={{ fontSize: 13.5, color: C.muted, marginTop: 6, lineHeight: 1.5 }}>{hint}</p>
+      )}
+    </div>
+  );
 }
 
 export default function ProfilePage() {
@@ -144,181 +251,226 @@ export default function ProfilePage() {
   if (!profile) return <Loading />;
 
   return (
-    <div>
-      <PageHeader
-        title="My Profile"
-        subtitle="This is what companies see when you apply. Complete it once, and every drive checks itself against you."
-        action={
-          <Button
-            label={busy ? "Saving…" : "Save profile"}
-            variant="primary"
-            isLoading={busy}
-            onClick={save}
-          />
+    <div style={{ color: C.ink }}>
+      <style>{`
+        .clay-pop { animation: clayPop .6s ${SPRING} both; }
+        .clay-pop-1 { animation-delay: .06s; }
+        .clay-pop-2 { animation-delay: .12s; }
+        .clay-pop-3 { animation-delay: .18s; }
+        @keyframes clayPop {
+          from { opacity: 0; transform: scale(.96) translateY(8px); }
+          to { opacity: 1; transform: scale(1) translateY(0); }
         }
-      />
+        .clay-btn { transition: transform .18s ${SPRING}, box-shadow .18s ease; }
+        .clay-btn:hover { transform: translateY(-2px) scale(1.02); }
+        .clay-btn:active {
+          transform: scale(.96);
+          box-shadow: inset 8px 8px 14px rgba(255,255,255,.35), inset -8px -8px 14px rgba(0,0,0,.2), 4px 6px 10px rgba(90,70,180,.2) !important;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .clay-pop { animation: none !important; }
+          .clay-btn { transition: none !important; }
+        }
+      `}</style>
 
-      <div className="-mt-2 mb-6">
-        <Link href="/student/resumes" as={NextLink} weight="semibold">
+      {/* page header in clay type, save stays one puffy tap away */}
+      <header className="clay-pop flex flex-wrap items-start justify-between gap-4" style={{ marginBottom: 20 }}>
+        <div>
+          <h1 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 34, lineHeight: 1.15 }}>
+            My Profile
+          </h1>
+          <p style={{ fontSize: 15, color: C.muted, marginTop: 6, lineHeight: 1.55 }}>
+            This is what companies see when you apply. Complete it once, and every drive checks itself against you.
+          </p>
+        </div>
+        <PuffyButton isDisabled={busy} onClick={save}>
+          {busy ? "Saving…" : "Save profile"}
+        </PuffyButton>
+      </header>
+
+      <div className="clay-pop clay-pop-1" style={{ marginBottom: 24 }}>
+        <PuffyButton href="/student/resumes" tone="soft">
           My resumes →
-        </Link>
+        </PuffyButton>
       </div>
 
       {profile.missing_fields.length > 0 && (
-        <div className="mb-4">
-          <Card padding={4} variant="yellow">
-            <Text weight="semibold" display="block">
+        <section
+          className="clay-pop clay-pop-1"
+          style={{ ...clay(C.butterTint, 32), padding: "22px 26px", marginBottom: 20 }}
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            <span
+              style={{
+                ...claySmall(C.butter),
+                padding: "6px 13px",
+                fontSize: 12.5,
+                fontWeight: 700,
+                color: "#6B4E00",
+                whiteSpace: "nowrap",
+              }}
+            >
               Still missing
-            </Text>
-            <Text type="supporting" color="secondary" display="block">
+            </span>
+            <p style={{ fontSize: 14, color: C.muted, lineHeight: 1.55 }}>
               {profile.missing_fields.join(", ").replaceAll("_", " ")} — drives
               check these for eligibility
-            </Text>
-          </Card>
-        </div>
+            </p>
+          </div>
+        </section>
       )}
 
-      <div className="mb-4">
-        <Card padding={4}>
-          <Heading level={2}>Basic details</Heading>
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            <TextInput label="Full name" value={profile.full_name} isDisabled />
-            <TextInput label="Email" value={profile.email} isDisabled />
-            <TextInput
-              label="Roll number"
-              value={form.roll_number}
-              onChange={(v) => set("roll_number", v)}
-              placeholder="e.g. 21CSE045"
-            />
-            <TextInput
-              label="Phone"
-              type="tel"
-              value={form.phone}
-              onChange={(v) => set("phone", v)}
-              placeholder="9876543210"
-            />
-            <Selector
-              label="Department"
-              placeholder="Select department"
-              value={form.department_id || undefined}
-              onChange={(v) => set("department_id", v ?? "")}
-              options={departments.map((d) => ({
-                value: d.id,
-                label: `${d.code} — ${d.name}`,
-              }))}
-            />
-            <Selector
-              label="Batch"
-              placeholder="Select batch"
-              value={form.batch_id || undefined}
-              onChange={(v) => set("batch_id", v ?? "")}
-              options={batches.map((b) => ({ value: b.id, label: b.name }))}
-            />
-            <TextInput
-              label="Section"
-              value={form.section}
-              onChange={(v) => set("section", v)}
-              placeholder="A"
-            />
-            <Selector
-              label="Gender"
-              placeholder="Select"
-              value={form.gender || undefined}
-              onChange={(v) => set("gender", v ?? "")}
-              options={[
-                { value: "MALE", label: "Male" },
-                { value: "FEMALE", label: "Female" },
-                { value: "OTHER", label: "Other" },
-              ]}
-            />
-            <TextInput
-              label="Current semester"
-              inputMode="numeric"
-              value={form.current_semester}
-              onChange={(v) => set("current_semester", v)}
-            />
-          </div>
-        </Card>
-      </div>
+      {/* basic details on a white clay panel */}
+      <section className="clay-pop clay-pop-1" style={{ ...clay(C.white, 32), padding: "26px 28px", marginBottom: 20 }}>
+        <SectionTitle blob={C.lavender}>Basic details</SectionTitle>
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          <TextInput label="Full name" value={profile.full_name} isDisabled />
+          <TextInput label="Email" value={profile.email} isDisabled />
+          <TextInput
+            label="Roll number"
+            value={form.roll_number}
+            onChange={(v) => set("roll_number", v)}
+            placeholder="e.g. 21CSE045"
+          />
+          <TextInput
+            label="Phone"
+            type="tel"
+            value={form.phone}
+            onChange={(v) => set("phone", v)}
+            placeholder="9876543210"
+          />
+          <Selector
+            label="Department"
+            placeholder="Select department"
+            value={form.department_id || undefined}
+            onChange={(v) => set("department_id", v ?? "")}
+            options={departments.map((d) => ({
+              value: d.id,
+              label: `${d.code} — ${d.name}`,
+            }))}
+          />
+          <Selector
+            label="Batch"
+            placeholder="Select batch"
+            value={form.batch_id || undefined}
+            onChange={(v) => set("batch_id", v ?? "")}
+            options={batches.map((b) => ({ value: b.id, label: b.name }))}
+          />
+          <TextInput
+            label="Section"
+            value={form.section}
+            onChange={(v) => set("section", v)}
+            placeholder="A"
+          />
+          <Selector
+            label="Gender"
+            placeholder="Select"
+            value={form.gender || undefined}
+            onChange={(v) => set("gender", v ?? "")}
+            options={[
+              { value: "MALE", label: "Male" },
+              { value: "FEMALE", label: "Female" },
+              { value: "OTHER", label: "Other" },
+            ]}
+          />
+          <TextInput
+            label="Current semester"
+            inputMode="numeric"
+            value={form.current_semester}
+            onChange={(v) => set("current_semester", v)}
+          />
+        </div>
+      </section>
 
-      <div className="mb-4">
-        <Card padding={4}>
-          <Heading level={2}>Academics</Heading>
-          <Text type="supporting" color="secondary" display="block">
-            Eligibility checks use these numbers
-          </Text>
-          <div className="mt-4 grid gap-4 md:grid-cols-3">
-            <TextInput
-              label="CGPA"
-              inputMode="decimal"
-              value={form.cgpa}
-              onChange={(v) => set("cgpa", v)}
-              placeholder="8.40"
-            />
-            <TextInput
-              label="Active backlogs"
-              inputMode="numeric"
-              value={form.active_backlogs}
-              onChange={(v) => set("active_backlogs", v)}
-              placeholder="0"
-            />
-            <TextInput
-              label="Gap years"
-              inputMode="numeric"
-              value={form.gap_years}
-              onChange={(v) => set("gap_years", v)}
-              placeholder="0"
-            />
-            <TextInput
-              label="10th percent"
-              inputMode="decimal"
-              value={form.tenth_percent}
-              onChange={(v) => set("tenth_percent", v)}
-              placeholder="90"
-            />
-            <TextInput
-              label="12th percent"
-              inputMode="decimal"
-              value={form.twelfth_percent}
-              onChange={(v) => set("twelfth_percent", v)}
-              placeholder="85"
-            />
-            <TextInput
-              label="Diploma percent (lateral entry)"
-              inputMode="decimal"
-              value={form.diploma_percent}
-              onChange={(v) => set("diploma_percent", v)}
-              placeholder="Optional"
-            />
-          </div>
-        </Card>
-      </div>
+      {/* academics on a mint-tinted clay panel */}
+      <section className="clay-pop clay-pop-2" style={{ ...clay(C.mintTint, 32), padding: "26px 28px", marginBottom: 20 }}>
+        <SectionTitle blob={C.mint} hint="Eligibility checks use these numbers">
+          Academics
+        </SectionTitle>
+        <div className="mt-5 grid gap-4 md:grid-cols-3">
+          <TextInput
+            label="CGPA"
+            inputMode="decimal"
+            value={form.cgpa}
+            onChange={(v) => set("cgpa", v)}
+            placeholder="8.40"
+          />
+          <TextInput
+            label="Active backlogs"
+            inputMode="numeric"
+            value={form.active_backlogs}
+            onChange={(v) => set("active_backlogs", v)}
+            placeholder="0"
+          />
+          <TextInput
+            label="Gap years"
+            inputMode="numeric"
+            value={form.gap_years}
+            onChange={(v) => set("gap_years", v)}
+            placeholder="0"
+          />
+          <TextInput
+            label="10th percent"
+            inputMode="decimal"
+            value={form.tenth_percent}
+            onChange={(v) => set("tenth_percent", v)}
+            placeholder="90"
+          />
+          <TextInput
+            label="12th percent"
+            inputMode="decimal"
+            value={form.twelfth_percent}
+            onChange={(v) => set("twelfth_percent", v)}
+            placeholder="85"
+          />
+          <TextInput
+            label="Diploma percent (lateral entry)"
+            inputMode="decimal"
+            value={form.diploma_percent}
+            onChange={(v) => set("diploma_percent", v)}
+            placeholder="Optional"
+          />
+        </div>
+      </section>
 
-      <div className="mb-4">
-        <Card padding={4}>
-          <Heading level={2}>Skills</Heading>
-          <Text type="supporting" color="secondary" display="block">
-            Pick the skills you have — drives show your match
-          </Text>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {allSkills.map((s) => {
-              const selected = selectedSkills.includes(s.id);
-              return (
-                <Button
-                  key={s.id}
-                  label={s.name}
-                  variant={selected ? "primary" : "ghost"}
-                  onClick={() => toggleSkill(s.id)}
-                />
-              );
-            })}
-          </div>
-        </Card>
-      </div>
+      {/* skills as puffy toggle pills */}
+      <section className="clay-pop clay-pop-2" style={{ ...clay(C.white, 32), padding: "26px 28px", marginBottom: 20 }}>
+        <SectionTitle blob={C.peach} hint="Pick the skills you have — drives show your match">
+          Skills
+        </SectionTitle>
+        <div className="mt-5 flex flex-wrap gap-2.5">
+          {allSkills.map((s) => {
+            const selected = selectedSkills.includes(s.id);
+            return (
+              <button
+                key={s.id}
+                type="button"
+                className="clay-btn"
+                aria-pressed={selected}
+                onClick={() => toggleSkill(s.id)}
+                style={{
+                  ...(selected ? clay(C.violet, 999, true) : claySmall(C.lavenderPale)),
+                  border: "none",
+                  cursor: "pointer",
+                  padding: "10px 18px",
+                  fontFamily: fredoka,
+                  fontWeight: 600,
+                  fontSize: 14.5,
+                  color: selected ? "#FFFFFF" : C.ink,
+                }}
+              >
+                {selected ? "✓ " : ""}
+                {s.name}
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
-      <Card padding={4}>
-        <Heading level={2}>Links</Heading>
-        <div className="mt-4 grid gap-4 md:grid-cols-3">
+      {/* links on a sky-tinted clay panel */}
+      <section className="clay-pop clay-pop-3" style={{ ...clay(C.skyTint, 32), padding: "26px 28px" }}>
+        <SectionTitle blob={C.skyTint}>Links</SectionTitle>
+        <div className="mt-5 grid gap-4 md:grid-cols-3">
           <TextInput
             label="GitHub"
             type="url"
@@ -341,7 +493,7 @@ export default function ProfilePage() {
             placeholder="https://you.dev"
           />
         </div>
-      </Card>
+      </section>
     </div>
   );
 }

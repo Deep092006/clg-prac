@@ -1,16 +1,13 @@
 // ai mock interview: english-only interviewer, feedback report at the end
+// clay styled pass: soft clay chat and a clay-soft full-screen report
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { CSSProperties, ReactNode, useEffect, useRef, useState } from "react";
 import NextLink from "next/link";
 import { api, get, apiError } from "@/lib/api";
 import { Loading, PageHeader } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
 import { DriveSummary } from "@/lib/types";
-import { Badge } from "@astryxdesign/core/Badge";
-import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { Heading } from "@astryxdesign/core/Heading";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
@@ -61,11 +58,164 @@ const BAND_LABEL: Record<string, string> = {
   NEEDS_WORK: "Needs work",
 };
 
-const BAND_VARIANT: Record<string, "success" | "warning" | "error"> = {
-  STRONG: "success",
-  OKAY: "warning",
-  NEEDS_WORK: "error",
+// band chip colors stay readable on their pastel clay backgrounds
+const BAND_CHIP: Record<string, { bg: string; color: string }> = {
+  STRONG: { bg: "#9BE8C8", color: "#14532D" },
+  OKAY: { bg: "#FFE29A", color: "#6B4E00" },
+  NEEDS_WORK: { bg: "#FFB59E", color: "#7A2E14" },
 };
+
+// clay palette, same as home-clay
+const C = {
+  ink: "#2B2145",
+  muted: "#655691",
+  violet: "#6A45E8",
+  violetDeep: "#5F3FE0",
+  peach: "#FFB59E",
+  peachTint: "#FFEDE6",
+  mint: "#9BE8C8",
+  mintTint: "#E4FAF0",
+  butterTint: "#FFF6DE",
+  skyTint: "#EAF5FF",
+  lavender: "#EAE4FF",
+  lavenderPale: "#F1EDFF",
+  body: "#F3F0FF",
+  white: "#FFFFFF",
+};
+
+const fredoka = "var(--font-fredoka), sans-serif";
+const SPRING = "cubic-bezier(0.34,1.56,0.64,1)";
+
+// the clay recipe: inner highlight top-left, inner shade bottom-right, soft outer drop
+function clay(bg: string, radius = 32, deep = false): CSSProperties {
+  return {
+    background: bg,
+    borderRadius: radius,
+    boxShadow: deep
+      ? "inset 6px 6px 12px rgba(255,255,255,0.35), inset -6px -6px 12px rgba(0,0,0,0.18), 12px 16px 24px rgba(90,70,180,0.28)"
+      : "inset 6px 6px 12px rgba(255,255,255,0.7), inset -6px -6px 12px rgba(43,33,69,0.08), 12px 16px 24px rgba(90,70,180,0.18)",
+  };
+}
+
+// smaller clay recipe for chips and small pills
+function claySmall(bg: string): CSSProperties {
+  return {
+    background: bg,
+    borderRadius: 999,
+    boxShadow:
+      "inset 3px 3px 6px rgba(255,255,255,0.7), inset -3px -3px 6px rgba(43,33,69,0.08), 4px 6px 10px rgba(90,70,180,0.16)",
+  };
+}
+
+// puffy pill button: squashes when pressed, like real clay
+function PuffyButton({
+  children,
+  onClick,
+  href,
+  tone = "violet",
+  isLoading = false,
+  isDisabled = false,
+  small = false,
+}: {
+  children: ReactNode;
+  onClick?: () => void;
+  href?: string;
+  tone?: "violet" | "soft";
+  isLoading?: boolean;
+  isDisabled?: boolean;
+  small?: boolean;
+}) {
+  const disabled = isLoading || isDisabled;
+  const style: CSSProperties = {
+    ...(tone === "violet" ? clay(C.violet, 999, true) : clay(C.white, 999)),
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    minHeight: small ? 38 : 48,
+    padding: small ? "8px 18px" : "12px 26px",
+    fontFamily: fredoka,
+    fontWeight: 600,
+    fontSize: small ? 14 : 16,
+    color: tone === "violet" ? "#FFFFFF" : C.ink,
+    cursor: disabled ? "not-allowed" : "pointer",
+    border: "none",
+    textDecoration: "none",
+    whiteSpace: "nowrap",
+    opacity: disabled ? 0.55 : 1,
+  };
+  if (href) {
+    return (
+      <NextLink href={href} className="clay-btn" style={style}>
+        {children}
+      </NextLink>
+    );
+  }
+  return (
+    <button type="button" className="clay-btn" style={style} onClick={onClick} disabled={disabled}>
+      {children}
+    </button>
+  );
+}
+
+// little puffy chip for labels
+function PuffyChip({ bg, color, children }: { bg: string; color: string; children: ReactNode }) {
+  return (
+    <span
+      style={{
+        ...claySmall(bg),
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 6,
+        padding: "7px 14px",
+        fontSize: 13,
+        fontWeight: 700,
+        color,
+        whiteSpace: "nowrap",
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+// fredoka section heading inside clay panels
+function ClayHeading({ children, size = 20 }: { children: ReactNode; size?: number }) {
+  return (
+    <h3 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: size, color: C.ink }}>{children}</h3>
+  );
+}
+
+const clayStyles = `
+  .clay-pop { animation: clayPop .6s ${SPRING} both; }
+  @keyframes clayPop {
+    from { opacity: 0; transform: scale(.97) translateY(8px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .clay-btn { transition: transform .18s ${SPRING}, box-shadow .18s ease; }
+  .clay-btn:hover:not(:disabled) { transform: translateY(-2px) scale(1.02); }
+  .clay-btn:active:not(:disabled) {
+    transform: scale(.96);
+    box-shadow: inset 8px 8px 14px rgba(255,255,255,.35), inset -8px -8px 14px rgba(0,0,0,.2), 4px 6px 10px rgba(90,70,180,.2) !important;
+  }
+  .clay-answer { transition: border-color .15s ease, box-shadow .15s ease; }
+  .clay-answer:focus {
+    outline: none;
+    border-color: ${C.violet} !important;
+    box-shadow: inset 4px 4px 8px rgba(43,33,69,0.06), 0 0 0 4px rgba(106,69,232,0.18);
+  }
+  .clay-dots span { animation: clayDot 1.2s ease-in-out infinite; display: inline-block; }
+  .clay-dots span:nth-child(2) { animation-delay: .15s; }
+  .clay-dots span:nth-child(3) { animation-delay: .3s; }
+  @keyframes clayDot {
+    0%, 100% { transform: translateY(0); opacity: .45; }
+    50% { transform: translateY(-3px); opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .clay-pop, .clay-dots span { animation: none !important; }
+    .clay-btn, .clay-answer { transition: none !important; }
+  }
+`;
 
 export default function MockInterviewPage() {
   const toast = useToast();
@@ -194,94 +344,95 @@ export default function MockInterviewPage() {
     : 0;
 
   return (
-    <div>
+    <div style={{ color: C.ink }}>
+      <style>{clayStyles}</style>
       <PageHeader
         title="AI Mock Interview"
         subtitle="A real interviewer asks one question at a time in English. You get a full feedback report at the end."
       />
 
       {!interview && (
-        <div className="mb-6">
-          <Card padding={4}>
-            <Heading level={3}>Set up your mock interview</Heading>
+        <section className="clay-pop" style={{ ...clay(C.white, 36), padding: "28px 32px", marginBottom: 24 }}>
+          <ClayHeading>Set up your mock interview</ClayHeading>
 
-            <div className="mt-3 flex flex-wrap items-end gap-4">
-              <Selector
-                label="Target drive"
-                placeholder="General interview"
-                value={driveId || undefined}
-                onChange={(v) => setDriveId(v ?? "")}
-                options={drives.map((d) => ({
-                  value: d.id,
-                  label: `${d.company.name} — ${d.role_title}`,
-                }))}
-              />
+          <div className="mt-4 flex flex-wrap items-end gap-5">
+            <Selector
+              label="Target drive"
+              placeholder="General interview"
+              value={driveId || undefined}
+              onChange={(v) => setDriveId(v ?? "")}
+              options={drives.map((d) => ({
+                value: d.id,
+                label: `${d.company.name} — ${d.role_title}`,
+              }))}
+            />
 
-              <div>
-                <Text type="supporting" display="block">
-                  Round type
-                </Text>
-                <div className="mt-1 flex gap-2">
-                  {["TECHNICAL", "HR", "MIXED"].map((t) => (
-                    <Button
-                      key={t}
-                      label={t === "HR" ? "HR" : t.charAt(0) + t.slice(1).toLowerCase()}
-                      size="sm"
-                      variant={roundType === t ? "primary" : "secondary"}
-                      onClick={() => setRoundType(t)}
-                    />
-                  ))}
-                </div>
+            <div>
+              <Text type="supporting" display="block">
+                Round type
+              </Text>
+              <div className="mt-1.5 flex gap-2">
+                {["TECHNICAL", "HR", "MIXED"].map((t) => (
+                  <PuffyButton
+                    key={t}
+                    small
+                    tone={roundType === t ? "violet" : "soft"}
+                    onClick={() => setRoundType(t)}
+                  >
+                    {t === "HR" ? "HR" : t.charAt(0) + t.slice(1).toLowerCase()}
+                  </PuffyButton>
+                ))}
               </div>
-
-              <div>
-                <Text type="supporting" display="block">
-                  Questions
-                </Text>
-                <div className="mt-1 flex gap-2">
-                  {[5, 8].map((n) => (
-                    <Button
-                      key={n}
-                      label={String(n)}
-                      size="sm"
-                      variant={totalQuestions === n ? "primary" : "secondary"}
-                      onClick={() => setTotalQuestions(n)}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              <Button
-                label={busy ? "Interviewer is joining..." : "Start interview"}
-                variant="primary"
-                isLoading={busy}
-                onClick={start}
-              />
             </div>
 
-            <Text type="supporting" color="secondary" display="block">
-              Tip: answer in full sentences, like a real interview. Short answers
-              get a follow-up question.
-            </Text>
-          </Card>
-        </div>
+            <div>
+              <Text type="supporting" display="block">
+                Questions
+              </Text>
+              <div className="mt-1.5 flex gap-2">
+                {[5, 8].map((n) => (
+                  <PuffyButton
+                    key={n}
+                    small
+                    tone={totalQuestions === n ? "violet" : "soft"}
+                    onClick={() => setTotalQuestions(n)}
+                  >
+                    {String(n)}
+                  </PuffyButton>
+                ))}
+              </div>
+            </div>
+
+            <PuffyButton isLoading={busy} onClick={start}>
+              {busy ? "Interviewer is joining..." : "Start interview"}
+            </PuffyButton>
+          </div>
+
+          <p style={{ fontSize: 13.5, color: C.muted, marginTop: 16 }}>
+            Tip: answer in full sentences, like a real interview. Short answers
+            get a follow-up question.
+          </p>
+        </section>
       )}
 
       {interview && (
         <div className="space-y-4">
-          <Card padding={4} height="calc(100vh - 230px)" minHeight={480}>
+          {/* full-height clay chat panel */}
+          <section
+            className="clay-pop"
+            style={{ ...clay(C.white, 36), height: "calc(100vh - 230px)", minHeight: 480, padding: "24px 28px" }}
+          >
             <div className="flex h-full flex-col">
-              <div className="mb-3 flex flex-wrap items-center gap-3">
-                <Heading level={3}>
+              <div className="mb-4 flex flex-wrap items-center gap-3">
+                <ClayHeading>
                   {interview.roundType === "HR" ? "HR" : interview.roundType.charAt(0) + interview.roundType.slice(1).toLowerCase()} round
-                </Heading>
+                </ClayHeading>
 
                 {interview.status === "IN_PROGRESS" ? (
                   <>
-                    <Badge
-                      variant="info"
-                      label={`Question ${currentQuestion} of ${interview.totalQuestions}`}
-                    />
+                    <PuffyChip bg={C.lavender} color={C.violetDeep}>
+                      Question {currentQuestion} of {interview.totalQuestions}
+                    </PuffyChip>
                     <div className="w-40">
                       <ProgressBar
                         label="Interview progress"
@@ -292,23 +443,20 @@ export default function MockInterviewPage() {
                       />
                     </div>
                     <div className="ml-auto">
-                      <Button
-                        label="End interview"
-                        variant="ghost"
-                        isDisabled={busy}
-                        onClick={end}
-                      />
+                      <PuffyButton small tone="soft" isDisabled={busy} onClick={end}>
+                        End interview
+                      </PuffyButton>
                     </div>
                   </>
                 ) : (
                   <>
-                    <Badge variant="success" label="Completed" />
+                    <PuffyChip bg={C.mint} color="#14532D">
+                      ✓ Completed
+                    </PuffyChip>
                     <div className="ml-auto">
-                      <Button
-                        label="View feedback report"
-                        variant="primary"
-                        onClick={() => setShowReport(true)}
-                      />
+                      <PuffyButton onClick={() => setShowReport(true)}>
+                        View feedback report
+                      </PuffyButton>
                     </div>
                   </>
                 )}
@@ -322,37 +470,75 @@ export default function MockInterviewPage() {
                       m.text !==
                         "Please end the interview now and give me the feedback report based on my answers so far.",
                   )
-                  .map((m, i) => (
-                  <div
-                    key={i}
-                    className={`max-w-[85%] rounded-2xl px-4 py-2.5 ${m.role === "student" ? "ml-auto bg-neutral-900 text-white" : "bg-neutral-100"}`}
-                  >
-                    <Text
-                      type="supporting"
-                      weight="semibold"
-                      color="inherit"
-                      display="block"
-                    >
-                      {m.role === "student" ? "You" : "Interviewer"}
-                    </Text>
-                    <div className="whitespace-pre-wrap">
-                      <Text color="inherit">{m.text}</Text>
-                    </div>
-                  </div>
-                ))}
+                  .map((m, i) =>
+                    m.role === "student" ? (
+                      <div
+                        key={i}
+                        className="ml-auto max-w-[85%]"
+                        style={{
+                          ...clay(C.violet, 26, true),
+                          borderBottomRightRadius: 10,
+                          padding: "12px 16px",
+                          color: "#FFFFFF",
+                          width: "fit-content",
+                        }}
+                      >
+                        <span style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 12.5, letterSpacing: "0.04em", display: "block", opacity: 0.85 }}>
+                          YOU
+                        </span>
+                        <span className="whitespace-pre-wrap" style={{ fontSize: 14.5, lineHeight: 1.55, display: "block", marginTop: 3 }}>
+                          {m.text}
+                        </span>
+                      </div>
+                    ) : (
+                      <div
+                        key={i}
+                        className="max-w-[85%]"
+                        style={{
+                          ...clay(C.lavenderPale, 26),
+                          borderBottomLeftRadius: 10,
+                          padding: "12px 16px",
+                          color: C.ink,
+                          width: "fit-content",
+                        }}
+                      >
+                        <span style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 12.5, letterSpacing: "0.04em", display: "block", color: C.violetDeep }}>
+                          INTERVIEWER
+                        </span>
+                        <span className="whitespace-pre-wrap" style={{ fontSize: 14.5, lineHeight: 1.55, display: "block", marginTop: 3 }}>
+                          {m.text}
+                        </span>
+                      </div>
+                    ),
+                  )}
 
                 {busy && interview.status === "IN_PROGRESS" && (
-                  <Text type="supporting" color="secondary" display="block">
-                    Interviewer is thinking...
-                  </Text>
+                  <div
+                    className="max-w-[85%]"
+                    style={{
+                      ...clay(C.lavenderPale, 26),
+                      borderBottomLeftRadius: 10,
+                      padding: "12px 16px",
+                      fontSize: 14.5,
+                      color: C.muted,
+                      width: "fit-content",
+                    }}
+                  >
+                    Interviewer is thinking
+                    <span className="clay-dots" aria-hidden>
+                      <span>.</span>
+                      <span>.</span>
+                      <span>.</span>
+                    </span>
+                  </div>
                 )}
               </div>
 
               {interview.status === "IN_PROGRESS" && (
-                <div className="mt-3 flex gap-2">
+                <div className="mt-4 flex items-end gap-3">
                   {/* native textarea kept: astryx TextArea has no ctrl+enter key handler */}
                   <textarea
-                    className="flex-1 rounded-xl border border-neutral-300 px-3 py-2 text-sm"
+                    className="clay-answer flex-1"
                     rows={3}
                     placeholder="Type your answer in English..."
                     value={answer}
@@ -360,159 +546,209 @@ export default function MockInterviewPage() {
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send();
                     }}
+                    style={{
+                      borderRadius: 24,
+                      border: `2px solid ${C.lavender}`,
+                      background: C.white,
+                      padding: "12px 16px",
+                      fontSize: 14.5,
+                      lineHeight: 1.55,
+                      color: C.ink,
+                      resize: "vertical",
+                      boxShadow: "inset 4px 4px 8px rgba(43,33,69,0.05)",
+                    }}
                   />
-                  <div className="self-end">
-                    <Button
-                      label="Send answer"
-                      variant="primary"
-                      isLoading={busy}
-                      isDisabled={!answer.trim()}
-                      onClick={send}
-                    />
-                  </div>
+                  <PuffyButton isLoading={busy} isDisabled={!answer.trim()} onClick={send}>
+                    Send answer
+                  </PuffyButton>
                 </div>
               )}
             </div>
-          </Card>
+          </section>
 
           {r && showReport && (
-            <div className="fixed inset-0 z-50 overflow-y-auto bg-white">
-              <div className="mx-auto max-w-5xl space-y-4 px-4 py-6">
+            <div className="fixed inset-0 z-50 overflow-y-auto" style={{ background: C.body }}>
+              <style>{clayStyles}</style>
+              <div className="mx-auto max-w-5xl space-y-5 px-4 py-8" style={{ color: C.ink }}>
                 <div className="flex items-center gap-3">
-                  <Heading level={2}>Feedback report</Heading>
+                  <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 30 }}>Feedback report</h2>
                   <div className="ml-auto">
-                    <Button
-                      label="Back to chat"
-                      variant="ghost"
-                      onClick={() => setShowReport(false)}
-                    />
+                    <PuffyButton tone="soft" onClick={() => setShowReport(false)}>
+                      Back to chat
+                    </PuffyButton>
                   </div>
                 </div>
-              <Card padding={4}>
-                <div className="flex flex-wrap items-center gap-4">
-                  <Badge
-                    variant={BAND_VARIANT[r.overallBand] ?? "neutral"}
-                    label={BAND_LABEL[r.overallBand]}
-                  />
-                  <div className="max-w-2xl">
-                    <Text display="block">{r.summary}</Text>
-                  </div>
-                </div>
-              </Card>
 
-              <div className="grid gap-4 md:grid-cols-2">
-                <Card padding={4}>
-                  <Heading level={3}>Strengths</Heading>
-                  <ul className="mt-2 list-disc space-y-1 pl-5">
+              <section className="clay-pop" style={{ ...clay(C.white, 36), padding: "26px 30px" }}>
+                <div className="flex flex-wrap items-center gap-4">
+                  <PuffyChip
+                    bg={(BAND_CHIP[r.overallBand] ?? { bg: C.lavender }).bg}
+                    color={(BAND_CHIP[r.overallBand] ?? { color: C.violetDeep }).color}
+                  >
+                    {BAND_LABEL[r.overallBand]}
+                  </PuffyChip>
+                  <p style={{ fontSize: 15.5, lineHeight: 1.6, maxWidth: 640 }}>{r.summary}</p>
+                </div>
+              </section>
+
+              <div className="grid gap-5 md:grid-cols-2">
+                <section style={{ ...clay(C.mintTint, 36), padding: "26px 30px" }}>
+                  <ClayHeading>Strengths</ClayHeading>
+                  <ul className="mt-3 space-y-2" style={{ listStyle: "none", padding: 0 }}>
                     {r.strengths.map((s, i) => (
-                      <li key={i}>
-                        <Text>{s}</Text>
+                      <li key={i} className="flex items-start gap-2.5">
+                        <span
+                          aria-hidden
+                          style={{
+                            width: 22,
+                            height: 22,
+                            borderRadius: "50%",
+                            background: "radial-gradient(circle at 32% 26%, #C9F5E0, #5FD3A5 60%, #2FA97C)",
+                            boxShadow: "inset 3px 3px 5px rgba(255,255,255,0.45), 3px 4px 7px rgba(47,169,124,0.3)",
+                            color: "#FFFFFF",
+                            fontSize: 12,
+                            fontWeight: 700,
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            flexShrink: 0,
+                            marginTop: 1,
+                          }}
+                        >
+                          ✓
+                        </span>
+                        <span style={{ fontSize: 15, lineHeight: 1.55 }}>{s}</span>
                       </li>
                     ))}
                   </ul>
-                </Card>
+                </section>
 
-                <Card padding={4}>
-                  <Heading level={3}>Weak areas</Heading>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
+                <section style={{ ...clay(C.white, 36), padding: "26px 30px" }}>
+                  <ClayHeading>Weak areas</ClayHeading>
+                  <div className="mt-3 flex flex-wrap gap-2">
                     {r.weakAreas.map((w) => (
-                      <Badge key={w} variant="error" label={w} />
+                      <PuffyChip key={w} bg={C.peach} color="#7A2E14">
+                        {w}
+                      </PuffyChip>
                     ))}
                   </div>
 
                   {interview.suggestedResources.length > 0 && (
                     <>
-                      <div className="mt-4">
-                        <Heading level={3}>Study these next</Heading>
+                      <div style={{ marginTop: 20 }}>
+                        <ClayHeading>Study these next</ClayHeading>
                       </div>
-                      <div className="mt-2 space-y-2">
+                      <div className="mt-3 space-y-2.5">
                         {interview.suggestedResources.map((res) => (
                           <a
                             key={res.id}
                             href={res.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="block"
+                            className="clay-btn block"
+                            style={{ textDecoration: "none", color: C.ink }}
                           >
-                            <Card padding={3}>
-                              <Text weight="semibold">{res.title}</Text>
-                              <Text type="supporting" color="secondary">
-                                {" "}· for {res.forArea}
-                              </Text>
-                            </Card>
+                            <div style={{ ...clay(C.lavenderPale, 22), padding: "13px 17px" }}>
+                              <span style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 15 }}>{res.title}</span>
+                              <span style={{ fontSize: 13, color: C.muted }}> · for {res.forArea}</span>
+                            </div>
                           </a>
                         ))}
                       </div>
                     </>
                   )}
-                </Card>
+                </section>
               </div>
 
-              <Card padding={4}>
-                <Heading level={3}>Question by question</Heading>
-                <div className="mt-3 space-y-4">
+              <section style={{ ...clay(C.white, 36), padding: "26px 30px" }}>
+                <ClayHeading>Question by question</ClayHeading>
+                <div className="mt-4 space-y-4">
                   {r.perQuestion.map((q, i) => (
-                    <Card key={i} padding={3} variant="muted">
-                      <Text weight="semibold" display="block">
+                    <div key={i} style={{ ...clay(C.lavenderPale, 28), padding: "20px 22px" }}>
+                      <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 16 }}>
                         Q{i + 1}. {q.question}
-                      </Text>
-                      <Text display="block">
-                        <Text weight="semibold">You said:</Text> {q.yourAnswerSummary}
-                      </Text>
-                      <Text display="block">
-                        <Text weight="semibold">Feedback:</Text> {q.feedback}
-                      </Text>
-                      <div className="mt-2">
-                        <Card padding={3} variant="green">
-                          <Text display="block">
-                            <Text weight="semibold">Better answer:</Text> {q.betterAnswer}
-                          </Text>
-                        </Card>
+                      </p>
+                      <p style={{ fontSize: 14.5, lineHeight: 1.6, marginTop: 8 }}>
+                        <strong>You said:</strong> {q.yourAnswerSummary}
+                      </p>
+                      <p style={{ fontSize: 14.5, lineHeight: 1.6, marginTop: 4 }}>
+                        <strong>Feedback:</strong> {q.feedback}
+                      </p>
+                      <div style={{ ...clay(C.mintTint, 20), padding: "13px 16px", marginTop: 12 }}>
+                        <p style={{ fontSize: 14.5, lineHeight: 1.6, color: "#14532D" }}>
+                          <strong>Better answer:</strong> {q.betterAnswer}
+                        </p>
                       </div>
-                    </Card>
+                    </div>
                   ))}
                 </div>
-              </Card>
+              </section>
 
-              <div className="grid gap-4 md:grid-cols-2">
-                <Card padding={4}>
-                  <Heading level={3}>Communication notes</Heading>
-                  <ul className="mt-2 list-disc space-y-1 pl-5">
+              <div className="grid gap-5 md:grid-cols-2">
+                <section style={{ ...clay(C.skyTint, 36), padding: "26px 30px" }}>
+                  <ClayHeading>Communication notes</ClayHeading>
+                  <ul className="mt-3 space-y-2" style={{ listStyle: "none", padding: 0 }}>
                     {r.communicationNotes.map((n, i) => (
-                      <li key={i}>
-                        <Text>{n}</Text>
+                      <li key={i} className="flex items-start gap-2.5">
+                        <span
+                          aria-hidden
+                          style={{
+                            width: 9,
+                            height: 9,
+                            borderRadius: "50%",
+                            background: C.violet,
+                            boxShadow: "inset 2px 2px 3px rgba(255,255,255,0.5)",
+                            marginTop: 7,
+                            flexShrink: 0,
+                          }}
+                        />
+                        <span style={{ fontSize: 15, lineHeight: 1.55 }}>{n}</span>
                       </li>
                     ))}
                   </ul>
-                </Card>
+                </section>
 
-                <Card padding={4}>
-                  <Heading level={3}>Next steps</Heading>
-                  <ol className="mt-2 list-decimal space-y-1 pl-5">
+                <section style={{ ...clay(C.butterTint, 36), padding: "26px 30px" }}>
+                  <ClayHeading>Next steps</ClayHeading>
+                  <div className="mt-3 space-y-2.5">
                     {r.nextSteps.map((n, i) => (
-                      <li key={i}>
-                        <Text>{n}</Text>
-                      </li>
+                      <div key={i} className="flex items-start gap-3">
+                        <span
+                          className="flex shrink-0 items-center justify-center"
+                          style={{
+                            width: 26,
+                            height: 26,
+                            borderRadius: "50% 46% 52% 48% / 48% 52% 46% 54%",
+                            background: "radial-gradient(circle at 32% 26%, #C4B0FF, #7C5CFC 60%, #5F3FE0)",
+                            boxShadow:
+                              "inset 3px 3px 6px rgba(255,255,255,0.4), inset -3px -3px 6px rgba(0,0,0,0.16), 4px 5px 9px rgba(90,70,180,0.28)",
+                            color: "#FFFFFF",
+                            fontFamily: fredoka,
+                            fontWeight: 600,
+                            fontSize: 13,
+                          }}
+                        >
+                          {i + 1}
+                        </span>
+                        <span style={{ fontSize: 15, lineHeight: 1.55, paddingTop: 2 }}>{n}</span>
+                      </div>
                     ))}
-                  </ol>
+                  </div>
 
-                  <div className="mt-4 flex gap-2">
-                    <Button
-                      label="New mock interview"
-                      variant="primary"
+                  <div className="mt-5 flex flex-wrap gap-3">
+                    <PuffyButton
                       onClick={() => {
                         setInterview(null);
                         loadHistory();
                       }}
-                    />
-                    <Button
-                      label="Make a study plan"
-                      variant="ghost"
-                      href="/student/study-plan"
-                      as={NextLink}
-                    />
+                    >
+                      New mock interview
+                    </PuffyButton>
+                    <PuffyButton href="/student/study-plan" tone="soft">
+                      Make a study plan
+                    </PuffyButton>
                   </div>
-                </Card>
+                </section>
               </div>
               </div>
             </div>
@@ -521,22 +757,16 @@ export default function MockInterviewPage() {
       )}
 
       {history.length > 0 && (
-        <div className="mt-4">
-          <Card padding={4}>
-            <Heading level={3}>Past interviews</Heading>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {history.map((h) => (
-                <Button
-                  key={h.id}
-                  label={`${h.roundType} · ${h.totalQuestions}Q · ${h.status === "COMPLETED" && h.band ? BAND_LABEL[h.band] : "In progress"} · ${new Date(h.createdAt).toLocaleDateString("en-IN")}`}
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => openHistory(h.id)}
-                />
-              ))}
-            </div>
-          </Card>
-        </div>
+        <section style={{ ...clay(C.white, 36), padding: "24px 28px", marginTop: 20 }}>
+          <ClayHeading>Past interviews</ClayHeading>
+          <div className="mt-3 flex flex-wrap gap-2.5">
+            {history.map((h) => (
+              <PuffyButton key={h.id} small tone="soft" onClick={() => openHistory(h.id)}>
+                {`${h.roundType} · ${h.totalQuestions}Q · ${h.status === "COMPLETED" && h.band ? BAND_LABEL[h.band] : "In progress"} · ${new Date(h.createdAt).toLocaleDateString("en-IN")}`}
+              </PuffyButton>
+            ))}
+          </div>
+        </section>
       )}
     </div>
   );

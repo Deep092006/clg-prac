@@ -1,20 +1,17 @@
 // ai study plan: form generates the plan, chat refines it, tasks tick off
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { CSSProperties, useEffect, useRef, useState } from "react";
 import NextLink from "next/link";
 import { api, get, apiError } from "@/lib/api";
-import { Loading, PageHeader } from "@/components/astryx-ui";
+import { Loading } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
 import { DriveSummary } from "@/lib/types";
 import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { DateInput } from "@astryxdesign/core/DateInput";
-import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { NumberInput } from "@astryxdesign/core/NumberInput";
-import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -46,6 +43,79 @@ interface PlanView {
   };
   days: Day[];
   messages: { role: "student" | "agent"; text: string }[];
+}
+
+// clay palette, same as home and drives
+const C = {
+  ink: "#2B2145",
+  muted: "#655691",
+  violet: "#6A45E8",
+  violetDeep: "#5F3FE0",
+  peach: "#FFB59E",
+  mint: "#9BE8C8",
+  mintTint: "#E4FAF0",
+  butter: "#FFE29A",
+  butterTint: "#FFF6DE",
+  skyTint: "#EAF5FF",
+  lavender: "#EAE4FF",
+  lavenderPale: "#F1EDFF",
+  white: "#FFFFFF",
+};
+
+const fredoka = "var(--font-fredoka), sans-serif";
+const SPRING = "cubic-bezier(0.34,1.56,0.64,1)";
+
+// the clay recipe: inner highlight top-left, inner shade bottom-right, soft outer drop
+function clay(bg: string, radius = 32, deep = false): CSSProperties {
+  return {
+    background: bg,
+    borderRadius: radius,
+    boxShadow: deep
+      ? "inset 6px 6px 12px rgba(255,255,255,0.35), inset -6px -6px 12px rgba(0,0,0,0.18), 12px 16px 24px rgba(90,70,180,0.28)"
+      : "inset 6px 6px 12px rgba(255,255,255,0.7), inset -6px -6px 12px rgba(43,33,69,0.08), 12px 16px 24px rgba(90,70,180,0.18)",
+  };
+}
+
+// smaller clay recipe for chips and small pills
+function claySmall(bg: string): CSSProperties {
+  return {
+    background: bg,
+    borderRadius: 999,
+    boxShadow:
+      "inset 3px 3px 6px rgba(255,255,255,0.7), inset -3px -3px 6px rgba(43,33,69,0.08), 4px 6px 10px rgba(90,70,180,0.16)",
+  };
+}
+
+// thick puffy progress: soft track, mint fill that springs into place
+function PuffyProgress({ value, max, label }: { value: number; max: number; label: string }) {
+  const pct = max === 0 ? 0 : Math.min(100, Math.round((value / max) * 100));
+  return (
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuenow={value}
+      aria-valuemin={0}
+      aria-valuemax={max}
+      style={{
+        height: 18,
+        borderRadius: 999,
+        background: C.lavenderPale,
+        boxShadow: "inset 3px 3px 6px rgba(43,33,69,0.12), inset -3px -3px 6px rgba(255,255,255,0.8)",
+        overflow: "hidden",
+      }}
+    >
+      <div
+        className="clay-fill"
+        style={{
+          height: "100%",
+          width: `${pct}%`,
+          borderRadius: 999,
+          background: "linear-gradient(180deg, #7FE3B8, #2FA97C)",
+          boxShadow: "inset 3px 3px 6px rgba(255,255,255,0.5), inset -3px -3px 6px rgba(0,0,0,0.14)",
+        }}
+      />
+    </div>
+  );
 }
 
 // agent writes **bold** sometimes; show it as bold, not raw stars
@@ -149,164 +219,285 @@ export default function StudyPlanPage() {
     view?.days.reduce((n, d) => n + d.tasks.filter((t) => t.done).length, 0) ?? 0;
 
   return (
-    <div>
-      <PageHeader
-        title="AI Study Plan"
-        subtitle="Your days, planned around your gaps and deadlines. Tell the chat what to change — like 'make Day 4 lighter'."
-      />
+    <div style={{ color: C.ink }}>
+      <style>{`
+        .clay-pop { animation: clayPop .6s ${SPRING} both; }
+        .clay-pop-1 { animation-delay: .06s; }
+        .clay-pop-2 { animation-delay: .12s; }
+        @keyframes clayPop {
+          from { opacity: 0; transform: scale(.96) translateY(8px); }
+          to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .clay-row { transition: transform .2s ${SPRING}; }
+        .clay-row:hover { transform: translateY(-2px); }
+        .clay-fill { transition: width .8s ${SPRING}; }
+        @media (prefers-reduced-motion: reduce) {
+          .clay-pop { animation: none !important; }
+          .clay-row, .clay-fill { transition: none !important; }
+        }
+      `}</style>
 
-      <div className="mb-6">
-        <Card padding={4}>
-          <Heading level={3}>
-            {view ? "Naya plan banao (purana archive ho jayega)" : "Apna plan banao"}
-          </Heading>
+      {/* page header in clay type */}
+      <header className="clay-pop" style={{ marginBottom: 24 }}>
+        <h1 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 34, lineHeight: 1.15 }}>
+          AI Study Plan
+        </h1>
+        <p style={{ fontSize: 15, color: C.muted, marginTop: 6, lineHeight: 1.55 }}>
+          Your days, planned around your gaps and deadlines. Tell the chat what to change — like &apos;make Day 4 lighter&apos;.
+        </p>
+      </header>
 
-          <div className="mt-3 flex flex-wrap items-end gap-3">
-            <Selector
-              label="Target"
-              placeholder="General placement prep"
-              value={driveId || undefined}
-              onChange={(v) => setDriveId(v ?? "")}
-              options={drives.map((d) => ({
-                value: d.id,
-                label: `${d.company.name} — ${d.role_title}`,
-              }))}
-            />
+      {/* generate form on a white clay panel */}
+      <section className="clay-pop clay-pop-1" style={{ ...clay(C.white, 32), padding: "26px 28px", marginBottom: 24 }}>
+        <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 21 }}>
+          {view ? "Naya plan banao (purana archive ho jayega)" : "Apna plan banao"}
+        </h2>
 
-            <NumberInput
-              label="Hours / day"
-              value={hours}
-              min={1}
-              max={10}
-              width={96}
-              onChange={(v) => setHours(v)}
-            />
+        <div className="mt-4 flex flex-wrap items-end gap-3">
+          <Selector
+            label="Target"
+            placeholder="General placement prep"
+            value={driveId || undefined}
+            onChange={(v) => setDriveId(v ?? "")}
+            options={drives.map((d) => ({
+              value: d.id,
+              label: `${d.company.name} — ${d.role_title}`,
+            }))}
+          />
 
-            <NumberInput
-              label="Days"
-              value={days}
-              min={3}
-              max={60}
-              width={96}
-              onChange={(v) => setDays(v)}
-            />
+          <NumberInput
+            label="Hours / day"
+            value={hours}
+            min={1}
+            max={10}
+            width={96}
+            onChange={(v) => setHours(v)}
+          />
 
-            <DateInput
-              label="Start date"
-              value={
-                startDate as `${number}${number}${number}${number}-${number}${number}-${number}${number}`
-              }
-              onChange={(v) => {
-                if (v) setStartDate(v);
-              }}
-            />
+          <NumberInput
+            label="Days"
+            value={days}
+            min={3}
+            max={60}
+            width={96}
+            onChange={(v) => setDays(v)}
+          />
 
-            <Button
-              label={generating ? "Plan ban raha hai..." : "Generate plan"}
-              variant="primary"
-              isLoading={generating}
-              onClick={generate}
-            />
-          </div>
+          <DateInput
+            label="Start date"
+            value={
+              startDate as `${number}${number}${number}${number}-${number}${number}-${number}${number}`
+            }
+            onChange={(v) => {
+              if (v) setStartDate(v);
+            }}
+          />
 
-          <Text type="supporting" color="secondary" display="block">
-            Plan tumhari skill gaps, drive deadline aur Prepare library ke asli
-            resources dekh kar banta hai. Thoda time lag sakta hai.
-          </Text>
-        </Card>
-      </div>
+          <Button
+            label={generating ? "Plan ban raha hai..." : "Generate plan"}
+            variant="primary"
+            isLoading={generating}
+            onClick={generate}
+          />
+        </div>
+
+        <p style={{ fontSize: 13.5, color: C.muted, marginTop: 14, lineHeight: 1.55 }}>
+          Plan tumhari skill gaps, drive deadline aur Prepare library ke asli
+          resources dekh kar banta hai. Thoda time lag sakta hai.
+        </p>
+      </section>
 
       {view && (
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid gap-5 lg:grid-cols-3">
           <div className="lg:col-span-2">
-            <div className="mb-4">
-              <Card padding={4}>
-                <Text weight="semibold" display="block">
+            {/* plan summary: mint clay panel with puffy progress */}
+            <section className="clay-pop clay-pop-2" style={{ ...clay(C.mintTint, 32), padding: "24px 28px", marginBottom: 20 }}>
+              <div className="flex flex-wrap items-center gap-3">
+                <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 20 }}>
                   {view.plan.title}
-                </Text>
-                <Text type="supporting" color="secondary" display="block">
+                </p>
+                <span
+                  className="ml-auto"
+                  style={{
+                    ...claySmall(C.mint),
+                    padding: "6px 14px",
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    color: "#14532D",
+                    whiteSpace: "nowrap",
+                  }}
+                >
                   {doneTasks} of {totalTasks} tasks done
-                </Text>
-                <div className="mt-2">
-                  <ProgressBar
-                    label="Tasks done"
-                    isLabelHidden
-                    value={doneTasks}
-                    max={totalTasks || 1}
-                    variant="success"
-                  />
-                </div>
-              </Card>
-            </div>
+                </span>
+              </div>
+              <div style={{ marginTop: 14 }}>
+                <PuffyProgress value={doneTasks} max={totalTasks || 1} label="Tasks done" />
+              </div>
+            </section>
 
-            <div className="space-y-3">
-              {view.days.map((d) => (
-                <Card key={d.id} padding={4}>
-                  <Text weight="semibold" display="block">
-                    Day {d.dayNumber} · {d.date}
-                  </Text>
-                  <Text type="supporting" color="secondary" display="block">
-                    {d.focus}
-                  </Text>
-
-                  <div className="mt-3 space-y-2">
-                    {d.tasks.map((t) => (
-                      <div key={t.id} className="flex items-start gap-2">
-                        <CheckboxInput
-                          label={t.title}
-                          isLabelHidden
-                          value={t.done}
-                          onChange={() => toggleTask(t)}
-                        />
-                        <Text
-                          color={t.done ? "secondary" : "primary"}
-                          hasStrikethrough={t.done}
-                        >
-                          {t.title} · {t.minutes} min
-                          {t.resource && (
-                            <>
-                              {" — "}
-                              <Link
-                                href={t.resource.url}
-                                isExternalLink
-                                weight="semibold"
-                              >
-                                {t.resource.title} ↗
-                              </Link>
-                            </>
-                          )}
-                        </Text>
+            {/* day tiles: puffy blob number, soft task rows */}
+            <div className="space-y-5">
+              {view.days.map((d) => {
+                const dayDone = d.tasks.filter((t) => t.done).length;
+                const allDone = d.tasks.length > 0 && dayDone === d.tasks.length;
+                return (
+                  <section key={d.id} className="clay-pop" style={{ ...clay(C.white, 32), padding: "24px 28px" }}>
+                    <div className="flex items-start gap-4">
+                      <span
+                        className="flex shrink-0 items-center justify-center"
+                        style={{
+                          width: 54,
+                          height: 54,
+                          borderRadius: "50% 46% 52% 48% / 48% 52% 46% 54%",
+                          background: allDone
+                            ? "radial-gradient(circle at 32% 26%, #C9F5E0, #5FD3A5 60%, #2FA97C)"
+                            : "radial-gradient(circle at 32% 26%, #C4B0FF, #7C5CFC 60%, #5F3FE0)",
+                          boxShadow:
+                            "inset 6px 6px 10px rgba(255,255,255,0.4), inset -6px -6px 10px rgba(0,0,0,0.18), 8px 11px 16px rgba(90,70,180,0.3)",
+                          color: "#FFFFFF",
+                          fontFamily: fredoka,
+                          fontWeight: 600,
+                          fontSize: 20,
+                        }}
+                      >
+                        {allDone ? "✓" : d.dayNumber}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 19 }}>
+                          Day {d.dayNumber} · {d.date}
+                        </p>
+                        <p style={{ fontSize: 14, color: C.muted, marginTop: 3, lineHeight: 1.5 }}>
+                          {d.focus}
+                        </p>
                       </div>
-                    ))}
-                  </div>
-                </Card>
-              ))}
+                      <span
+                        style={{
+                          ...claySmall(allDone ? C.mint : C.butter),
+                          padding: "6px 13px",
+                          fontSize: 12.5,
+                          fontWeight: 700,
+                          color: allDone ? "#14532D" : "#6B4E00",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {dayDone}/{d.tasks.length}
+                      </span>
+                    </div>
+
+                    <div className="mt-4 space-y-2.5">
+                      {d.tasks.map((t) => (
+                        <div
+                          key={t.id}
+                          className="clay-row flex items-start gap-3"
+                          style={{
+                            ...clay(t.done ? C.mintTint : C.lavenderPale, 20),
+                            padding: "13px 16px",
+                          }}
+                        >
+                          <CheckboxInput
+                            label={t.title}
+                            isLabelHidden
+                            value={t.done}
+                            onChange={() => toggleTask(t)}
+                          />
+                          <div className="min-w-0 flex-1">
+                            <Text
+                              color={t.done ? "secondary" : "primary"}
+                              hasStrikethrough={t.done}
+                            >
+                              {t.title}
+                              {t.resource && (
+                                <>
+                                  {" — "}
+                                  <Link
+                                    href={t.resource.url}
+                                    isExternalLink
+                                    weight="semibold"
+                                  >
+                                    {t.resource.title} ↗
+                                  </Link>
+                                </>
+                              )}
+                            </Text>
+                          </div>
+                          <span
+                            style={{
+                              ...claySmall(C.butter),
+                              padding: "4px 11px",
+                              fontSize: 12,
+                              fontWeight: 700,
+                              color: "#6B4E00",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {t.minutes} min
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                );
+              })}
             </div>
           </div>
 
+          {/* refine chat: clay panel, puffy bubbles */}
           <div className="lg:sticky lg:top-4">
-            <Card padding={0} height="70vh">
+            <section
+              className="clay-pop clay-pop-2"
+              style={{ ...clay(C.white, 32), height: "70vh", overflow: "hidden" }}
+            >
               <div className="flex h-full flex-col">
-                <div className="border-b border-neutral-200 px-4 py-3">
-                  <Text weight="semibold">Plan refine karo</Text>
+                <div style={{ padding: "18px 20px 12px" }}>
+                  <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 18 }}>
+                    Plan refine karo
+                  </p>
+                  <p style={{ fontSize: 12.5, color: C.muted, marginTop: 2 }}>
+                    Bol do kya badalna hai, plan khud adjust ho jayega.
+                  </p>
                 </div>
 
-                <div className="flex-1 space-y-3 overflow-y-auto p-4">
+                <div className="flex-1 space-y-3 overflow-y-auto" style={{ padding: "6px 18px 14px" }}>
                   {view.messages.map((m, i) => (
                     <div
                       key={i}
-                      className={`max-w-[90%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm ${
+                      style={
                         m.role === "student"
-                          ? "ml-auto bg-neutral-900 text-white"
-                          : "bg-neutral-100 text-neutral-800"
-                      }`}
+                          ? {
+                              ...clay(C.violet, 24, true),
+                              maxWidth: "90%",
+                              marginLeft: "auto",
+                              padding: "11px 15px",
+                              fontSize: 14,
+                              lineHeight: 1.5,
+                              color: "#FFFFFF",
+                              whiteSpace: "pre-wrap",
+                            }
+                          : {
+                              ...clay(C.lavenderPale, 24),
+                              maxWidth: "90%",
+                              padding: "11px 15px",
+                              fontSize: 14,
+                              lineHeight: 1.5,
+                              color: C.ink,
+                              whiteSpace: "pre-wrap",
+                            }
+                      }
                     >
                       {renderChatText(m.text)}
                     </div>
                   ))}
 
                   {sending && (
-                    <div className="max-w-[90%] rounded-2xl bg-neutral-100 px-3.5 py-2.5 text-sm text-neutral-500">
+                    <div
+                      style={{
+                        ...clay(C.butterTint, 24),
+                        maxWidth: "90%",
+                        padding: "11px 15px",
+                        fontSize: 14,
+                        color: C.muted,
+                      }}
+                    >
                       Agent plan adjust kar raha hai...
                     </div>
                   )}
@@ -314,7 +505,7 @@ export default function StudyPlanPage() {
                   <div ref={chatEnd} />
                 </div>
 
-                <div className="flex gap-2 border-t border-neutral-200 p-3">
+                <div className="flex gap-2" style={{ padding: "12px 14px 16px" }}>
                   <div className="min-w-0 flex-1">
                     <TextInput
                       label="Refine message"
@@ -333,19 +524,21 @@ export default function StudyPlanPage() {
                   />
                 </div>
               </div>
-            </Card>
+            </section>
           </div>
         </div>
       )}
 
       {!view && (
-        <Text type="supporting" color="secondary" display="block">
-          Abhi koi plan nahi hai. Upar form bharo aur Generate dabao — ya{" "}
-          <Link href="/student/prepare" as={NextLink} weight="semibold">
-            Prepare library
-          </Link>{" "}
-          se khud resources chun kar shuru karo.
-        </Text>
+        <section className="clay-pop" style={{ ...clay(C.lavenderPale, 32), padding: "24px 28px" }}>
+          <p style={{ fontSize: 14.5, color: C.muted, lineHeight: 1.6 }}>
+            Abhi koi plan nahi hai. Upar form bharo aur Generate dabao — ya{" "}
+            <Link href="/student/prepare" as={NextLink} weight="semibold">
+              Prepare library
+            </Link>{" "}
+            se khud resources chun kar shuru karo.
+          </p>
+        </section>
       )}
     </div>
   );
