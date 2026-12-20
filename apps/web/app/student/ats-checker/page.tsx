@@ -17,8 +17,10 @@ interface Report {
   report: {
     roleTitle: string;
     companyName: string;
+    targetLabel?: string;
+    aiStatus?: string;
     components: {
-      skills: { points: number; max: number; matched: string[]; missing: string[] };
+      skills: { points: number; max: number; matched: string[]; missing: string[]; note?: string };
       sections: { points: number; max: number; found: string[]; missing: string[] };
       quantified: { points: number; max: number; withNumbers: number; totalBullets: number };
       contact: { points: number; max: number; checks: { label: string; ok: boolean }[] };
@@ -30,7 +32,7 @@ interface Report {
       weakBullets: { original: string; better: string; why: string }[];
       missingKeywords: string[];
       roleFitNotes: string[];
-    };
+    } | null;
   };
 }
 
@@ -190,7 +192,12 @@ export default function AtsCheckerPage() {
       });
       setSelected(res.data.data);
       load();
-      toast("ATS report ready");
+
+      if (res.data.data.report.aiStatus === "BUSY") {
+        toast("Score ready — AI analysis busy hai, ek minute baad dobara try karo");
+      } else {
+        toast("ATS report ready");
+      }
     } catch (err) {
       toast(apiError(err), "error");
     } finally {
@@ -245,7 +252,7 @@ export default function AtsCheckerPage() {
         </Link>
       </div>
 
-      {selected && c && a ? (
+      {selected && c ? (
         <div className="space-y-4">
           <div className="card flex flex-wrap items-center gap-5">
             <ScoreRing score={selected.score} band={selected.band} />
@@ -256,12 +263,16 @@ export default function AtsCheckerPage() {
                   {BAND_LABEL[selected.band]}
                 </span>
                 <p className="text-sm text-muted">
-                  {selected.report.companyName
-                    ? `${selected.report.companyName} — ${selected.report.roleTitle}`
-                    : selected.report.roleTitle}
+                  {selected.report.targetLabel ??
+                    (selected.report.companyName
+                      ? `${selected.report.companyName} — ${selected.report.roleTitle}`
+                      : selected.report.roleTitle)}
                 </p>
               </div>
-              <p className="mt-2 max-w-xl text-sm">{a.verdict}</p>
+              <p className="mt-2 max-w-xl text-sm">
+                {a?.verdict ??
+                  "Instant report ready hai. AI deep analysis ke liye neeche dobara try karo."}
+              </p>
             </div>
 
             <ScoreSparkline reports={reports} />
@@ -278,6 +289,7 @@ export default function AtsCheckerPage() {
                 {c.skills.missing.map((s) => (
                   <span key={s} className="rounded-full bg-red-100 px-2 py-0.5 text-red-700">✗ {s}</span>
                 ))}
+                {c.skills.note && <span className="text-muted">{c.skills.note}</span>}
               </div>
             </ComponentBar>
 
@@ -307,6 +319,23 @@ export default function AtsCheckerPage() {
             </ComponentBar>
           </div>
 
+          {!a && (
+            <div className="card">
+              <p className="font-bold">AI deep analysis abhi busy hai</p>
+              <p className="mt-1 text-sm text-muted">
+                Score aur breakdown upar ready hai — ye bina AI ke banta hai.
+                AI wala hissa (top fixes, kamzor bullets) free-tier limit ki
+                wajah se ruk gaya. Ek minute baad dobara Run karo, poora
+                analysis mil jayega.
+              </p>
+              <button onClick={run} disabled={running} className="btn btn-primary mt-3">
+                {running ? "Check chal raha hai..." : "AI analysis dobara try karo"}
+              </button>
+            </div>
+          )}
+
+          {a && (
+          <>
           <div className="card">
             <p className="mb-2 font-bold">Top 3 fixes — pehle ye karo</p>
             <ol className="list-decimal space-y-1 pl-5 text-sm">
@@ -363,6 +392,8 @@ export default function AtsCheckerPage() {
               </p>
             </div>
           )}
+          </>
+          )}
         </div>
       ) : (
         <div className="card">
@@ -385,6 +416,7 @@ export default function AtsCheckerPage() {
               >
                 {r.score}/100 · {r.report.companyName || "General"} ·{" "}
                 {new Date(r.createdAt).toLocaleDateString("en-IN")}
+                {r.report.aiStatus === "BUSY" ? " · AI pending" : ""}
               </button>
             ))}
           </div>

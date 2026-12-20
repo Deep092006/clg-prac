@@ -68,6 +68,14 @@ export function getChatModel(): BaseChatModel {
       );
   }
 
+  if (provider === "fake" && process.env.LLM_FAKE_SCRIPT === "ats-busy") {
+
+    // model replies but never saves a report: the ai-busy path
+    return fakeModel().respond(
+      new AIMessage("I cannot analyse this resume right now."),
+    );
+  }
+
   if (provider === "fake" && process.env.LLM_FAKE_SCRIPT === "ats-checker") {
 
     return fakeModel()

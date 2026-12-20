@@ -10,13 +10,11 @@ import { z } from "zod";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { getChatModel } from "../../lib/llm.js";
 
-// the agent saves its analysis here, the controller reads it back
-export const reportBox: { current: any } = { current: null };
-
+// the controller reads the analysis from this tool call's arguments,
+// so two students checking at the same time never mix reports
 const saveReport = tool(
-  async (input: any) => {
+  async () => {
 
-    reportBox.current = input;
     return "Report saved.";
   },
   {

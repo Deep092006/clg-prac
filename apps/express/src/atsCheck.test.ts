@@ -51,6 +51,73 @@ describe("ats score math", () => {
     expect(r.score).toBeLessThan(20);
     expect(r.band).toBe("NEEDS_WORK");
   });
+
+  it("skill matching respects word boundaries and aliases", () => {
+
+    const r = scoreResume({
+      resumeText:
+        "Built web apps with JavaScript and NodeJS at my college. Used Postgres daily.",
+      targetSkills: ["Java", "C", "Node.js", "PostgreSQL", "SQL"],
+    });
+
+    // java must not match javascript, c must not match college
+    expect(r.components.skills.matched).toEqual(["Node.js", "PostgreSQL"]);
+    expect(r.components.skills.missing).toEqual(["Java", "C", "SQL"]);
+  });
+
+  it("sections need real headings, not words inside sentences", () => {
+
+    const r = scoreResume({
+      resumeText:
+        "I have experience building a project for my college profile page. My education is ongoing and skills include coding daily.",
+      targetSkills: [],
+    });
+
+    expect(r.components.sections.points).toBeLessThan(20);
+  });
+
+  it("phone needs 10 digits, dates do not count", () => {
+
+    const datesOnly = scoreResume({
+      resumeText:
+        "Roll 21CSE046 Batch 2026-2027. Applied on 2026-12-20 for internship roles in product teams.",
+      targetSkills: [],
+    });
+    expect(datesOnly.components.contact.checks[1].ok).toBe(false);
+
+    const withPhone = scoreResume({
+      resumeText: "Call me on +91 98765 43210 for internship roles.",
+      targetSkills: [],
+    });
+    expect(withPhone.components.contact.checks[1].ok).toBe(true);
+  });
+
+  it("no target skills earns no free skill points", () => {
+
+    const r = scoreResume({
+      resumeText: "Built web apps with JavaScript and React for college projects.",
+      targetSkills: [],
+    });
+
+    expect(r.components.skills.points).toBe(0);
+    expect(r.components.skills.note).toContain("No target skills");
+  });
+
+  it("education lines are not counted as bullets", () => {
+
+    const r = scoreResume({
+      resumeText: [
+        "PROJECTS",
+        "Built a placement platform for 200 students with Express APIs.",
+        "EDUCATION",
+        "Demo College, CSE, Batch 2026, CGPA 8.4 with strong record.",
+      ].join("\n"),
+      targetSkills: [],
+    });
+
+    expect(r.components.quantified.totalBullets).toBe(1);
+    expect(r.components.quantified.withNumbers).toBe(1);
+  });
 });
 
 describe("ats checker api", () => {
@@ -76,6 +143,7 @@ describe("ats checker api", () => {
     expect(res.status).toBe(201);
     reportId = res.body.data.id;
     expect(res.body.data.score).toBeGreaterThan(0);
+    expect(res.body.data.report.aiStatus).toBe("DONE");
     expect(res.body.data.report.analysis.topFixes.length).toBe(3);
     expect(res.body.data.report.analysis.weakBullets[0].better).toContain("[add number]");
     expect(res.body.data.report.components.skills.max).toBe(40);

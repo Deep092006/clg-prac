@@ -12,7 +12,7 @@ import {
 } from "../../db/schema/index.js";
 import { AppError } from "../../middleware/error.js";
 import { scoreResume } from "./score.js";
-import { getAtsAgent, reportBox } from "./agent.js";
+import { getAtsAgent } from "./agent.js";
 import type { AuthRequest } from "../../middleware/auth.js";
 
 async function getActiveResume(studentId: string) {
@@ -24,11 +24,20 @@ async function getActiveResume(studentId: string) {
       and(eq(resumes.studentId, studentId), eq(resumes.isActive, true)),
     );
 
-  if (rows.length === 0 || !rows[0].parsedText) {
+  if (rows.length === 0) {
     throw new AppError(
       400,
       "NO_RESUME",
       "Upload a resume or build one with the Resume Builder first",
+    );
+  }
+
+  // a scanned or image-only pdf has no readable text
+  if (!rows[0].parsedText || rows[0].parsedText.trim().length < 50) {
+    throw new AppError(
+      400,
+      "RESUME_UNREADABLE",
+      "Your resume text could not be read (scanned or image PDF?). Upload a text-based PDF or build one with the Resume Builder.",
     );
   }
 
@@ -115,8 +124,6 @@ export async function runAtsCheck(req: AuthRequest, res: any) {
   const scored = scoreResume({ resumeText, targetSkills });
 
   // ai deep analysis against the role
-  reportBox.current = null;
-
   const agent = getAtsAgent();
 
   const prompt = [
@@ -139,36 +146,44 @@ export async function runAtsCheck(req: AuthRequest, res: any) {
       messages: [{ role: "user", content: prompt }],
     });
 
+    // the analysis rides on the save_report tool call itself
+    for (const m of result?.messages ?? []) {
+
+      const call = (m.tool_calls ?? []).find(
+        (c: any) => c.name === "save_report",
+      );
+
+      if (call) {
+        analysis = call.args;
+      }
+    }
+
     const last = result?.messages?.[result.messages.length - 1];
     const lastText = typeof last?.content === "string" ? last.content : "";
 
     if (lastText.startsWith("Model call failed")) {
-      throw new Error("model failed");
+      analysis = null;
     }
-
-    analysis = reportBox.current;
   } catch {
 
-    throw new AppError(
-      503,
-      "AI_BUSY",
-      "AI is busy right now (free-tier limit). Ek minute me dobara try karo.",
-    );
+    analysis = null;
   }
 
-  if (!analysis) {
-    throw new AppError(
-      503,
-      "AI_BUSY",
-      "AI could not finish the analysis. Ek minute me dobara try karo.",
-    );
-  }
+  // ai busy must not waste the instant report: save it, mark ai pending,
+  // and let the student retry the ai part with one more run
+  const aiStatus = analysis ? "DONE" : "BUSY";
+
+  const targetLabel = driveId
+    ? `${companyName} — ${roleTitle}`
+    : "General check — your profile skills";
 
   const report = {
     roleTitle,
     companyName,
+    targetLabel,
     components: scored.components,
     analysis,
+    aiStatus,
   };
 
   const rows = await db
