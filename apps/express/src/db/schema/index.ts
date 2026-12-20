@@ -8,3 +8,5 @@ export * from "./drives.js";
 export * from "./applications.js";
 export * from "./operations.js";
 export * from "./imports.js";
+
+export * from "./resumeAgent.js";

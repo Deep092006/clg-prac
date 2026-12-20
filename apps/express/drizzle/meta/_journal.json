@@ -92,6 +92,13 @@
       "when": 1797734752668,
       "tag": "0012_heavy_black_cat",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797741927025,
+      "tag": "0013_low_spot",
+      "breakpoints": true
     }
   ]
 }
