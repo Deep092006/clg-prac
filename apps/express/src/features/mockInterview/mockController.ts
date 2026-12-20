@@ -254,12 +254,25 @@ export async function startInterview(req: AuthRequest, res: any) {
     .values({ studentId, driveId, roundType, totalQuestions })
     .returning();
 
-  const interview = await runTurn(
-    rows[0],
-    role,
-    studentId,
-    "I am ready. Please start the interview.",
-  );
+  // if the interviewer cannot start (ai busy), do not leave a junk row behind
+  let interview;
+
+  try {
+
+    interview = await runTurn(
+      rows[0],
+      role,
+      studentId,
+      "I am ready. Please start the interview.",
+    );
+  } catch (err) {
+
+    await db
+      .delete(mockInterviews)
+      .where(eq(mockInterviews.id, rows[0].id));
+
+    throw err;
+  }
 
   res.status(201).json({ data: await interviewView(interview, collegeId) });
 }

@@ -68,6 +68,12 @@ export function getChatModel(): BaseChatModel {
       );
   }
 
+  if (provider === "fake" && process.env.LLM_FAKE_SCRIPT === "mock-busy") {
+
+    // interviewer down: every model call fails like a rate limit
+    return fakeModel().alwaysThrow(new Error("429 rate limit"));
+  }
+
   if (provider === "fake" && process.env.LLM_FAKE_SCRIPT === "ats-busy") {
 
     // model replies but never saves a report: the ai-busy path

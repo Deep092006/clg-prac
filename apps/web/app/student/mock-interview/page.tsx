@@ -113,6 +113,7 @@ export default function MockInterviewPage() {
       loadHistory();
     } catch (err) {
       toast(apiError(err), "error");
+      loadHistory();
     } finally {
       setBusy(false);
     }
@@ -136,7 +137,18 @@ export default function MockInterviewPage() {
       }
     } catch (err) {
       toast(apiError(err), "error");
-      setAnswer(text);
+
+      // server is the truth: refetch, restore the text only if it never saved
+      try {
+        const fresh = await get<Interview>(`/student/mock-interview/${interview.id}`);
+        setInterview(fresh);
+        const saved = fresh.messages.some(
+          (m) => m.role === "student" && m.text === text,
+        );
+        if (!saved) setAnswer(text);
+      } catch {
+        setAnswer(text);
+      }
     } finally {
       setBusy(false);
     }
@@ -169,8 +181,9 @@ export default function MockInterviewPage() {
   if (!history) return <Loading />;
 
   const r = interview?.report;
+  // answered 0 means question 1 is on screen
   const currentQuestion = interview
-    ? Math.min(interview.answeredCount, interview.totalQuestions)
+    ? Math.min(interview.answeredCount + 1, interview.totalQuestions)
     : 0;
 
   return (
