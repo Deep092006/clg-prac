@@ -1,5 +1,5 @@
 // resume interview agent: langchain createagent core, ollama model, tools write the draft
-import { createAgent, dynamicSystemPromptMiddleware } from "langchain";
+import { createAgent, dynamicSystemPromptMiddleware, modelFallbackMiddleware } from "langchain";
 import { MemorySaver } from "@langchain/langgraph";
 import { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";
 import { Pool } from "pg";
@@ -13,6 +13,7 @@ import {
   users,
 } from "../../db/schema/index.js";
 import { getChatModel } from "../../lib/llm.js";
+import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { resumeTools } from "./tools.js";
 
 const contextSchema = z.object({
@@ -69,16 +70,31 @@ async function buildSystemPrompt(draftId: string, studentId: string) {
 // build the agent; tests pass a fake model and memory checkpointer
 export function buildResumeAgent(model: BaseChatModel, checkpointer: any) {
 
+  const middleware: any[] = [
+    dynamicSystemPromptMiddleware<AgentContext>(async (_state, runtime) =>
+      buildSystemPrompt(runtime.context.draftId, runtime.context.studentId),
+    ),
+  ];
+
+  // groq rate limit mare to gemini par gir jao, jab key ho
+  if (process.env.LLM_PROVIDER === "groq" && process.env.GEMINI_API_KEY) {
+
+    middleware.push(
+      modelFallbackMiddleware(
+        new ChatGoogleGenerativeAI({
+          model: "gemini-3.5-flash-lite",
+          apiKey: process.env.GEMINI_API_KEY,
+        }),
+      ),
+    );
+  }
+
   return createAgent({
     model,
     tools: resumeTools,
     checkpointer,
     contextSchema,
-    middleware: [
-      dynamicSystemPromptMiddleware<AgentContext>(async (_state, runtime) =>
-        buildSystemPrompt(runtime.context.draftId, runtime.context.studentId),
-      ),
-    ],
+    middleware,
   });
 }
 

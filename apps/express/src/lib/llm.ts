@@ -1,5 +1,7 @@
 // chat model: ollama everywhere, cloud or local, fake for tests
 import { ChatOllama } from "@langchain/ollama";
+import { ChatGroq } from "@langchain/groq";
+import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { fakeModel } from "langchain";
 import { AIMessage } from "@langchain/core/messages";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
@@ -30,6 +32,24 @@ export function getChatModel(): BaseChatModel {
         },
       ])
       .respond(new AIMessage("Saved your project. What skills did you use in it?"));
+  }
+
+  // groq: free tier, fast open models
+  if (provider === "groq") {
+
+    return new ChatGroq({
+      model: process.env.LLM_MODEL ?? "openai/gpt-oss-120b",
+      apiKey: process.env.GROQ_API_KEY,
+    });
+  }
+
+  // gemini: free tier from ai studio
+  if (provider === "gemini") {
+
+    return new ChatGoogleGenerativeAI({
+      model: process.env.LLM_MODEL ?? "gemini-3.5-flash-lite",
+      apiKey: process.env.GEMINI_API_KEY,
+    });
   }
 
   // ollama cloud: same chatollama, hosted endpoint plus api key header
