@@ -14,15 +14,21 @@ import {
   profileFieldVerifications,
   importJobs,
   importJobRows,
+  drives,
+  applications,
+  rounds,
+  roundResults,
 } from "../../db/schema/index.js";
 import { AppError } from "../../middleware/error.js";
 import { AuthRequest } from "../../middleware/auth.js";
 import {
   parseFileRaw,
   suggestMapping,
+  suggestRoundMapping,
   applyMapping,
   requiredStudentColumns,
 } from "../../lib/importParse.js";
+import { applyRoundResult } from "../../lib/applicationFlow.js";
 import { audit } from "../../lib/audit.js";
 import { saveFile, readFile, deleteFile } from "../../lib/storage.js";
 import { sendWelcomeEmail } from "../../lib/mailer.js";
@@ -357,8 +363,8 @@ export async function confirmStudentsImport(req: AuthRequest, res: Response) {
   const collegeId = req.user!.college_id!;
   const job = await findJob(req.params.id as string, collegeId);
 
-  if (job.type !== "STUDENTS") {
-    throw new AppError(400, "VALIDATION_ERROR", "This job is not a students import");
+  if (job.type === "ROUND_RESULTS") {
+    return confirmRoundResults(req, res, job);
   }
 
   if (job.status === "CONFIRMED") {
@@ -623,6 +629,363 @@ export async function parseStudentsFile(req: AuthRequest, res: Response) {
       missing_required: suggested.missing,
       total_rows: raw.rows.length,
       sample,
+    },
+  });
+}
+
+// load a round of this college or 404
+async function findRound(roundId: string, collegeId: string) {
+
+  if (!looksLikeUuid(roundId)) {
+    throw new AppError(404, "ROUND_NOT_FOUND", "Round not found");
+  }
+
+  const roundRows = await db
+    .select()
+    .from(rounds)
+    .innerJoin(drives, eq(rounds.driveId, drives.id))
+    .where(and(eq(rounds.id, roundId), eq(drives.collegeId, collegeId)));
+
+  if (roundRows.length === 0) {
+    throw new AppError(404, "ROUND_NOT_FOUND", "Round not found");
+  }
+
+  return roundRows[0].rounds;
+}
+
+// PASS / Passed / cleared -> PASS, FAIL / failed -> FAIL, ABSENT stays
+function normaliseResult(value: string | undefined) {
+  const text = (value ?? "").trim().toUpperCase();
+  if (text === "PASS" || text === "PASSED" || text === "CLEARED") return "PASS";
+  if (text === "FAIL" || text === "FAILED") return "FAIL";
+  if (text === "ABSENT") return "ABSENT";
+  return null;
+}
+
+// read a round results file's headers for the mapping screen
+export async function parseRoundResultsFile(req: AuthRequest, res: Response) {
+
+  await findRound(req.params.roundId as string, req.user!.college_id!);
+
+  if (!req.file) {
+    throw new AppError(400, "VALIDATION_ERROR", "Upload a CSV or XLSX file");
+  }
+
+  const fileName = req.file.originalname.toLowerCase();
+  if (!fileName.endsWith(".csv") && !fileName.endsWith(".xlsx")) {
+    throw new AppError(400, "VALIDATION_ERROR", "Only CSV or XLSX files work");
+  }
+
+  const raw = await parseFileRaw(req.file.buffer, fileName);
+  const suggested = suggestRoundMapping(raw.headers);
+
+  const sample: Record<string, string> = {};
+  raw.headers.forEach((header, index) => {
+    sample[header] = raw.rows[0]?.[index] ?? "";
+  });
+
+  res.json({
+    data: {
+      headers: raw.headers.filter(Boolean),
+      suggested_mapping: suggested.mapping,
+      missing_required: suggested.missing,
+      total_rows: raw.rows.length,
+      sample,
+    },
+  });
+}
+
+// upload round results and preview every row
+export async function previewRoundResults(req: AuthRequest, res: Response) {
+
+  const collegeId = req.user!.college_id!;
+  const round = await findRound(req.params.roundId as string, collegeId);
+
+  if (!req.file) {
+    throw new AppError(400, "VALIDATION_ERROR", "Upload a CSV or XLSX file");
+  }
+
+  const fileName = req.file.originalname.toLowerCase();
+  if (!fileName.endsWith(".csv") && !fileName.endsWith(".xlsx")) {
+    throw new AppError(400, "VALIDATION_ERROR", "Only CSV or XLSX files work");
+  }
+
+  const raw = await parseFileRaw(req.file.buffer, fileName);
+
+  let mapping: Record<string, string>;
+  if (req.body.mapping) {
+    try {
+      mapping = JSON.parse(req.body.mapping);
+    } catch {
+      throw new AppError(400, "VALIDATION_ERROR", "Column mapping looks wrong");
+    }
+  } else {
+    mapping = suggestRoundMapping(raw.headers).mapping;
+  }
+
+  if (!mapping.result || (!mapping.roll_number && !mapping.email)) {
+    throw new AppError(
+      400,
+      "VALIDATION_ERROR",
+      "Missing columns: result and roll_number (or email)",
+    );
+  }
+
+  const parsedRows = applyMapping(raw, mapping);
+
+  if (parsedRows.length === 0) {
+    throw new AppError(400, "VALIDATION_ERROR", "The file has no data rows");
+  }
+
+  // drive applications with student roll + email for matching
+  const appRows = await db
+    .select()
+    .from(applications)
+    .where(eq(applications.driveId, round.driveId));
+
+  const profileRows = await db
+    .select()
+    .from(studentProfiles)
+    .where(eq(studentProfiles.collegeId, collegeId));
+
+  const userRows = await db
+    .select()
+    .from(users)
+    .where(eq(users.collegeId, collegeId));
+
+  const existingResults = await db
+    .select()
+    .from(roundResults)
+    .where(eq(roundResults.roundId, round.id));
+
+  const rollToUser = new Map<string, string>();
+  for (const p of profileRows) {
+    if (p.rollNumber) rollToUser.set(p.rollNumber.toLowerCase(), p.userId);
+  }
+  const emailToUser = new Map<string, string>();
+  for (const u of userRows) {
+    emailToUser.set(u.email.toLowerCase(), u.id);
+  }
+  const appByStudent = new Map<string, (typeof appRows)[0]>();
+  for (const a of appRows) {
+    appByStudent.set(a.studentId, a);
+  }
+  const resultByApp = new Map<string, string>();
+  for (const r of existingResults) {
+    resultByApp.set(r.applicationId, r.result);
+  }
+
+  const jobRows = await db
+    .insert(importJobs)
+    .values({
+      collegeId,
+      type: "ROUND_RESULTS",
+      roundId: round.id,
+      fileName: req.file.originalname,
+      createdBy: req.user!.sub,
+    })
+    .returning();
+
+  const job = jobRows[0];
+
+  const seenStudents = new Set<string>();
+  const resultRows: {
+    row_number: number;
+    status: string;
+    message: string | null;
+    data: Record<string, string>;
+  }[] = [];
+
+  let rowNumber = 1;
+
+  for (const row of parsedRows) {
+    rowNumber += 1;
+
+    const problems: string[] = [];
+    let status = "VALID";
+    let message = "";
+
+    const roll = (row.roll_number ?? "").toLowerCase();
+    const email = (row.email ?? "").toLowerCase();
+
+    let studentId: string | undefined;
+    if (roll) studentId = rollToUser.get(roll);
+    if (!studentId && email) studentId = emailToUser.get(email);
+
+    if (!roll && !email) {
+      problems.push("Roll number or email is missing");
+    } else if (!studentId) {
+      problems.push("Student not found");
+    }
+
+    const app = studentId ? appByStudent.get(studentId) : undefined;
+    if (studentId && !app) {
+      problems.push("No application for this drive");
+    }
+
+    const result = normaliseResult(row.result);
+    if (!result) {
+      problems.push("Result must be PASS, FAIL or ABSENT");
+    }
+
+    const scoreProblem = numberProblem(row.score, "Score", 0, 1000);
+    if (scoreProblem) problems.push(scoreProblem);
+
+    if (problems.length === 0 && app && result) {
+
+      const existing = resultByApp.get(app.id);
+
+      if (seenStudents.has(app.id)) {
+        status = "DUPLICATE";
+        problems.push("Student appears twice in the file");
+      } else if (existing === result) {
+        status = "DUPLICATE";
+        problems.push("Result already marked");
+      } else if (app.status !== "SHORTLISTED" && app.status !== "IN_ROUNDS") {
+        problems.push(
+          `Application is ${app.status} — only shortlisted students get results`,
+        );
+      } else if (existing) {
+        message = `Will change ${existing} to ${result}`;
+      }
+    }
+
+    if (status === "VALID" && problems.length > 0) {
+      status = "ERROR";
+    }
+
+    if (app) seenStudents.add(app.id);
+
+    const messageParts = [...problems];
+    if (message) messageParts.push(message);
+
+    resultRows.push({
+      row_number: rowNumber,
+      status,
+      message: messageParts.length > 0 ? messageParts.join("; ") : null,
+      data: {
+        ...row,
+        result: result ?? row.result ?? "",
+        application_id: app ? app.id : "",
+      },
+    });
+  }
+
+  for (const r of resultRows) {
+    await db.insert(importJobRows).values({
+      jobId: job.id,
+      rowNumber: r.row_number,
+      data: r.data,
+      status: r.status,
+      message: r.message,
+    });
+  }
+
+  res.status(201).json({
+    data: {
+      id: job.id,
+      type: job.type,
+      status: job.status,
+      counts: {
+        total: resultRows.length,
+        valid: resultRows.filter((r) => r.status === "VALID").length,
+        duplicate: resultRows.filter((r) => r.status === "DUPLICATE").length,
+        error: resultRows.filter((r) => r.status === "ERROR").length,
+      },
+      rows: resultRows,
+    },
+  });
+}
+
+// confirm: apply the valid round results
+async function confirmRoundResults(
+  req: AuthRequest,
+  res: Response,
+  job: typeof importJobs.$inferSelect,
+) {
+
+  const collegeId = req.user!.college_id!;
+
+  if (job.status === "CONFIRMED") {
+    throw new AppError(400, "ALREADY_CONFIRMED", "This import is already confirmed");
+  }
+
+  const round = await findRound(job.roundId!, collegeId);
+
+  const rows = await db
+    .select()
+    .from(importJobRows)
+    .where(eq(importJobRows.jobId, job.id));
+
+  let imported = 0;
+  let failed = 0;
+
+  for (const row of rows) {
+    if (row.status !== "VALID") continue;
+
+    const data = row.data as Record<string, string>;
+
+    try {
+
+      const appRows = await db
+        .select()
+        .from(applications)
+        .where(eq(applications.id, data.application_id));
+
+      const app = appRows[0];
+
+      if (!app || (app.status !== "SHORTLISTED" && app.status !== "IN_ROUNDS")) {
+        throw new Error("status changed");
+      }
+
+      await applyRoundResult(
+        round,
+        app,
+        data.result,
+        data.score ? String(Number(data.score)) : null,
+        data.note || null,
+        req.user!.sub,
+        collegeId,
+      );
+
+      await db
+        .update(importJobRows)
+        .set({ status: "IMPORTED" })
+        .where(eq(importJobRows.id, row.id));
+
+      imported += 1;
+
+    } catch (err) {
+
+      failed += 1;
+      await db
+        .update(importJobRows)
+        .set({
+          status: "ERROR",
+          message: "Could not apply this result (application status changed)",
+        })
+        .where(eq(importJobRows.id, row.id));
+    }
+  }
+
+  await db
+    .update(importJobs)
+    .set({ status: "CONFIRMED", confirmedAt: new Date() })
+    .where(eq(importJobs.id, job.id));
+
+  await audit(collegeId, req.user!.sub, "IMPORT_CONFIRMED", "import_job", job.id, {
+    imported,
+    failed,
+    round: round.name,
+  });
+
+  res.json({
+    data: {
+      id: job.id,
+      status: "CONFIRMED",
+      imported,
+      failed,
+      credentials_available: false,
     },
   });
 }

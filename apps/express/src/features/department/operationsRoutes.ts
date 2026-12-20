@@ -26,6 +26,8 @@ import {
   revokeOffer,
 } from "./offerController.js";
 import {
+  parseRoundResultsFile,
+  previewRoundResults,
   parseStudentsFile,
   previewStudentsImport,
   getImportJob,
@@ -159,6 +161,20 @@ router.get(
   protect,
   requireRole("COLLEGE_DEPARTMENT"),
   asyncHandler(getImportJob),
+);
+router.post(
+  "/dept/imports/rounds/:roundId/parse",
+  protect,
+  requireRole("COLLEGE_DEPARTMENT"),
+  upload.single("file"),
+  asyncHandler(parseRoundResultsFile),
+);
+router.post(
+  "/dept/imports/rounds/:roundId/preview",
+  protect,
+  requireRole("COLLEGE_DEPARTMENT"),
+  upload.single("file"),
+  asyncHandler(previewRoundResults),
 );
 router.post(
   "/dept/imports/:id/confirm",

@@ -20,6 +20,7 @@ import {
   addEvent,
   shortlistApplication,
   rejectApplication,
+  applyRoundResult,
 } from "../../lib/applicationFlow.js";
 
 // is this string shaped like a uuid? bad shape means not found
@@ -345,73 +346,18 @@ export async function markRoundResult(req: AuthRequest, res: Response) {
     );
   }
 
-  // upsert the result, absent can be corrected later
-  const existing = await db
-    .select()
-    .from(roundResults)
-    .where(
-      and(
-        eq(roundResults.roundId, roundId),
-        eq(roundResults.applicationId, app.id),
-      ),
-    );
-
   const resultValue = req.body.result as string;
   const scoreValue =
     req.body.score === undefined ? null : String(req.body.score);
 
-  if (existing.length > 0) {
-    await db
-      .update(roundResults)
-      .set({
-        result: resultValue,
-        score: scoreValue,
-        note: req.body.note ?? null,
-        markedBy: req.user!.sub,
-      })
-      .where(eq(roundResults.id, existing[0].id));
-  } else {
-    await db.insert(roundResults).values({
-      roundId,
-      applicationId: app.id,
-      result: resultValue,
-      score: scoreValue,
-      note: req.body.note ?? null,
-      markedBy: req.user!.sub,
-    });
-  }
-
-  // move the application
-  if (resultValue === "PASS") {
-    await db
-      .update(applications)
-      .set({ status: "IN_ROUNDS", updatedAt: new Date() })
-      .where(eq(applications.id, app.id));
-    await addEvent(app.id, "ROUND_PASSED", round.name, req.user!.sub);
-    await notify(
-      app.studentId,
-      "ROUND_PASSED",
-      "Round cleared",
-      `You cleared ${round.name}`,
-    );
-  }
-
-  if (resultValue === "FAIL") {
-    await rejectApplication(app, req.user!.sub, `Did not clear ${round.name}`);
-    await addEvent(app.id, "ROUND_FAILED", round.name, req.user!.sub);
-  }
-
-  if (resultValue === "ABSENT") {
-    await addEvent(app.id, "ROUND_ABSENT", round.name, req.user!.sub);
-  }
-
-  await audit(
-    req.user!.college_id!,
+  await applyRoundResult(
+    round,
+    app,
+    resultValue,
+    scoreValue,
+    req.body.note ?? null,
     req.user!.sub,
-    "ROUND_RESULT",
-    "APPLICATION",
-    app.id,
-    { round: round.name, result: resultValue },
+    req.user!.college_id!,
   );
 
   res.json({ data: { marked: true, result: resultValue } });

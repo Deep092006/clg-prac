@@ -107,21 +107,61 @@ export async function parseFileRaw(
   return { headers, rows };
 }
 
-// guess field -> header matches from the alias list
-export function suggestMapping(headers: string[]) {
+// guess field -> header matches from an alias list
+function guessMapping(
+  headers: string[],
+  aliases: Record<string, string[]>,
+) {
 
   const mapping: Record<string, string> = {};
 
   headers.forEach((header) => {
     const cleaned = cleanHeader(header);
-    for (const field of Object.keys(headerAliases)) {
-      if (headerAliases[field].includes(cleaned) && !mapping[field]) {
+    for (const field of Object.keys(aliases)) {
+      if (aliases[field].includes(cleaned) && !mapping[field]) {
         mapping[field] = header;
       }
     }
   });
 
+  return mapping;
+}
+
+// students file mapping guess
+export function suggestMapping(headers: string[]) {
+
+  const mapping = guessMapping(headers, headerAliases);
   const missing = requiredStudentColumns.filter((f) => !mapping[f]);
+
+  return { mapping, missing };
+}
+
+// round results headers we accept
+const roundHeaderAliases: Record<string, string[]> = {
+  roll_number: headerAliases.roll_number,
+  email: headerAliases.email,
+  result: ["result", "status", "outcome"],
+  score: ["score", "marks", "mark"],
+  note: ["note", "remark", "remarks", "comment"],
+};
+
+// every field a round results import understands
+export const roundImportFields = [
+  "roll_number",
+  "email",
+  "result",
+  "score",
+  "note",
+];
+
+// round results mapping guess: result plus roll or email are required
+export function suggestRoundMapping(headers: string[]) {
+
+  const mapping = guessMapping(headers, roundHeaderAliases);
+
+  const missing: string[] = [];
+  if (!mapping.result) missing.push("result");
+  if (!mapping.roll_number && !mapping.email) missing.push("roll_number");
 
   return { mapping, missing };
 }

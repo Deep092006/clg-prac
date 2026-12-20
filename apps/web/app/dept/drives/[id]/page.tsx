@@ -195,11 +195,19 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
           <button className="btn btn-primary" onClick={addRound}>Add round</button>
         </div>
         {rounds.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="mt-4 space-y-2">
             {rounds.map((r) => (
-              <span key={r.id} className="badge bg-accentsoft text-accent">
-                {r.name}: {r.results.pass} pass · {r.results.fail} fail · {r.results.absent} absent
-              </span>
+              <div key={r.id} className="flex flex-wrap items-center justify-between gap-2">
+                <span className="badge bg-accentsoft text-accent">
+                  {r.name}: {r.results.pass} pass · {r.results.fail} fail · {r.results.absent} absent
+                </span>
+                <Link
+                  href={`/dept/drives/${id}/rounds/${r.id}/import`}
+                  className="btn btn-ghost"
+                >
+                  Import results
+                </Link>
+              </div>
             ))}
           </div>
         )}

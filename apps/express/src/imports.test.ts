@@ -5,7 +5,15 @@ import ExcelJS from "exceljs";
 import app from "./app.js";
 import db from "./db/index.js";
 import { eq } from "drizzle-orm";
-import { batches, users, auditLogs } from "./db/schema/index.js";
+import {
+  batches,
+  users,
+  auditLogs,
+  companies,
+  departments,
+  applications,
+  roundResults,
+} from "./db/schema/index.js";
 
 const ts = Date.now();
 let deptToken = "";
@@ -319,5 +327,257 @@ describe("column mapping", () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error.message).toContain("roll_number");
+  });
+});
+
+describe("round results import", () => {
+  let roundId = "";
+  let driveId = "";
+  let app1Id = "";
+  let app2Id = "";
+  let roll1 = "";
+  let roll2 = "";
+
+  function makePdf(text: string) {
+    const stream = `BT /F1 24 Tf 72 720 Td (${text}) Tj ET`;
+    const objects = [
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+      `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ];
+    let pdf = "%PDF-1.4\n";
+    const offsets: number[] = [];
+    objects.forEach((body, i) => {
+      offsets.push(pdf.length);
+      pdf += `${i + 1} 0 obj\n${body}\nendobj\n`;
+    });
+    const xrefStart = pdf.length;
+    pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+    for (const offset of offsets) {
+      pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
+    }
+    pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF`;
+    return Buffer.from(pdf, "utf8");
+  }
+
+  async function makeStudent(tag: string) {
+    const { otpCodes } = await import("./db/schema/index.js");
+    const { hashOtp } = await import("./lib/otp.js");
+    const email = `rr-${tag}-${ts}@demo.edu`;
+    const roll = `RR${tag}${ts}`;
+
+    await request(app)
+      .post("/api/v1/auth/signup")
+      .send({
+        college_code: "DEMO",
+        email,
+        password: "Student@1234",
+        full_name: `Round ${tag}`,
+        accept_terms: true,
+      });
+
+    const userRows = await db
+      .select()
+      .from(users)
+      .where(eq(users.email, email));
+
+    await db.insert(otpCodes).values({
+      userId: userRows[0].id,
+      purpose: "EMAIL_VERIFY",
+      codeHash: hashOtp("123456"),
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+    });
+
+    const verify = await request(app)
+      .post("/api/v1/auth/verify-otp")
+      .send({ email, code: "123456" });
+    const token = verify.body.data.access_token;
+
+    const deptRows = await db
+      .select()
+      .from(departments)
+      .where(eq(departments.code, "CSE"));
+
+    await request(app)
+      .patch("/api/v1/student/profile")
+      .set("Authorization", `Bearer ${token}`)
+      .send({
+        roll_number: roll,
+        department_id: deptRows[0].id,
+        batch_id: (await db.select().from(batches).limit(1))[0].id,
+        cgpa: 8.4,
+        active_backlogs: 0,
+      });
+
+    await request(app)
+      .post("/api/v1/student/resumes")
+      .set("Authorization", `Bearer ${token}`)
+      .attach("resume", makePdf(`Resume ${tag}`), "resume.pdf");
+
+    return { token, roll };
+  }
+
+  beforeAll(async () => {
+    const companyRows = await db
+      .select()
+      .from(companies)
+      .where(eq(companies.name, "TechNova"));
+    const deptRows = await db
+      .select()
+      .from(departments)
+      .where(eq(departments.code, "CSE"));
+
+    const created = await request(app)
+      .post("/api/v1/dept/drives")
+      .set("Authorization", `Bearer ${deptToken}`)
+      .send({
+        company_id: companyRows[0].id,
+        title: `Round Import Drive ${ts}`,
+        role_title: "SDE",
+        apply_deadline: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString(),
+        min_cgpa: 7.0,
+        department_ids: [deptRows[0].id],
+        batch_ids: [(await db.select().from(batches).limit(1))[0].id],
+      });
+    driveId = created.body.data.id;
+
+    await request(app)
+      .post(`/api/v1/dept/drives/${driveId}/publish`)
+      .set("Authorization", `Bearer ${deptToken}`);
+
+    const s1 = await makeStudent("one");
+    const s2 = await makeStudent("two");
+    roll1 = s1.roll;
+    roll2 = s2.roll;
+
+    const a1 = await request(app)
+      .post(`/api/v1/student/drives/${driveId}/apply`)
+      .set("Authorization", `Bearer ${s1.token}`)
+      .send({ accept_drive_share: true });
+    app1Id = a1.body.data.id;
+
+    const a2 = await request(app)
+      .post(`/api/v1/student/drives/${driveId}/apply`)
+      .set("Authorization", `Bearer ${s2.token}`)
+      .send({ accept_drive_share: true });
+    app2Id = a2.body.data.id;
+
+    await request(app)
+      .post(`/api/v1/dept/drives/${driveId}/shortlist`)
+      .set("Authorization", `Bearer ${deptToken}`)
+      .send({ application_ids: [app1Id, app2Id] });
+
+    const round = await request(app)
+      .post(`/api/v1/dept/drives/${driveId}/rounds`)
+      .set("Authorization", `Bearer ${deptToken}`)
+      .send({ name: "Online test" });
+    roundId = round.body.data.id;
+  });
+
+  it("preview marks valid, error and duplicate rows", async () => {
+    const csv = csvFile([
+      "roll_number,result,score",
+      `${roll1},PASS,88`,
+      `${roll2},passed,72`,
+      `NOROLL${ts},PASS,50`,
+      `${roll1},PASS,90`,
+      `${roll2},MAYBE,10`,
+    ]);
+
+    const res = await request(app)
+      .post(`/api/v1/dept/imports/rounds/${roundId}/preview`)
+      .set("Authorization", `Bearer ${deptToken}`)
+      .attach("file", csv, "results.csv");
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.counts.valid).toBe(2);
+    expect(res.body.data.counts.duplicate).toBe(1);
+    expect(res.body.data.counts.error).toBe(2);
+  });
+
+  it("confirm applies results like manual marking", async () => {
+    const csv = csvFile([
+      "roll_number,result,score",
+      `${roll1},PASS,88`,
+      `${roll2},ABSENT,`,
+    ]);
+
+    const preview = await request(app)
+      .post(`/api/v1/dept/imports/rounds/${roundId}/preview`)
+      .set("Authorization", `Bearer ${deptToken}`)
+      .attach("file", csv, "results.csv");
+
+    const res = await request(app)
+      .post(`/api/v1/dept/imports/${preview.body.data.id}/confirm`)
+      .set("Authorization", `Bearer ${deptToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.imported).toBe(2);
+
+    const app1 = await db
+      .select()
+      .from(applications)
+      .where(eq(applications.id, app1Id));
+    expect(app1[0].status).toBe("IN_ROUNDS");
+
+    const results = await db
+      .select()
+      .from(roundResults)
+      .where(eq(roundResults.roundId, roundId));
+    expect(results.length).toBe(2);
+  });
+
+  it("re-import corrects ABSENT to FAIL", async () => {
+    const csv = csvFile([
+      "email,result",
+      `rr-two-${ts}@demo.edu,FAIL`,
+    ]);
+
+    const preview = await request(app)
+      .post(`/api/v1/dept/imports/rounds/${roundId}/preview`)
+      .set("Authorization", `Bearer ${deptToken}`)
+      .attach("file", csv, "fix.csv");
+
+    expect(preview.body.data.counts.valid).toBe(1);
+    expect(preview.body.data.rows[0].message).toContain("Will change ABSENT to FAIL");
+
+    await request(app)
+      .post(`/api/v1/dept/imports/${preview.body.data.id}/confirm`)
+      .set("Authorization", `Bearer ${deptToken}`);
+
+    const app2 = await db
+      .select()
+      .from(applications)
+      .where(eq(applications.id, app2Id));
+    expect(app2[0].status).toBe("REJECTED");
+  });
+
+  it("same result again is duplicate, rejected app is error", async () => {
+    const csv = csvFile([
+      "roll_number,result",
+      `${roll1},PASS`,
+      `${roll2},PASS`,
+    ]);
+
+    const res = await request(app)
+      .post(`/api/v1/dept/imports/rounds/${roundId}/preview`)
+      .set("Authorization", `Bearer ${deptToken}`)
+      .attach("file", csv, "again.csv");
+
+    expect(res.body.data.counts.duplicate).toBe(1);
+    expect(res.body.data.counts.error).toBe(1);
+  });
+
+  it("unknown round gives 404", async () => {
+    const csv = csvFile(["roll_number,result", `${roll1},PASS`]);
+
+    const res = await request(app)
+      .post("/api/v1/dept/imports/rounds/not-a-uuid/preview")
+      .set("Authorization", `Bearer ${deptToken}`)
+      .attach("file", csv, "x.csv");
+
+    expect(res.status).toBe(404);
   });
 });

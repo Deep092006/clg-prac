@@ -1,0 +1,2 @@
+ALTER TABLE "import_jobs" ADD COLUMN "round_id" uuid;--> statement-breakpoint
+ALTER TABLE "import_jobs" ADD CONSTRAINT "import_jobs_round_id_rounds_id_fk" FOREIGN KEY ("round_id") REFERENCES "public"."rounds"("id") ON DELETE no action ON UPDATE no action;

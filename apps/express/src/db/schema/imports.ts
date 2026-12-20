@@ -12,6 +12,7 @@ import {
 import { sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
 import { colleges, users } from "./auth.js";
+import { rounds } from "./operations.js";
 
 // one uploaded file
 export const importJobs = pgTable(
@@ -22,6 +23,7 @@ export const importJobs = pgTable(
       .notNull()
       .references(() => colleges.id),
     type: varchar("type", { length: 20 }).notNull(),
+    roundId: uuid("round_id").references(() => rounds.id),
     status: varchar("status", { length: 15 }).notNull().default("PREVIEW"),
     fileName: varchar("file_name", { length: 255 }),
     credentialsDownloadedAt: timestamp("credentials_downloaded_at", {
