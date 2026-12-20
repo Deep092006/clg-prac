@@ -76,6 +76,57 @@ export function getChatModel(): BaseChatModel {
     );
   }
 
+  if (provider === "fake" && process.env.LLM_FAKE_SCRIPT === "mock-interview") {
+
+    return fakeModel()
+      .respond(
+        new AIMessage(
+          "Hello! Good to meet you. Let us start. Tell me about yourself and the project you are most proud of.",
+        ),
+      )
+      .respond(
+        new AIMessage(
+          "Good start. Now a technical one: how does a database index make queries faster?",
+        ),
+      )
+      .respondWithTools([
+        {
+          name: "finish_interview",
+          args: {
+            overallBand: "OKAY",
+            summary:
+              "A decent first mock. Project explanation was clear, database depth needs work.",
+            perQuestion: [
+              {
+                question: "Tell me about yourself and your proudest project",
+                yourAnswerSummary: "Introduced himself and explained the placement platform",
+                feedback: "Clear structure. Add one result number to make it stronger.",
+                betterAnswer:
+                  "I am a final-year CSE student. I built a campus placement platform used by [your example] students, where I handled the backend with Express and PostgreSQL.",
+              },
+              {
+                question: "How does a database index make queries faster?",
+                yourAnswerSummary: "Said indexes help search faster",
+                feedback: "Direction was right, but the B-tree idea was missing.",
+                betterAnswer:
+                  "An index is like a book index. The database keeps a B-tree of the column values, so it finds matching rows in a few steps instead of scanning the whole table.",
+              },
+            ],
+            strengths: ["Clear project explanation", "Honest answers"],
+            weakAreas: ["SQL indexes", "System design basics"],
+            communicationNotes: [
+              "Answers were short but complete. Try adding one example per answer.",
+            ],
+            nextSteps: [
+              "Practise SQL index questions",
+              "Prepare one project story with numbers",
+            ],
+          },
+        },
+      ])
+      .respond(new AIMessage("That is the end of our mock interview. Your feedback report is ready below. Good effort!"));
+  }
+
   if (provider === "fake" && process.env.LLM_FAKE_SCRIPT === "ats-checker") {
 
     return fakeModel()

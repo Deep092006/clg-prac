@@ -13,3 +13,4 @@ export * from "./resumeAgent.js";
 export * from "./prepare.js";
 export * from "./studyPlan.js";
 export * from "./atsCheck.js";
+export * from "./mockInterview.js";

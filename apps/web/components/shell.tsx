@@ -24,6 +24,7 @@ const studentNav: NavItem[] = [
   { href: "/student/study-plan", label: "Study Plan" },
   { href: "/student/resume-builder", label: "Resume Builder" },
   { href: "/student/ats-checker", label: "ATS Checker" },
+  { href: "/student/mock-interview", label: "Mock Interview" },
   { href: "/student/profile", label: "Profile" },
 ];
 

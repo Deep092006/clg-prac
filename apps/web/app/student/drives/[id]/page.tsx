@@ -151,6 +151,9 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
         <Link href="/student/ats-checker" className="btn btn-primary ml-auto">
           ATS check karo →
         </Link>
+        <Link href="/student/mock-interview" className="btn btn-ghost">
+          Mock interview do →
+        </Link>
       </div>
 
       {/* eligibility in words */}
