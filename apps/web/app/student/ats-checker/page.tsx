@@ -46,6 +46,78 @@ const BAND_COLOR: Record<string, string> = {
   NEEDS_WORK: "bg-red-100 text-red-700",
 };
 
+// animated score ring: fills up when the report opens
+function ScoreRing({ score, band }: { score: number; band: string }) {
+  const [shown, setShown] = useState(0);
+
+  useEffect(() => {
+    const t = setTimeout(() => setShown(score), 80);
+    return () => clearTimeout(t);
+  }, [score]);
+
+  const radius = 52;
+  const circle = 2 * Math.PI * radius;
+  const color = band === "STRONG" ? "#16a34a" : band === "OKAY" ? "#d97706" : "#dc2626";
+
+  return (
+    <div className="relative h-32 w-32 shrink-0">
+      <svg viewBox="0 0 120 120" className="h-32 w-32 -rotate-90">
+        <circle cx="60" cy="60" r={radius} fill="none" stroke="#e5e7eb" strokeWidth="10" />
+        <circle
+          cx="60"
+          cy="60"
+          r={radius}
+          fill="none"
+          stroke={color}
+          strokeWidth="10"
+          strokeLinecap="round"
+          strokeDasharray={circle}
+          strokeDashoffset={circle - (shown / 100) * circle}
+          style={{ transition: "stroke-dashoffset 1s ease" }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <p className="text-3xl font-bold">{score}</p>
+        <p className="text-xs text-muted">out of 100</p>
+      </div>
+    </div>
+  );
+}
+
+// score history as a small line chart: progress over checks
+function ScoreSparkline({ reports }: { reports: Report[] }) {
+  const ordered = [...reports].reverse();
+  if (ordered.length < 2) return null;
+
+  const w = 260;
+  const h = 64;
+  const step = w / (ordered.length - 1);
+
+  const points = ordered
+    .map((r, i) => `${i * step},${h - (r.score / 100) * (h - 10) - 5}`)
+    .join(" ");
+
+  return (
+    <div>
+      <svg viewBox={`0 0 ${w} ${h}`} className="h-16 w-64">
+        <polyline points={points} fill="none" stroke="#1d4ed8" strokeWidth="2.5" strokeLinejoin="round" />
+        {ordered.map((r, i) => (
+          <circle
+            key={r.id}
+            cx={i * step}
+            cy={h - (r.score / 100) * (h - 10) - 5}
+            r="3.5"
+            fill="#1d4ed8"
+          />
+        ))}
+      </svg>
+      <p className="text-xs text-muted">
+        Score journey: {ordered.map((r) => r.score).join(" → ")}
+      </p>
+    </div>
+  );
+}
+
 function ComponentBar({
   label,
   points,
@@ -57,6 +129,13 @@ function ComponentBar({
   max: number;
   children?: React.ReactNode;
 }) {
+  const [shown, setShown] = useState(0);
+
+  useEffect(() => {
+    const t = setTimeout(() => setShown(points), 120);
+    return () => clearTimeout(t);
+  }, [points]);
+
   return (
     <div>
       <div className="flex items-center gap-3">
@@ -64,7 +143,10 @@ function ComponentBar({
         <div className="h-2.5 flex-1 rounded-full bg-neutral-100">
           <div
             className="h-2.5 rounded-full bg-blue-700"
-            style={{ width: `${(points / max) * 100}%` }}
+            style={{
+              width: `${(shown / max) * 100}%`,
+              transition: "width 0.8s ease",
+            }}
           />
         </div>
         <p className="text-sm text-muted">
@@ -165,21 +247,24 @@ export default function AtsCheckerPage() {
 
       {selected && c && a ? (
         <div className="space-y-4">
-          <div className="card flex flex-wrap items-center gap-4">
-            <div>
-              <p className="text-4xl font-bold">{selected.score}<span className="text-lg text-muted">/100</span></p>
-              <p className="text-sm text-muted">
-                {selected.report.companyName
-                  ? `${selected.report.companyName} — ${selected.report.roleTitle}`
-                  : selected.report.roleTitle}
-              </p>
+          <div className="card flex flex-wrap items-center gap-5">
+            <ScoreRing score={selected.score} band={selected.band} />
+
+            <div className="min-w-52 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={`rounded-full px-3 py-1 text-sm font-semibold ${BAND_COLOR[selected.band]}`}>
+                  {BAND_LABEL[selected.band]}
+                </span>
+                <p className="text-sm text-muted">
+                  {selected.report.companyName
+                    ? `${selected.report.companyName} — ${selected.report.roleTitle}`
+                    : selected.report.roleTitle}
+                </p>
+              </div>
+              <p className="mt-2 max-w-xl text-sm">{a.verdict}</p>
             </div>
 
-            <span className={`rounded-full px-3 py-1 text-sm font-semibold ${BAND_COLOR[selected.band]}`}>
-              {BAND_LABEL[selected.band]}
-            </span>
-
-            <p className="max-w-xl text-sm">{a.verdict}</p>
+            <ScoreSparkline reports={reports} />
           </div>
 
           <div className="card space-y-4">
