@@ -3,9 +3,9 @@
 
 import { CSSProperties, ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
-import { get } from "@/lib/api";
+import { get, apiError} from "@/lib/api";
 import { ApplicationSummary } from "@/lib/types";
-import { Loading, StatusBadge } from "@/components/astryx-ui";
+import { ErrorState, Loading, StatusBadge } from "@/components/astryx-ui";
 import { CompanyTile, JourneyStage } from "@/components/vibe";
 
 // clay palette
@@ -210,10 +210,27 @@ function cardTint(a: ApplicationSummary) {
 
 export default function ApplicationsPage() {
   const [apps, setApps] = useState<ApplicationSummary[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
-    get<ApplicationSummary[]>("/student/applications").then(setApps).catch(() => setApps([]));
-  }, []);
+  function load() {
+    setLoadError(null);
+    get<ApplicationSummary[]>("/student/applications")
+      .then(setApps)
+      .catch((err) => setLoadError(apiError(err)));
+  }
+
+  useEffect(load, []);
+
+  if (loadError) {
+    return (
+      <ErrorState
+        detail={loadError}
+        title="We couldn't load your applications"
+        message="This is on us, not you — your applications are safe. Check your connection and try again."
+        onRetry={load}
+      />
+    );
+  }
 
   if (!apps) return <Loading />;
 

@@ -92,6 +92,8 @@ export const offers = pgTable(
     packageLpa: numeric("package_lpa", { precision: 6, scale: 2 }).notNull(),
     status: varchar("status", { length: 15 }).notNull().default("ISSUED"),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    // joining paperwork deadline, set when the college knows it (home shows it)
+    paperworkDeadline: timestamp("paperwork_deadline", { withTimezone: true }),
     respondedAt: timestamp("responded_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()

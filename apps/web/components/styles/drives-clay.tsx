@@ -280,11 +280,11 @@ export function DrivesClay(p: DrivesViewProps) {
             <section className="clay-pop clay-pop-2" style={{ ...clay(C.peachTint, 36), padding: "26px 28px" }}>
               <div className="flex flex-wrap items-baseline gap-3">
                 <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 24 }}>Closing soon</h2>
-                <p style={{ fontSize: 14, color: "#B3541E", fontWeight: 600 }}>
+                <p style={{ fontSize: 14, color: "#9A3F0E", fontWeight: 600 }}>
                   These won&apos;t wait. Apply today, polish tomorrow.
                 </p>
               </div>
-              <div className="grid gap-5 md:grid-cols-2" style={{ marginTop: 18 }}>
+              <div className="grid gap-5 lg:grid-cols-2" style={{ marginTop: 18 }}>
                 {groups.closingSoon.map((d) => driveCard(d, true))}
               </div>
             </section>
@@ -293,7 +293,7 @@ export function DrivesClay(p: DrivesViewProps) {
           {groups.open.length > 0 && (
             <section className="clay-pop clay-pop-3">
               <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 24 }}>Open for you</h2>
-              <div className="grid gap-5 md:grid-cols-2" style={{ marginTop: 18 }}>
+              <div className="grid gap-5 lg:grid-cols-2" style={{ marginTop: 18 }}>
                 {groups.open.map((d) => driveCard(d))}
               </div>
             </section>
@@ -304,7 +304,7 @@ export function DrivesClay(p: DrivesViewProps) {
               <summary className="cursor-pointer">
                 <span style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 22 }}>Closed ({groups.closed.length})</span>
               </summary>
-              <div className="grid gap-5 opacity-70 md:grid-cols-2" style={{ marginTop: 18 }}>
+              <div className="grid gap-5 opacity-70 lg:grid-cols-2" style={{ marginTop: 18 }}>
                 {groups.closed.map((d) => driveCard(d))}
               </div>
             </details>

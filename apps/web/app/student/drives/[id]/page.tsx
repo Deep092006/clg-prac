@@ -3,9 +3,9 @@
 
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
-import { get, post, apiError } from "@/lib/api";
+import { get, post, apiError, isNotFound } from "@/lib/api";
 import { DriveSummary, packageText } from "@/lib/types";
-import { EligibleBadge, Loading, StatusBadge } from "@/components/astryx-ui";
+import { EligibleBadge, ErrorState, Loading, StatusBadge } from "@/components/astryx-ui";
 import { Celebration, CompanyTile, SkillDots } from "@/components/vibe";
 import { useToast } from "@/components/toast";
 import { useDesignStyle } from "@/components/style-context";
@@ -34,24 +34,43 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
   const style = useDesignStyle();
   const isClay = style === "clay";
   const [drive, setDrive] = useState<DriveSummary | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
   const [showConsent, setShowConsent] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [applied, setApplied] = useState(false);
   const [justApplied, setJustApplied] = useState(false);
   const [pack, setPack] = useState<any[]>([]);
+  const [packError, setPackError] = useState(false);
 
-  useEffect(() => {
-    get<DriveSummary>(`/student/drives/${id}`).then(setDrive).catch(() => {});
-  }, [id]);
+  function load() {
+    setLoadError(null);
+    setNotFound(false);
+
+    get<DriveSummary>(`/student/drives/${id}`)
+      .then(setDrive)
+      .catch((err) => {
+        // a bad id is a dead end, not a loading screen
+        if (isNotFound(err)) setNotFound(true);
+        else setLoadError(apiError(err));
+      });
+  }
+
+  useEffect(load, [id]);
 
   // company prep pack: resources the department tagged for this company
+  function loadPack(companyId: string) {
+    setPackError(false);
+
+    get<any>(`/student/prepare/resources?company_id=${companyId}`)
+      .then((d) => setPack(d.resources))
+      .catch(() => setPackError(true));
+  }
+
   useEffect(() => {
     if (!drive) return;
-
-    get<any>(`/student/prepare/resources?company_id=${drive.company.id}`)
-      .then((d) => setPack(d.resources))
-      .catch(() => setPack([]));
+    loadPack(drive.company.id);
   }, [drive]);
 
   async function apply() {
@@ -66,6 +85,29 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
     } finally {
       setBusy(false);
     }
+  }
+
+  if (notFound) {
+    return (
+      <ErrorState
+        detail={loadError}
+        title="This drive isn't available"
+        message="It may have closed, or the link is wrong. Your other drives and applications are still here."
+        actionLabel="Back to drives"
+        actionHref="/student/drives"
+      />
+    );
+  }
+
+  if (loadError) {
+    return (
+      <ErrorState
+        detail={loadError}
+        title="We couldn't load this drive"
+        message="This is on us, not you — your applications are safe. Check your connection and try again."
+        onRetry={load}
+      />
+    );
   }
 
   if (!drive) return <Loading />;
@@ -243,6 +285,18 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
         </Card>
       </div>
 
+      {/* prep pack failed: say so instead of hiding the section */}
+      {packError && (
+        <div className="mt-4">
+          <ErrorState
+        detail={loadError}
+            title="We couldn't load the prep pack"
+            message={`The resources picked for ${drive.company.name} didn't load. Your drive details above are fine.`}
+            onRetry={() => loadPack(drive.company.id)}
+          />
+        </div>
+      )}
+
       {/* company prep pack */}
       {pack.length > 0 && (
         <div className="pp-rise pp-rise-3 mt-4">
@@ -333,7 +387,12 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
                   />
                 </div>
               ) : drive.can_apply ? (
-                <Button label="Apply now" variant="primary" onClick={() => setShowConsent(true)} />
+                <Button
+                  label="Apply now"
+                  variant="primary"
+                  className="min-h-11"
+                  onClick={() => setShowConsent(true)}
+                />
               ) : (
                 <Text type="supporting" color="secondary">
                   {drive.status !== "PUBLISHED"
@@ -374,13 +433,30 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
 
         <div className="mt-6 flex gap-2">
           <Button label="Cancel" variant="ghost" onClick={() => setShowConsent(false)} />
-          <Button
-            label={busy ? "Applying…" : "Apply"}
-            variant="primary"
-            isLoading={busy}
-            isDisabled={!agreed}
+          {/* plain clay pill: the astryx primary button renders invisible in
+              this dialog (transparent bg, white label), same fix as ErrorState */}
+          <button
+            type="button"
             onClick={apply}
-          />
+            disabled={!agreed || busy}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              minHeight: 44,
+              padding: "10px 26px",
+              borderRadius: 999,
+              border: "none",
+              background: agreed ? "#6A45E8" : "#E4DEF7",
+              color: agreed ? "#FFFFFF" : "#6B5CA5",
+              fontFamily: "var(--font-fredoka), sans-serif",
+              fontWeight: 600,
+              fontSize: 15,
+              cursor: agreed && !busy ? "pointer" : "not-allowed",
+              boxShadow: agreed ? "0 8px 18px rgba(106,69,232,0.35)" : "none",
+            }}
+          >
+            {busy ? "Applying…" : "Apply"}
+          </button>
         </div>
       </Dialog>
     </div>

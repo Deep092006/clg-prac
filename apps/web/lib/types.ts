@@ -52,6 +52,8 @@ export interface Offer {
   package_lpa: number;
   status: string;
   expires_ist: string;
+  paperwork_deadline_ist: string | null;
+  paperwork_time_left: string | null;
   created_at: string;
 }
 

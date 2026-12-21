@@ -4,8 +4,9 @@
 
 import { CSSProperties, ReactNode, useEffect, useRef, useState } from "react";
 import NextLink from "next/link";
-import { api, get, apiError } from "@/lib/api";
-import { Loading, PageHeader } from "@/components/astryx-ui";
+import { api, get, apiError, isNotFound } from "@/lib/api";
+import { clearDraft, loadDraft, saveDraft } from "@/lib/draft";
+import { ErrorState, Loading, PageHeader } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
 import { DriveSummary } from "@/lib/types";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
@@ -217,10 +218,14 @@ const clayStyles = `
   }
 `;
 
+const ANSWER_DRAFT_KEY = "mock-answer";
+
 export default function MockInterviewPage() {
   const toast = useToast();
   const [history, setHistory] = useState<HistoryItem[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [drives, setDrives] = useState<DriveSummary[]>([]);
+  const [drivesError, setDrivesError] = useState(false);
   const [interview, setInterview] = useState<Interview | null>(null);
   const [driveId, setDriveId] = useState("");
   const [roundType, setRoundType] = useState("MIXED");
@@ -231,26 +236,47 @@ export default function MockInterviewPage() {
   const chatRef = useRef<HTMLDivElement>(null);
 
   function loadHistory() {
+    setLoadError(null);
     get<HistoryItem[]>("/student/mock-interview")
       .then(setHistory)
-      .catch(() => setHistory([]));
+      .catch((err) => setLoadError(apiError(err)));
   }
 
-  useEffect(() => {
-    loadHistory();
+  function loadDrives() {
+    setDrivesError(false);
     get<DriveSummary[]>("/student/drives")
       .then((d) => setDrives(d.filter((x) => x.eligible)))
-      .catch(() => setDrives([]));
+      .catch(() => setDrivesError(true));
+  }
 
+  // reopen an in-progress interview after refresh
+  function restoreInterview() {
     const saved = localStorage.getItem("mockInterviewId");
+    if (!saved) return;
 
-    if (saved) {
-      get<Interview>(`/student/mock-interview/${saved}`)
-        .then((iv) => {
-          if (iv.status === "IN_PROGRESS") setInterview(iv);
-        })
-        .catch(() => localStorage.removeItem("mockInterviewId"));
-    }
+    get<Interview>(`/student/mock-interview/${saved}`)
+      .then((iv) => {
+        if (iv.status === "IN_PROGRESS") setInterview(iv);
+      })
+      .catch((err) => {
+        // only a real 404 means the interview is gone; a hiccup keeps the id
+        if (isNotFound(err)) localStorage.removeItem("mockInterviewId");
+        else setLoadError(apiError(err));
+      });
+  }
+
+  function load() {
+    loadHistory();
+    loadDrives();
+    restoreInterview();
+  }
+
+  useEffect(load, []);
+
+  // bring back an answer that never got sent
+  useEffect(() => {
+    const saved = loadDraft<string>(ANSWER_DRAFT_KEY);
+    if (saved) setAnswer(saved);
   }, []);
 
   useEffect(() => {
@@ -267,6 +293,8 @@ export default function MockInterviewPage() {
       });
       setInterview(res.data.data);
       localStorage.setItem("mockInterviewId", res.data.data.id);
+      clearDraft(ANSWER_DRAFT_KEY);
+      setAnswer("");
       loadHistory();
     } catch (err) {
       toast(apiError(err), "error");
@@ -288,6 +316,7 @@ export default function MockInterviewPage() {
     try {
       const res = await api.post(`/student/mock-interview/${interview.id}/message`, { text });
       setInterview(res.data.data);
+      clearDraft(ANSWER_DRAFT_KEY);
       if (res.data.data.status === "COMPLETED") {
         localStorage.removeItem("mockInterviewId");
         loadHistory();
@@ -302,9 +331,15 @@ export default function MockInterviewPage() {
         const saved = fresh.messages.some(
           (m) => m.role === "student" && m.text === text,
         );
-        if (!saved) setAnswer(text);
+        if (saved) {
+          clearDraft(ANSWER_DRAFT_KEY);
+        } else {
+          setAnswer(text);
+          saveDraft(ANSWER_DRAFT_KEY, text);
+        }
       } catch {
         setAnswer(text);
+        saveDraft(ANSWER_DRAFT_KEY, text);
       }
     } finally {
       setBusy(false);
@@ -318,6 +353,8 @@ export default function MockInterviewPage() {
       const res = await api.post(`/student/mock-interview/${interview.id}/end`, {});
       setInterview(res.data.data);
       localStorage.removeItem("mockInterviewId");
+      clearDraft(ANSWER_DRAFT_KEY);
+      setAnswer("");
       loadHistory();
     } catch (err) {
       toast(apiError(err), "error");
@@ -335,8 +372,21 @@ export default function MockInterviewPage() {
     }
   }
 
-  if (!history) return <Loading />;
+  // history failed with nothing live to show: full error state
+  if (loadError && !interview) {
+    return (
+      <ErrorState
+        detail={loadError}
+        title="We couldn't load your mock interviews"
+        message="This is on us, not you — your past interviews are safe. Check your connection and try again."
+        onRetry={load}
+      />
+    );
+  }
 
+  if (!history && !interview) return <Loading />;
+
+  const pastInterviews = history ?? [];
   const r = interview?.report;
   // answered 0 means question 1 is on screen
   const currentQuestion = interview
@@ -350,6 +400,18 @@ export default function MockInterviewPage() {
         title="AI Mock Interview"
         subtitle="A real interviewer asks one question at a time in English. You get a full feedback report at the end."
       />
+
+      {/* history failed but a live interview is on screen: warn, don't hide it */}
+      {loadError && interview && (
+        <div style={{ marginBottom: 20 }}>
+          <ErrorState
+        detail={loadError}
+            title="We couldn't load your past interviews"
+            message="Your current interview below is fine. Your past interviews are safe."
+            onRetry={loadHistory}
+          />
+        </div>
+      )}
 
       {!interview && (
         <section className="clay-pop" style={{ ...clay(C.white, 36), padding: "28px 32px", marginBottom: 24 }}>
@@ -412,6 +474,20 @@ export default function MockInterviewPage() {
             Tip: answer in full sentences, like a real interview. Short answers
             get a follow-up question.
           </p>
+
+          {drivesError && (
+            <p role="status" style={{ fontSize: 13.5, color: C.muted, marginTop: 10, lineHeight: 1.55 }}>
+              We couldn&apos;t load your drives, so only a general interview is available for now —{" "}
+              <button
+                type="button"
+                onClick={loadDrives}
+                style={{ color: C.violetDeep, fontWeight: 700, background: "none", border: "none", cursor: "pointer", padding: 0, fontSize: 13.5 }}
+              >
+                try loading drives again
+              </button>
+              .
+            </p>
+          )}
         </section>
       )}
 
@@ -542,7 +618,10 @@ export default function MockInterviewPage() {
                     rows={3}
                     placeholder="Type your answer in English..."
                     value={answer}
-                    onChange={(e) => setAnswer(e.target.value)}
+                    onChange={(e) => {
+                      setAnswer(e.target.value);
+                      saveDraft(ANSWER_DRAFT_KEY, e.target.value);
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send();
                     }}
@@ -756,11 +835,11 @@ export default function MockInterviewPage() {
         </div>
       )}
 
-      {history.length > 0 && (
+      {pastInterviews.length > 0 && (
         <section style={{ ...clay(C.white, 36), padding: "24px 28px", marginTop: 20 }}>
           <ClayHeading>Past interviews</ClayHeading>
           <div className="mt-3 flex flex-wrap gap-2.5">
-            {history.map((h) => (
+            {pastInterviews.map((h) => (
               <PuffyButton key={h.id} small tone="soft" onClick={() => openHistory(h.id)}>
                 {`${h.roundType} · ${h.totalQuestions}Q · ${h.status === "COMPLETED" && h.band ? BAND_LABEL[h.band] : "In progress"} · ${new Date(h.createdAt).toLocaleDateString("en-IN")}`}
               </PuffyButton>

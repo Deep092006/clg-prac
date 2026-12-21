@@ -3,8 +3,9 @@
 // ai resume builder: chat left, live editable resume right
 // clay styled pass: puffy chat side, the resume document itself stays clean
 import { CSSProperties, ReactNode, useEffect, useRef, useState } from "react";
-import { api, get, apiError } from "@/lib/api";
-import { PageHeader, Loading } from "@/components/astryx-ui";
+import { api, get, apiError, isNotFound } from "@/lib/api";
+import { clearDraft, loadDraft, saveDraft } from "@/lib/draft";
+import { ErrorState, PageHeader, Loading } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -182,9 +183,12 @@ const clayStyles = `
   }
 `;
 
+const INPUT_DRAFT_KEY = "resume-builder-input";
+
 export default function ResumeBuilderPage() {
   const toast = useToast();
   const [view, setView] = useState<DraftView | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -193,7 +197,7 @@ export default function ResumeBuilderPage() {
   const chatEnd = useRef<HTMLDivElement>(null);
 
   // reopen the same draft after refresh
-  useEffect(() => {
+  function load() {
     const saved = localStorage.getItem("resumeDraftId");
 
     if (!saved) {
@@ -201,10 +205,25 @@ export default function ResumeBuilderPage() {
       return;
     }
 
+    setLoading(true);
+    setLoadError(null);
+
     get<DraftView>(`/student/resume-agent/${saved}`)
       .then(setView)
-      .catch(() => localStorage.removeItem("resumeDraftId"))
+      .catch((err) => {
+        // only a real 404 means the draft is gone; a hiccup keeps the id
+        if (isNotFound(err)) localStorage.removeItem("resumeDraftId");
+        else setLoadError(apiError(err));
+      })
       .finally(() => setLoading(false));
+  }
+
+  useEffect(load, []);
+
+  // bring back a chat message that never got sent
+  useEffect(() => {
+    const saved = loadDraft<string>(INPUT_DRAFT_KEY);
+    if (saved) setInput(saved);
   }, []);
 
   useEffect(() => {
@@ -243,8 +262,11 @@ export default function ResumeBuilderPage() {
         { text },
       );
       setView(res.data.data);
+      clearDraft(INPUT_DRAFT_KEY);
     } catch (err) {
       toast(apiError(err), "error");
+      // the message never saved: give the words back
+      setInput(text);
     } finally {
       setSending(false);
     }
@@ -311,6 +333,18 @@ export default function ResumeBuilderPage() {
   }
 
   if (loading) return <Loading />;
+
+  // the draft fetch failed: the draft is still saved, just unreachable
+  if (loadError) {
+    return (
+      <ErrorState
+        detail={loadError}
+        title="We couldn't load your resume draft"
+        message="This is on us, not you — your draft is safe. Check your connection and try again."
+        onRetry={load}
+      />
+    );
+  }
 
   if (!view) {
     return (
@@ -462,7 +496,10 @@ export default function ResumeBuilderPage() {
                   label="Your answer"
                   isLabelHidden
                   value={input}
-                  onChange={(v) => setInput(v)}
+                  onChange={(v) => {
+                    setInput(v);
+                    saveDraft(INPUT_DRAFT_KEY, v);
+                  }}
                   onEnter={send}
                   placeholder="Apne words me jawab do — Hinglish bhi chalega"
                 />

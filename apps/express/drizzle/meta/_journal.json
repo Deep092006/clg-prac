@@ -127,6 +127,13 @@
       "when": 1797751902804,
       "tag": "0017_good_grey_gargoyle",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797856039833,
+      "tag": "0018_offer_paperwork_deadline",
+      "breakpoints": true
     }
   ]
 }

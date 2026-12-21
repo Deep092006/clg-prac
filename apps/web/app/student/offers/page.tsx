@@ -5,7 +5,7 @@ import { CSSProperties, ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import { get, post, apiError } from "@/lib/api";
 import { Offer } from "@/lib/types";
-import { Loading, StatusBadge } from "@/components/astryx-ui";
+import { ErrorState, Loading, StatusBadge } from "@/components/astryx-ui";
 import { Celebration, CompanyTile } from "@/components/vibe";
 import { useToast } from "@/components/toast";
 
@@ -119,11 +119,15 @@ function PuffyButton({
 export default function OffersPage() {
   const toast = useToast();
   const [offers, setOffers] = useState<Offer[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState("");
   const [justAccepted, setJustAccepted] = useState("");
 
   function load() {
-    get<Offer[]>("/student/offers").then(setOffers).catch(() => setOffers([]));
+    setLoadError(null);
+    get<Offer[]>("/student/offers")
+      .then(setOffers)
+      .catch((err) => setLoadError(apiError(err)));
   }
 
   useEffect(load, []);
@@ -149,6 +153,17 @@ export default function OffersPage() {
     } finally {
       setBusy("");
     }
+  }
+
+  if (loadError) {
+    return (
+      <ErrorState
+        detail={loadError}
+        title="We couldn't load your offers"
+        message="This is on us, not you — your offers are safe. Check your connection and try again."
+        onRetry={load}
+      />
+    );
   }
 
   if (!offers) return <Loading />;

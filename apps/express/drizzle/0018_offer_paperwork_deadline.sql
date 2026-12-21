@@ -1,0 +1,1 @@
+ALTER TABLE "offers" ADD COLUMN "paperwork_deadline" timestamp with time zone;

@@ -2,9 +2,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { get } from "@/lib/api";
+import { get, apiError} from "@/lib/api";
 import { DriveSummary } from "@/lib/types";
-import { Loading } from "@/components/astryx-ui";
+import { ErrorState, Loading } from "@/components/astryx-ui";
 import { useDesignStyle } from "@/components/style-context";
 import { DrivesViewProps } from "@/components/styles/types";
 import { DrivesFresh } from "@/components/styles/drives-fresh";
@@ -44,12 +44,18 @@ function isClosed(drive: DriveSummary) {
 export default function StudentDrives() {
   const style = useDesignStyle();
   const [drives, setDrives] = useState<DriveSummary[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "eligible" | "closing">("all");
   const [search, setSearch] = useState("");
 
-  useEffect(() => {
-    get<DriveSummary[]>("/student/drives").then(setDrives).catch(() => setDrives([]));
-  }, []);
+  function load() {
+    setLoadError(null);
+    get<DriveSummary[]>("/student/drives")
+      .then(setDrives)
+      .catch((err) => setLoadError(apiError(err)));
+  }
+
+  useEffect(load, []);
 
   const visible = useMemo(() => {
     if (!drives) return [];
@@ -90,6 +96,17 @@ export default function StudentDrives() {
     }
     return { closingSoon, open, closed };
   }, [visible]);
+
+  if (loadError) {
+    return (
+      <ErrorState
+        detail={loadError}
+        title="We couldn't load company drives"
+        message="This is on us, not you — your applications are safe. Check your connection and try again."
+        onRetry={load}
+      />
+    );
+  }
 
   if (!drives) return <Loading />;
 

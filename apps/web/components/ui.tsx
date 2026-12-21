@@ -78,13 +78,27 @@ export function Loading() {
   );
 }
 
-export function FieldError({ message }: { message?: string }) {
+// role alert so screen readers announce the error as soon as it shows
+export function FieldError({ message, id }: { message?: string; id?: string }) {
   if (!message) return null;
-  return <p className="mt-1 text-xs text-danger">{message}</p>;
+  return (
+    <p id={id} role="alert" className="mt-1 text-xs text-danger">
+      {message}
+    </p>
+  );
 }
 
-export function Label({ children }: { children: ReactNode }) {
+// htmlFor ties the label to its input, so clicks focus the field too
+export function Label({
+  children,
+  htmlFor,
+}: {
+  children: ReactNode;
+  htmlFor?: string;
+}) {
   return (
-    <label className="mb-1.5 block text-sm font-medium">{children}</label>
+    <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-medium">
+      {children}
+    </label>
   );
 }

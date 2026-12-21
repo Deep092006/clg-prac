@@ -4,7 +4,8 @@
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import NextLink from "next/link";
 import { api, get, apiError } from "@/lib/api";
-import { Loading } from "@/components/astryx-ui";
+import { clearDraft, loadDraft, saveDraft } from "@/lib/draft";
+import { ErrorState, Loading } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
 import { DriveSummary } from "@/lib/types";
 import { Button } from "@astryxdesign/core/Button";
@@ -126,10 +127,14 @@ function renderChatText(text: string) {
   );
 }
 
+const INPUT_DRAFT_KEY = "study-plan-input";
+
 export default function StudyPlanPage() {
   const toast = useToast();
   const [view, setView] = useState<PlanView | null>(null);
   const [drives, setDrives] = useState<DriveSummary[]>([]);
+  const [drivesError, setDrivesError] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [sending, setSending] = useState(false);
@@ -142,15 +147,27 @@ export default function StudyPlanPage() {
   );
   const chatEnd = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  function load() {
+    setLoading(true);
+    setLoadError(null);
+    setDrivesError(false);
+
     get<PlanView | null>("/student/study-plan")
       .then(setView)
-      .catch(() => setView(null))
+      .catch((err) => setLoadError(apiError(err)))
       .finally(() => setLoading(false));
 
     get<DriveSummary[]>("/student/drives")
       .then((d) => setDrives(d.filter((x) => x.eligible)))
-      .catch(() => setDrives([]));
+      .catch(() => setDrivesError(true));
+  }
+
+  useEffect(load, []);
+
+  // bring back a refine message that never got sent
+  useEffect(() => {
+    const saved = loadDraft<string>(INPUT_DRAFT_KEY);
+    if (saved) setInput(saved);
   }, []);
 
   useEffect(() => {
@@ -192,8 +209,11 @@ export default function StudyPlanPage() {
         text,
       });
       setView(res.data.data);
+      clearDraft(INPUT_DRAFT_KEY);
     } catch (err) {
       toast(apiError(err), "error");
+      // the message never saved: give the words back
+      setInput(text);
     } finally {
       setSending(false);
     }
@@ -213,6 +233,18 @@ export default function StudyPlanPage() {
   }
 
   if (loading) return <Loading />;
+
+  // a failed load must never look like "no plan yet"
+  if (loadError) {
+    return (
+      <ErrorState
+        detail={loadError}
+        title="We couldn't load your study plan"
+        message="This is on us, not you — your plan is safe. Check your connection and try again."
+        onRetry={load}
+      />
+    );
+  }
 
   const totalTasks = view?.days.reduce((n, d) => n + d.tasks.length, 0) ?? 0;
   const doneTasks =
@@ -305,6 +337,20 @@ export default function StudyPlanPage() {
           Plan tumhari skill gaps, drive deadline aur Prepare library ke asli
           resources dekh kar banta hai. Thoda time lag sakta hai.
         </p>
+
+        {drivesError && (
+          <p role="status" style={{ fontSize: 13.5, color: C.muted, marginTop: 10, lineHeight: 1.55 }}>
+            We couldn&apos;t load your drives, so the Target list is empty for now. A general plan still works —{" "}
+            <button
+              type="button"
+              onClick={load}
+              style={{ color: C.violetDeep, fontWeight: 700, background: "none", border: "none", cursor: "pointer", padding: 0, fontSize: 13.5 }}
+            >
+              try loading drives again
+            </button>
+            .
+          </p>
+        )}
       </section>
 
       {view && (
@@ -511,7 +557,10 @@ export default function StudyPlanPage() {
                       label="Refine message"
                       isLabelHidden
                       value={input}
-                      onChange={(v) => setInput(v)}
+                      onChange={(v) => {
+                        setInput(v);
+                        saveDraft(INPUT_DRAFT_KEY, v);
+                      }}
                       onEnter={send}
                       placeholder="Jaise: Day 4 light kar do"
                     />

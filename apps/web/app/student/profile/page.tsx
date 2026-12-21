@@ -3,7 +3,8 @@
 import { CSSProperties, ReactNode, useEffect, useState } from "react";
 import NextLink from "next/link";
 import { get, patch, put, apiError } from "@/lib/api";
-import { Loading } from "@/components/astryx-ui";
+import { clearDraft, loadDraft, saveDraft } from "@/lib/draft";
+import { ErrorState, Loading } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
 import { Selector } from "@astryxdesign/core/Selector";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -154,18 +155,30 @@ function SectionTitle({ blob, children, hint }: { blob: string; children: ReactN
   );
 }
 
+const DRAFT_KEY = "profile-draft";
+
+interface ProfileDraft {
+  form: Record<string, string>;
+  selectedSkills: string[];
+}
+
 export default function ProfilePage() {
   const toast = useToast();
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [departments, setDepartments] = useState<Master[]>([]);
   const [batches, setBatches] = useState<Master[]>([]);
   const [allSkills, setAllSkills] = useState<Master[]>([]);
   const [form, setForm] = useState<Record<string, string>>({});
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [restored, setRestored] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    async function load() {
+  async function load() {
+    setLoadError(null);
+
+    try {
       const [p, deps, bats, skills] = await Promise.all([
         get<Profile>("/student/profile"),
         get<Master[]>("/masters/departments"),
@@ -176,8 +189,8 @@ export default function ProfilePage() {
       setDepartments(deps);
       setBatches(bats);
       setAllSkills(skills);
-      setSelectedSkills(p.skills.map((s) => s.id));
-      setForm({
+
+      const fetchedForm = {
         roll_number: p.roll_number ?? "",
         phone: p.phone ?? "",
         department_id: p.department?.id ?? "",
@@ -194,23 +207,45 @@ export default function ProfilePage() {
         github_url: p.github_url ?? "",
         linkedin_url: p.linkedin_url ?? "",
         portfolio_url: p.portfolio_url ?? "",
-      });
-    }
-    load().catch(() => {});
+      };
+      const fetchedSkills = p.skills.map((s) => s.id);
+
+      // unsaved edits win over the fetched profile, and we say so
+      const draft = loadDraft<ProfileDraft>(DRAFT_KEY);
+
+      if (draft) {
+        setForm({ ...fetchedForm, ...draft.form });
+        setSelectedSkills(draft.selectedSkills ?? fetchedSkills);
+        setRestored(true);
+      } else {
+        setForm(fetchedForm);
+        setSelectedSkills(fetchedSkills);
+      }
+    } catch (err) { setLoadError(apiError(err)); }
+  }
+
+  useEffect(() => {
+    load();
   }, []);
 
+  // every edit lands in the draft, so a session redirect loses nothing
   function set(key: string, value: string) {
-    setForm((old) => ({ ...old, [key]: value }));
+    const next = { ...form, [key]: value };
+    setForm(next);
+    saveDraft(DRAFT_KEY, { form: next, selectedSkills });
   }
 
   function toggleSkill(id: string) {
-    setSelectedSkills((old) =>
-      old.includes(id) ? old.filter((s) => s !== id) : [...old, id],
-    );
+    const next = selectedSkills.includes(id)
+      ? selectedSkills.filter((s) => s !== id)
+      : [...selectedSkills, id];
+    setSelectedSkills(next);
+    saveDraft(DRAFT_KEY, { form, selectedSkills: next });
   }
 
   async function save() {
     setBusy(true);
+    setSaveError("");
     try {
       const body: Record<string, unknown> = {};
       if (form.roll_number) body.roll_number = form.roll_number;
@@ -238,14 +273,31 @@ export default function ProfilePage() {
       await patch("/student/profile", body);
       await put("/student/skills", { skill_ids: selectedSkills });
 
+      // saved: the draft has done its job
+      clearDraft(DRAFT_KEY);
+      setRestored(false);
+
       const fresh = await get<Profile>("/student/profile");
       setProfile(fresh);
       toast("Profile saved");
     } catch (err) {
+      // toast announces it; the banner keeps it on screen until the next save
+      setSaveError(apiError(err));
       toast(apiError(err), "error");
     } finally {
       setBusy(false);
     }
+  }
+
+  if (loadError) {
+    return (
+      <ErrorState
+        detail={loadError}
+        title="We couldn't load your profile"
+        message="This is on us, not you — your profile is safe. Check your connection and try again."
+        onRetry={load}
+      />
+    );
   }
 
   if (!profile) return <Loading />;
@@ -293,6 +345,30 @@ export default function ProfilePage() {
           My resumes →
         </PuffyButton>
       </div>
+
+      {restored && (
+        <section
+          role="status"
+          className="clay-pop clay-pop-1"
+          style={{ ...clay(C.skyTint, 32), padding: "18px 24px", marginBottom: 20 }}
+        >
+          <p style={{ fontSize: 14, color: C.muted, lineHeight: 1.55 }}>
+            Restored your unsaved edits — they were kept safe while you logged back in. Save when you are ready.
+          </p>
+        </section>
+      )}
+
+      {saveError && (
+        <section
+          role="alert"
+          className="clay-pop clay-pop-1"
+          style={{ ...clay(C.butterTint, 32), padding: "18px 24px", marginBottom: 20 }}
+        >
+          <p style={{ fontSize: 14, color: C.muted, lineHeight: 1.55 }}>
+            Your profile did not save: {saveError} Your edits are still here — fix the issue and save again.
+          </p>
+        </section>
+      )}
 
       {profile.missing_fields.length > 0 && (
         <section

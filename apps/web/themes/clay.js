@@ -92,8 +92,8 @@ export const clayTheme = {
     "--_astryx-pre-tempo-duration-slow": "700ms",
     "--_astryx-pre-tempo-duration-slow-max": "935ms",
     "--_astryx-motion-tempo": "1",
-    "--font-family-body": "Figtree, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
-    "--font-family-heading": "Figtree, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+    "--font-family-body": "var(--font-outfit), sans-serif",
+    "--font-family-heading": "var(--font-fredoka), sans-serif",
     "--font-family-code": "ui-monospace, \"SF Mono\", Monaco, Consolas, \"Liberation Mono\", \"Courier New\", monospace",
     "--color-syntax-keyword": "light-dark(#6b187c, #efa8ff)",
     "--color-syntax-string": "light-dark(#0b5615, #a4d6a3)",
@@ -216,7 +216,7 @@ export const clayTheme = {
     "--color-warning-muted": "light-dark(#fae19e, #e2b6233D)",
     "--color-border": "light-dark(#E2D9FF, #352A55)",
     "--color-border-emphasized": "light-dark(#C9B8FF, #4A3A75)",
-    "--color-border-control": "light-dark(#d4d4d4, #525252)",
+    "--color-border-control": "light-dark(#7E6CC4, #A78BFA)",
     "--color-skeleton": "light-dark(#d4d4d4, #525252)",
     "--color-track": "light-dark(#c6c6c6, #5e5e5e)",
     "--color-shadow": "light-dark(#0000001A, #0000004D)",
@@ -276,7 +276,10 @@ export const clayTheme = {
     "--shadow-inset-success": "inset 0px 0px 0px 2px #2f7d334D",
     "--shadow-inset-warning": "inset 0px 0px 0px 2px #f8d36a4D",
     "--shadow-inset-error": "inset 0px 0px 0px 2px #de47454D",
-    "--focus-outline-color": "light-dark(#6A45E8, #A78BFA)"
+    "--focus-outline-color": "light-dark(#6A45E8, #A78BFA)",
+    "--size-element-sm": "36px",
+    "--size-element-md": "44px",
+    "--size-element-lg": "48px"
   },
   localTokens: {
     "--astryx-theme-neutral-color-status-fill-accent": "light-dark(#0074e2, #6d9cfe)"

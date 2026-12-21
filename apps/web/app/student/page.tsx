@@ -1,10 +1,12 @@
 // student home: a senior's morning brief — where you stand, your next move, your journey
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { get, post } from "@/lib/api";
+import { get, post, apiError} from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { ErrorState } from "@/components/astryx-ui";
+import { useToast } from "@/components/toast";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { ApplicationSummary, DriveSummary, Offer } from "@/lib/types";
 import { JourneyStage } from "@/components/vibe";
@@ -90,24 +92,80 @@ function greeting() {
 export default function StudentHome() {
   const style = useDesignStyle();
   const { user } = useAuth();
+  const toast = useToast();
   const [home, setHome] = useState<Home | null>(null);
   const [drives, setDrives] = useState<DriveSummary[]>([]);
   const [applications, setApplications] = useState<ApplicationSummary[]>([]);
   const [offers, setOffers] = useState<Offer[]>([]);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [confirmedRounds, setConfirmedRounds] = useState<Set<string>>(new Set());
+  const [pendingRounds, setPendingRounds] = useState<Set<string>>(new Set());
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [partialErrors, setPartialErrors] = useState<string[]>([]);
+
+  // only the newest load may paint: an older slow run must not overwrite it
+  const loadRun = useRef(0);
+
+  // wait for every fetch to settle: no half-painted dashboard, no silent gaps
+  async function load() {
+    const run = ++loadRun.current;
+    setLoading(true);
+    setLoadError(null);
+    setPartialErrors([]);
+
+    const failed: string[] = [];
+
+    const results = await Promise.allSettled([
+      get<Home>("/student/home"),
+      get<DriveSummary[]>("/student/drives"),
+      get<ApplicationSummary[]>("/student/applications"),
+      get<Offer[]>("/student/offers"),
+      get<Profile>("/student/profile"),
+    ]);
+
+    if (run !== loadRun.current) return;
+
+    const [homeRes, drivesRes, appsRes, offersRes, profileRes] = results;
+
+    if (homeRes.status === "fulfilled") setHome(homeRes.value);
+    else setLoadError(apiError(homeRes.reason));
+
+    if (drivesRes.status === "fulfilled") setDrives(drivesRes.value);
+    else failed.push("drives");
+
+    if (appsRes.status === "fulfilled") setApplications(appsRes.value);
+    else failed.push("applications");
+
+    if (offersRes.status === "fulfilled") setOffers(offersRes.value);
+    else failed.push("offers");
+
+    if (profileRes.status === "fulfilled") setProfile(profileRes.value);
+    else failed.push("profile");
+
+    setPartialErrors(failed);
+    setLoading(false);
+  }
 
   useEffect(() => {
-    get<Home>("/student/home").then(setHome).catch(() => {});
-    get<DriveSummary[]>("/student/drives").then(setDrives).catch(() => {});
-    get<ApplicationSummary[]>("/student/applications").then(setApplications).catch(() => {});
-    get<Offer[]>("/student/offers").then(setOffers).catch(() => {});
-    get<Profile>("/student/profile").then(setProfile).catch(() => {});
+    load();
   }, []);
 
-  if (!home) {
+  if (loadError) {
     return (
-      <div className="space-y-4">
+      <ErrorState
+        detail={loadError}
+        title="We couldn't load your dashboard"
+        message="This is on us, not you — your applications and offers are safe. Check your connection and try again."
+        onRetry={load}
+      />
+    );
+  }
+
+  if (loading || !home) {
+    return (
+      <div className="space-y-4" role="status" aria-busy="true" aria-label="Loading">
+        <span className="sr-only">Loading…</span>
         <Skeleton height={190} />
         <Skeleton height={110} />
         <Skeleton height={220} />
@@ -131,11 +189,26 @@ export default function StudentHome() {
   const totalFields = neededFields.length + optionalFields.length;
   const nextNeeded = neededFields.find((f) => missing.has(f.key));
 
+  // confirmed means the server said yes, never before
   async function confirmAttendance(applicationId: string, roundId: string) {
-    await post(`/student/applications/${applicationId}/confirm-attendance`, {
-      round_id: roundId,
-    }).catch(() => {});
-    setConfirmedRounds((prev) => new Set(prev).add(roundId));
+    if (pendingRounds.has(roundId)) return;
+
+    setPendingRounds((prev) => new Set(prev).add(roundId));
+
+    try {
+      await post(`/student/applications/${applicationId}/confirm-attendance`, {
+        round_id: roundId,
+      });
+      setConfirmedRounds((prev) => new Set(prev).add(roundId));
+    } catch {
+      toast("Couldn't confirm — try again", "error");
+    } finally {
+      setPendingRounds((prev) => {
+        const next = new Set(prev);
+        next.delete(roundId);
+        return next;
+      });
+    }
   }
 
   // the senior line: the one thing that matters most right now
@@ -225,8 +298,10 @@ export default function StudentHome() {
     stages,
     stats: { applied: applications.length, inRounds: inRounds.length, offers: offers.length },
     pendingOffers,
+    acceptedOffer: acceptedOffers[0] ?? null,
     roundApps,
     confirmedRounds,
+    pendingRounds,
     onConfirm: confirmAttendance,
     eligibleDrives,
     applications,
@@ -234,22 +309,39 @@ export default function StudentHome() {
     statusWords,
   };
 
-  if (style === "editorial") return <HomeEditorial {...props} />;
-  if (style === "console") return <HomeConsole {...props} />;
-  if (style === "notebook") return <HomeNotebook {...props} />;
-  if (style === "bento") return <HomeBento {...props} />;
-  if (style === "luxe") return <HomeLuxe {...props} />;
-  if (style === "pop") return <HomePop {...props} />;
-  if (style === "kinetic") return <HomeKinetic {...props} />;
-  if (style === "brutal") return <HomeBrutal {...props} />;
-  if (style === "glass") return <HomeGlass {...props} />;
-  if (style === "swiss") return <HomeSwiss {...props} />;
-  if (style === "clay") return <HomeClay {...props} />;
-  if (style === "aurora") return <HomeAurora {...props} />;
-  if (style === "y2k") return <HomeY2k {...props} />;
-  if (style === "riso") return <HomeRiso {...props} />;
-  if (style === "banker") return <HomeBanker {...props} />;
-  if (style === "precision") return <HomePrecision {...props} />;
-  if (style === "atelier") return <HomeAtelier {...props} />;
-  return <HomeFresh {...props} />;
+  let view = <HomeFresh {...props} />;
+  if (style === "editorial") view = <HomeEditorial {...props} />;
+  if (style === "console") view = <HomeConsole {...props} />;
+  if (style === "notebook") view = <HomeNotebook {...props} />;
+  if (style === "bento") view = <HomeBento {...props} />;
+  if (style === "luxe") view = <HomeLuxe {...props} />;
+  if (style === "pop") view = <HomePop {...props} />;
+  if (style === "kinetic") view = <HomeKinetic {...props} />;
+  if (style === "brutal") view = <HomeBrutal {...props} />;
+  if (style === "glass") view = <HomeGlass {...props} />;
+  if (style === "swiss") view = <HomeSwiss {...props} />;
+  if (style === "clay") view = <HomeClay {...props} />;
+  if (style === "aurora") view = <HomeAurora {...props} />;
+  if (style === "y2k") view = <HomeY2k {...props} />;
+  if (style === "riso") view = <HomeRiso {...props} />;
+  if (style === "banker") view = <HomeBanker {...props} />;
+  if (style === "precision") view = <HomePrecision {...props} />;
+  if (style === "atelier") view = <HomeAtelier {...props} />;
+
+  // a secondary fetch failed: say so above the cards, never show wrong numbers quietly
+  return (
+    <div>
+      {partialErrors.length > 0 && (
+        <div style={{ marginBottom: 20 }}>
+          <ErrorState
+        detail={loadError}
+            title="Some parts couldn't load"
+            message={`We couldn't load your ${partialErrors.join(", ")} just now, so the numbers below may be incomplete. Your data is safe.`}
+            onRetry={load}
+          />
+        </div>
+      )}
+      {view}
+    </div>
+  );
 }

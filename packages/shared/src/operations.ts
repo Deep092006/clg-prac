@@ -25,6 +25,7 @@ export const issueOfferSchema = z.object({
   application_id: z.string().uuid(),
   package_lpa: z.number().positive().max(9999),
   expires_in_days: z.number().int().min(1).max(60).default(7),
+  paperwork_deadline: z.string().datetime().optional(),
 });
 export type IssueOfferInput = z.infer<typeof issueOfferSchema>;
 

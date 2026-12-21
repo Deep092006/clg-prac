@@ -17,8 +17,12 @@ export interface HomeViewProps {
   stages: JourneyStage[];
   stats: { applied: number; inRounds: number; offers: number };
   pendingOffers: Offer[];
+  // the accepted offer when placed, drives the paperwork next-move card
+  acceptedOffer: Offer | null;
   roundApps: ApplicationSummary[];
   confirmedRounds: Set<string>;
+  // rounds whose confirm post is still in flight (button stays disabled)
+  pendingRounds?: Set<string>;
   onConfirm: (applicationId: string, roundId: string) => void;
   eligibleDrives: DriveSummary[];
   applications: ApplicationSummary[];

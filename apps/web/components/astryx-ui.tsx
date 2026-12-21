@@ -116,7 +116,8 @@ export function EmptyState({
 
 export function Loading() {
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" role="status" aria-busy="true" aria-label="Loading">
+      <span className="sr-only">Loading…</span>
       <Skeleton height={36} width="35%" />
       <Skeleton height={160} />
       <Skeleton height={220} />
@@ -124,11 +125,133 @@ export function Loading() {
   );
 }
 
-export function FieldError({ message }: { message?: string }) {
+// load failed: say what failed, reassure, offer retry (clay error template)
+// actionHref/actionLabel swap the retry button for a back link (not-found)
+export function ErrorState({
+  title,
+  message,
+  detail,
+  onRetry,
+  actionLabel,
+  actionHref,
+}: {
+  title: string;
+  message: string;
+  detail?: string | null;
+  onRetry?: () => void;
+  actionLabel?: string;
+  actionHref?: string;
+}) {
+  return (
+    <section
+      role="alert"
+      style={{
+        background: "#FFFFFF",
+        borderRadius: 36,
+        boxShadow:
+          "inset 6px 6px 12px rgba(255,255,255,0.7), inset -6px -6px 12px rgba(43,33,69,0.08), 12px 16px 24px rgba(90,70,180,0.18)",
+        padding: "40px 36px",
+        textAlign: "center",
+      }}
+    >
+      <p
+        style={{
+          fontFamily: "var(--font-fredoka), sans-serif",
+          fontWeight: 600,
+          fontSize: 22,
+          color: "#2B2145",
+        }}
+      >
+        {title}
+      </p>
+
+      <p
+        style={{
+          fontSize: 14.5,
+          color: "#655691",
+          marginTop: 8,
+          lineHeight: 1.55,
+          maxWidth: 480,
+          marginInline: "auto",
+        }}
+      >
+        {message}
+      </p>
+
+      {detail ? (
+        <p
+          style={{
+            fontSize: 13,
+            color: "#655691",
+            marginTop: 6,
+            lineHeight: 1.5,
+            maxWidth: 480,
+            marginInline: "auto",
+          }}
+        >
+          {detail}
+        </p>
+      ) : null}
+
+      <div style={{ marginTop: 20 }}>
+        {/* plain clay pill: the astryx primary button rendered invisible here
+            (transparent bg, white label), so the retry action uses explicit clay colors */}
+        {actionHref && actionLabel ? (
+          <Link
+            href={actionHref}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              minHeight: 44,
+              padding: "10px 26px",
+              borderRadius: 999,
+              background: "#6A45E8",
+              color: "#FFFFFF",
+              fontFamily: "var(--font-fredoka), sans-serif",
+              fontWeight: 600,
+              fontSize: 15,
+              textDecoration: "none",
+              boxShadow: "0 8px 18px rgba(106,69,232,0.35)",
+            }}
+          >
+            {actionLabel}
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={onRetry}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              minHeight: 44,
+              padding: "10px 26px",
+              borderRadius: 999,
+              border: "none",
+              background: "#6A45E8",
+              color: "#FFFFFF",
+              fontFamily: "var(--font-fredoka), sans-serif",
+              fontWeight: 600,
+              fontSize: 15,
+              cursor: "pointer",
+              boxShadow: "0 8px 18px rgba(106,69,232,0.35)",
+            }}
+          >
+            Try again
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+// role alert so screen readers announce the error as soon as it shows
+export function FieldError({ message, id }: { message?: string; id?: string }) {
   if (!message) return null;
   return (
     <Text type="supporting" color="secondary" display="block">
-      <span className="text-danger">{message}</span>
+      <span id={id} role="alert" className="text-danger">
+        {message}
+      </span>
     </Text>
   );
 }

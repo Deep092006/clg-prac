@@ -28,15 +28,15 @@ export function timeLeft(deadline: Date) {
   const minutes = Math.floor(diffMs / 60000);
 
   if (minutes < 60) {
-    return `${minutes} minutes left`;
+    return minutes === 1 ? "1 minute left" : `${minutes} minutes left`;
   }
 
   const hours = Math.floor(minutes / 60);
 
   if (hours < 24) {
-    return `${hours} hours left`;
+    return hours === 1 ? "1 hour left" : `${hours} hours left`;
   }
 
   const days = Math.floor(hours / 24);
-  return `${days} days left`;
+  return days === 1 ? "1 day left" : `${days} days left`;
 }

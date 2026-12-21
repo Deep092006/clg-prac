@@ -3,9 +3,9 @@
 
 import { CSSProperties, ReactNode, use, useEffect, useState } from "react";
 import Link from "next/link";
-import { get, post, apiError } from "@/lib/api";
+import { get, post, apiError, isNotFound } from "@/lib/api";
 import { ApplicationSummary } from "@/lib/types";
-import { Loading, StatusBadge } from "@/components/astryx-ui";
+import { ErrorState, Loading, StatusBadge } from "@/components/astryx-ui";
 import { CompanyTile } from "@/components/vibe";
 import { useToast } from "@/components/toast";
 
@@ -157,10 +157,21 @@ export default function ApplicationDetail({ params }: { params: Promise<{ id: st
   const { id } = use(params);
   const toast = useToast();
   const [app, setApp] = useState<ApplicationSummary | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
   const [busy, setBusy] = useState(false);
 
   function load() {
-    get<ApplicationSummary>(`/student/applications/${id}`).then(setApp).catch(() => {});
+    setLoadError(null);
+    setNotFound(false);
+
+    get<ApplicationSummary>(`/student/applications/${id}`)
+      .then(setApp)
+      .catch((err) => {
+        // a bad id is a dead end, not a loading screen
+        if (isNotFound(err)) setNotFound(true);
+        else setLoadError(apiError(err));
+      });
   }
 
   useEffect(load, [id]);
@@ -177,6 +188,29 @@ export default function ApplicationDetail({ params }: { params: Promise<{ id: st
     } finally {
       setBusy(false);
     }
+  }
+
+  if (notFound) {
+    return (
+      <ErrorState
+        detail={loadError}
+        title="This application isn't available"
+        message="The link may be wrong, or this application no longer exists. Your other applications are still here."
+        actionLabel="Back to applications"
+        actionHref="/student/applications"
+      />
+    );
+  }
+
+  if (loadError) {
+    return (
+      <ErrorState
+        detail={loadError}
+        title="We couldn't load this application"
+        message="This is on us, not you — your application is safe. Check your connection and try again."
+        onRetry={load}
+      />
+    );
   }
 
   if (!app) return <Loading />;

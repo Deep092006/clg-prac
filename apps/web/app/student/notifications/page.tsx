@@ -3,8 +3,9 @@
 
 import { CSSProperties, ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
-import { get, post } from "@/lib/api";
-import { Loading } from "@/components/astryx-ui";
+import { get, post, apiError} from "@/lib/api";
+import { ErrorState, Loading } from "@/components/astryx-ui";
+import { useToast } from "@/components/toast";
 
 // clay palette
 const C = {
@@ -75,19 +76,49 @@ interface NotificationItem {
 }
 
 export default function NotificationsPage() {
+  const toast = useToast();
   const [items, setItems] = useState<NotificationItem[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
 
   function load() {
+    setLoadError(null);
     get<{ items: NotificationItem[] }>("/notifications")
       .then((d) => setItems(d.items))
-      .catch(() => setItems([]));
+      .catch((err) => setLoadError(apiError(err)));
   }
 
   useEffect(load, []);
 
+  // a failed mark-read says so and the item stays unread
   async function markRead(id: string) {
-    await post(`/notifications/${id}/read`);
-    load();
+    if (busyIds.has(id)) return;
+
+    setBusyIds((prev) => new Set(prev).add(id));
+
+    try {
+      await post(`/notifications/${id}/read`);
+      load();
+    } catch {
+      toast("Couldn't mark as read — try again", "error");
+    } finally {
+      setBusyIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }
+  }
+
+  if (loadError) {
+    return (
+      <ErrorState
+        detail={loadError}
+        title="We couldn't load your notifications"
+        message="This is on us, not you — your updates are safe. Check your connection and try again."
+        onRetry={load}
+      />
+    );
   }
 
   if (!items) return <Loading />;
@@ -196,22 +227,24 @@ export default function NotificationsPage() {
                 {!n.is_read && (
                   <button
                     type="button"
-                    className="clay-btn shrink-0"
+                    className="clay-btn min-h-11 shrink-0"
+                    disabled={busyIds.has(n.id)}
                     onClick={() => markRead(n.id)}
                     style={{
                       ...claySmall(C.lavenderPale),
-                      minHeight: 40,
+                      minHeight: 44,
                       padding: "8px 18px",
                       fontFamily: fredoka,
                       fontWeight: 600,
                       fontSize: 14,
                       color: C.ink,
                       border: "none",
-                      cursor: "pointer",
+                      cursor: busyIds.has(n.id) ? "wait" : "pointer",
+                      opacity: busyIds.has(n.id) ? 0.65 : 1,
                       whiteSpace: "nowrap",
                     }}
                   >
-                    Mark read
+                    {busyIds.has(n.id) ? "Marking…" : "Mark read"}
                   </button>
                 )}
               </div>

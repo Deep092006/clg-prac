@@ -4,7 +4,7 @@
 import { CSSProperties, ReactNode, useEffect, useState } from "react";
 import NextLink from "next/link";
 import { api, get, apiError } from "@/lib/api";
-import { EmptyState, Loading } from "@/components/astryx-ui";
+import { EmptyState, ErrorState, Loading } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
 import { DriveSummary } from "@/lib/types";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
@@ -281,21 +281,47 @@ export default function PreparePage() {
   const [drives, setDrives] = useState<DriveSummary[] | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [library, setLibrary] = useState<Library | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [libraryError, setLibraryError] = useState<string | null>(null);
+  const [gapsError, setGapsError] = useState<string | null>(null);
   const [category, setCategory] = useState("ALL");
   const [company, setCompany] = useState("ALL");
   const [search, setSearch] = useState("");
   const [onlyGaps, setOnlyGaps] = useState(false);
 
   function loadLibrary() {
+    setLibraryError(null);
     get<Library>("/student/prepare/resources")
       .then(setLibrary)
-      .catch(() => setLibrary({ resources: [], categories: {} }));
+      .catch((err) => setLibraryError(apiError(err)));
+  }
+
+  // gaps need drives + profile together; wait for all three to settle
+  async function load() {
+    setLoading(true);
+    setLibraryError(null);
+    setGapsError(null);
+
+    const [drivesRes, profileRes, libraryRes] = await Promise.allSettled([
+      get<DriveSummary[]>("/student/drives"),
+      get<Profile>("/student/profile"),
+      get<Library>("/student/prepare/resources"),
+    ]);
+
+    if (drivesRes.status === "fulfilled") setDrives(drivesRes.value);
+    else setGapsError(apiError(drivesRes.reason));
+
+    if (profileRes.status === "fulfilled") setProfile(profileRes.value);
+    else setGapsError(apiError(profileRes.reason));
+
+    if (libraryRes.status === "fulfilled") setLibrary(libraryRes.value);
+    else setLibraryError(apiError(libraryRes.reason));
+
+    setLoading(false);
   }
 
   useEffect(() => {
-    get<DriveSummary[]>("/student/drives").then(setDrives).catch(() => setDrives([]));
-    get<Profile>("/student/profile").then(setProfile).catch(() => {});
-    loadLibrary();
+    load();
   }, []);
 
   async function toggle(r: Resource) {
@@ -311,10 +337,21 @@ export default function PreparePage() {
     }
   }
 
-  if (!drives || !library) return <Loading />;
+  if (libraryError && !library) {
+    return (
+      <ErrorState
+        detail={libraryError}
+        title="We couldn't load your prep resources"
+        message="This is on us, not you — your progress is safe. Check your connection and try again."
+        onRetry={load}
+      />
+    );
+  }
+
+  if (loading || !library) return <Loading />;
 
   const mySkillIds = new Set((profile?.skills ?? []).map((s) => s.id));
-  const eligible = drives.filter((d) => d.eligible);
+  const eligible = (drives ?? []).filter((d) => d.eligible);
 
   // one gap row per missing skill, nearest deadline first
   const gaps: { skill: string; skillId: string; company: string; role: string; driveId: string }[] = [];
@@ -428,10 +465,28 @@ export default function PreparePage() {
         </div>
       </section>
 
+      {libraryError && (
+        <div style={{ marginBottom: 20 }}>
+          <ErrorState
+            detail={libraryError}
+            title="We couldn't refresh your resources"
+            message="What you see below may be out of date. Your progress is safe."
+            onRetry={loadLibrary}
+          />
+        </div>
+      )}
+
       <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 24 }}>Your skill gaps</h2>
 
       <div style={{ marginTop: 14 }}>
-        {gaps.length === 0 ? (
+        {gapsError ? (
+          <ErrorState
+            detail={gapsError}
+            title="We couldn't work out your skill gaps"
+            message="Your drives or profile didn't load, so we won't guess your gaps. The library below still works."
+            onRetry={load}
+          />
+        ) : gaps.length === 0 ? (
           <EmptyState
             title="No skill gaps right now"
             hint="Your profile skills cover every drive you are eligible for. The library below still has plenty to sharpen."

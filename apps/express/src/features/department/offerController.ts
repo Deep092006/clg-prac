@@ -13,7 +13,7 @@ import { AuthRequest } from "../../middleware/auth.js";
 import { audit } from "../../lib/audit.js";
 import { notify } from "../../lib/notify.js";
 import { addEvent } from "../../lib/applicationFlow.js";
-import { formatIst } from "../../lib/time.js";
+import { formatIst, timeLeft } from "../../lib/time.js";
 
 // is this string shaped like a uuid? bad shape means not found
 function looksLikeUuid(value: string) {
@@ -48,6 +48,13 @@ async function buildOffer(offer: typeof offers.$inferSelect) {
     status: offer.status,
     expires_at: offer.expiresAt,
     expires_ist: formatIst(offer.expiresAt),
+    paperwork_deadline: offer.paperworkDeadline,
+    paperwork_deadline_ist: offer.paperworkDeadline
+      ? formatIst(offer.paperworkDeadline)
+      : null,
+    paperwork_time_left: offer.paperworkDeadline
+      ? timeLeft(offer.paperworkDeadline)
+      : null,
     created_at: offer.createdAt,
   };
 }
@@ -108,6 +115,9 @@ export async function issueOffer(req: AuthRequest, res: Response) {
       packageLpa: String(req.body.package_lpa),
       status: "ISSUED",
       expiresAt,
+      paperworkDeadline: req.body.paperwork_deadline
+        ? new Date(req.body.paperwork_deadline)
+        : null,
     })
     .returning();
 

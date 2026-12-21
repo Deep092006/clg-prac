@@ -6,6 +6,8 @@ const baseURL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1
 export const api = axios.create({
   baseURL,
   withCredentials: true,
+  // a hung request fails in 15s and lands in the page's retry state
+  timeout: 15000,
 });
 
 // access token lives in memory only
@@ -19,6 +21,22 @@ api.interceptors.request.use((config) => {
   if (accessToken) {
     config.headers.Authorization = `Bearer ${accessToken}`;
   }
+
+  // ai calls think for a while (plan generate, mock report, ats, resume chat)
+  // and big files move slowly, so they get 90s instead of the normal 15s.
+  // cutting them at 15s would show an error while the server still works.
+  const url = config.url ?? "";
+  const slowCall =
+    url.includes("/resume-agent") ||
+    url.includes("/study-plan/generate") ||
+    (url.includes("/study-plan/") && url.endsWith("/message")) ||
+    url.includes("/ats-check") ||
+    url.includes("/mock-interview");
+
+  if (slowCall) {
+    config.timeout = 90000;
+  }
+
   return config;
 });
 
@@ -64,17 +82,39 @@ api.interceptors.response.use(
     } catch {
       setAccessToken(null);
       if (typeof window !== "undefined") {
-        window.location.href = "/login";
+        // reason=session: login explains the detour instead of a bare bounce
+        window.location.href = "/login?reason=session";
       }
       return Promise.reject(error);
     }
   },
 );
 
+// true when the server said "not found" (bad id, closed drive, ...)
+export function isNotFound(err: unknown): boolean {
+  return axios.isAxiosError(err) && err.response?.status === 404;
+}
+
 // read the api error message in plain words
 export function apiError(err: unknown): string {
   if (axios.isAxiosError(err)) {
-    return err.response?.data?.error?.message ?? "Something went wrong";
+    // timeout: the server may still be working, say so plainly
+    if (err.code === "ECONNABORTED") {
+      return "This is taking longer than usual — check your connection and try again";
+    }
+
+    // no answer at all: offline, or the server is down
+    if (!err.response) {
+      return "Couldn't reach the server — check your connection and try again";
+    }
+
+    // server answered but said nothing useful (proxy 500 when the api is down)
+    const serverMessage = err.response.data?.error?.message;
+    if (!serverMessage && err.response.status >= 500) {
+      return "Couldn't reach the server — check your connection and try again";
+    }
+
+    return serverMessage ?? "Something went wrong";
   }
   return "Something went wrong";
 }
@@ -100,17 +140,18 @@ export async function put<T>(url: string, body?: unknown): Promise<T> {
   return res.data.data as T;
 }
 
-// upload a file as multipart form data
+// upload a file as multipart form data (slow on college wifi, so 90s)
 export async function postForm<T>(url: string, form: FormData): Promise<T> {
   const res = await api.post(url, form, {
     headers: { "Content-Type": "multipart/form-data" },
+    timeout: 90000,
   });
   return res.data.data as T;
 }
 
 // download a file response (csv, zip) and save it in the browser
 export async function downloadFile(url: string, fileName: string) {
-  const res = await api.get(url, { responseType: "blob" });
+  const res = await api.get(url, { responseType: "blob", timeout: 90000 });
   const objectUrl = URL.createObjectURL(res.data as Blob);
   const link = document.createElement("a");
   link.href = objectUrl;

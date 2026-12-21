@@ -35,6 +35,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
+            role={t.kind === "error" ? "alert" : "status"}
             className="rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg"
             style={{
               background: t.kind === "success" ? "var(--success)" : "var(--danger)",

@@ -3,7 +3,7 @@
 import { CSSProperties, ReactNode, useEffect, useRef, useState } from "react";
 import NextLink from "next/link";
 import { api, get, apiError } from "@/lib/api";
-import { Loading } from "@/components/astryx-ui";
+import { ErrorState, Loading } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
 
 interface Resume {
@@ -152,10 +152,14 @@ export default function ResumesPage() {
   const toast = useToast();
   const fileInput = useRef<HTMLInputElement>(null);
   const [resumes, setResumes] = useState<Resume[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   function load() {
-    get<Resume[]>("/student/resumes").then(setResumes).catch(() => setResumes([]));
+    setLoadError(null);
+    get<Resume[]>("/student/resumes")
+      .then(setResumes)
+      .catch((err) => setLoadError(apiError(err)));
   }
 
   useEffect(load, []);
@@ -201,6 +205,17 @@ export default function ResumesPage() {
     }
   }
 
+  if (loadError) {
+    return (
+      <ErrorState
+        detail={loadError}
+        title="We couldn't load your resumes"
+        message="This is on us, not you — your resumes are safe. Check your connection and try again."
+        onRetry={load}
+      />
+    );
+  }
+
   if (!resumes) return <Loading />;
 
   return (
@@ -242,6 +257,7 @@ export default function ResumesPage() {
             ref={fileInput}
             type="file"
             accept="application/pdf"
+            aria-label="Upload resume PDF"
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0];

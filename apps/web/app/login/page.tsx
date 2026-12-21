@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { signinSchema, SigninInput } from "@placepath/shared";
@@ -11,10 +11,14 @@ import { apiError } from "@/lib/api";
 import { AuthCard } from "@/components/auth-card";
 import { FieldError, Label } from "@/components/ui";
 
-export default function LoginPage() {
+function LoginForm() {
   const { login } = useAuth();
   const router = useRouter();
+  const params = useSearchParams();
   const [error, setError] = useState("");
+
+  // bounced here by an expired session: explain it, unsaved work is kept
+  const sessionExpired = params.get("reason") === "session";
 
   const {
     register,
@@ -34,21 +38,45 @@ export default function LoginPage() {
 
   return (
     <AuthCard title="Welcome back" subtitle="Log in to your PlacePath account">
+      {sessionExpired && (
+        <p role="status" className="mb-4 rounded-lg bg-surface2 px-3 py-2 text-sm text-muted">
+          Your session expired — log in again to continue
+        </p>
+      )}
+
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div>
-          <Label>Email</Label>
-          <input className="input" type="email" placeholder="you@college.edu" {...register("email")} />
-          <FieldError message={errors.email?.message} />
+          <Label htmlFor="email">Email</Label>
+          <input
+            className="input"
+            type="email"
+            placeholder="you@college.edu"
+            {...register("email")}
+            id="email"
+            aria-invalid={errors.email ? true : undefined}
+            aria-describedby={errors.email ? "email-error" : undefined}
+          />
+          <FieldError id="email-error" message={errors.email?.message} />
         </div>
 
         <div>
-          <Label>Password</Label>
-          <input className="input" type="password" placeholder="Your password" {...register("password")} />
-          <FieldError message={errors.password?.message} />
+          <Label htmlFor="password">Password</Label>
+          <input
+            className="input"
+            type="password"
+            placeholder="Your password"
+            {...register("password")}
+            id="password"
+            aria-invalid={errors.password ? true : undefined}
+            aria-describedby={errors.password ? "password-error" : undefined}
+          />
+          <FieldError id="password-error" message={errors.password?.message} />
         </div>
 
         {error && (
-          <p className="rounded-lg bg-dangersoft px-3 py-2 text-sm text-danger">{error}</p>
+          <p role="alert" className="rounded-lg bg-dangersoft px-3 py-2 text-sm text-danger">
+            {error}
+          </p>
         )}
 
         <button className="btn btn-primary w-full" disabled={isSubmitting}>
@@ -56,10 +84,10 @@ export default function LoginPage() {
         </button>
 
         <div className="flex justify-between text-sm">
-          <Link href="/forgot-password" className="text-accent hover:underline">
+          <Link href="/forgot-password" className="inline-block py-2 text-accent hover:underline">
             Forgot password?
           </Link>
-          <Link href="/signup" className="text-accent hover:underline">
+          <Link href="/signup" className="inline-block py-2 text-accent hover:underline">
             Create account
           </Link>
         </div>
@@ -70,5 +98,13 @@ export default function LoginPage() {
         dept@demo.edu / Dept@1234
       </div>
     </AuthCard>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
   );
 }

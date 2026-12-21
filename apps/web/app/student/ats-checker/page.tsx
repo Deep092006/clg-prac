@@ -5,7 +5,7 @@
 import { CSSProperties, ReactNode, useEffect, useState } from "react";
 import NextLink from "next/link";
 import { api, get, apiError } from "@/lib/api";
-import { Loading, PageHeader } from "@/components/astryx-ui";
+import { ErrorState, Loading, PageHeader } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
 import { DriveSummary } from "@/lib/types";
 import { Selector } from "@astryxdesign/core/Selector";
@@ -339,25 +339,33 @@ function ComponentBar({
 export default function AtsCheckerPage() {
   const toast = useToast();
   const [reports, setReports] = useState<Report[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [drives, setDrives] = useState<DriveSummary[]>([]);
+  const [drivesError, setDrivesError] = useState(false);
   const [driveId, setDriveId] = useState("");
   const [running, setRunning] = useState(false);
   const [selected, setSelected] = useState<Report | null>(null);
 
   function load() {
+    setLoadError(null);
     get<Report[]>("/student/ats-check")
       .then((r) => {
         setReports(r);
         setSelected((prev) => prev ?? r[0] ?? null);
       })
-      .catch(() => setReports([]));
+      .catch((err) => setLoadError(apiError(err)));
+  }
+
+  function loadDrives() {
+    setDrivesError(false);
+    get<DriveSummary[]>("/student/drives")
+      .then((d) => setDrives(d.filter((x) => x.eligible)))
+      .catch(() => setDrivesError(true));
   }
 
   useEffect(() => {
     load();
-    get<DriveSummary[]>("/student/drives")
-      .then((d) => setDrives(d.filter((x) => x.eligible)))
-      .catch(() => setDrives([]));
+    loadDrives();
   }, []);
 
   async function run() {
@@ -390,6 +398,18 @@ export default function AtsCheckerPage() {
     }
   }
 
+  // a fresh report from Run stays visible even if the history reload fails
+  if (loadError && !selected) {
+    return (
+      <ErrorState
+        detail={loadError}
+        title="We couldn't load your ATS reports"
+        message="This is on us, not you — your past checks are safe. Check your connection and try again."
+        onRetry={load}
+      />
+    );
+  }
+
   if (!reports) return <Loading />;
 
   const c = selected?.report.components;
@@ -402,6 +422,17 @@ export default function AtsCheckerPage() {
         title="Resume ATS Checker"
         subtitle="Score har point ke explanation ke saath, aur AI ka deep analysis tumhare target role ke against."
       />
+
+      {loadError && selected && (
+        <div style={{ marginBottom: 20 }}>
+          <ErrorState
+        detail={loadError}
+            title="We couldn't refresh your past checks"
+            message="The report below is your latest. Your past checks are safe."
+            onRetry={load}
+          />
+        </div>
+      )}
 
       <section className="clay-pop" style={{ ...clay(C.white, 36), padding: "24px 28px", marginBottom: 24 }}>
         <div className="flex flex-wrap items-end gap-4">
@@ -424,6 +455,20 @@ export default function AtsCheckerPage() {
             Resume Builder kholo
           </PuffyButton>
         </div>
+
+        {drivesError && (
+          <p role="status" style={{ fontSize: 13.5, color: C.muted, marginTop: 14, lineHeight: 1.55 }}>
+            We couldn&apos;t load your drives, so only the general check is available for now —{" "}
+            <button
+              type="button"
+              onClick={loadDrives}
+              style={{ color: C.violetDeep, fontWeight: 700, background: "none", border: "none", cursor: "pointer", padding: 0, fontSize: 13.5 }}
+            >
+              try loading drives again
+            </button>
+            .
+          </p>
+        )}
       </section>
 
       {selected && c ? (

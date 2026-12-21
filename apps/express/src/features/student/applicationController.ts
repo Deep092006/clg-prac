@@ -1,6 +1,6 @@
 // applications: apply to a drive, track it, withdraw
 import { Response } from "express";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, inArray } from "drizzle-orm";
 import db from "../../db/index.js";
 import {
   users,
@@ -391,7 +391,8 @@ export async function applyToDrive(req: AuthRequest, res: Response) {
   res.status(201).json({ data: await buildApplication(application) });
 }
 
-// my applications
+// my applications: batch-load the join rows so the list stays one round of
+// queries instead of a few per application (home loads this on every visit)
 export async function listApplications(req: AuthRequest, res: Response) {
 
   const rows = await db
@@ -400,10 +401,116 @@ export async function listApplications(req: AuthRequest, res: Response) {
     .where(eq(applications.studentId, req.user!.sub))
     .orderBy(desc(applications.appliedAt));
 
-  const list = [];
-  for (const app of rows) {
-    list.push(await buildApplication(app));
+  if (rows.length === 0) {
+    res.json({ data: [] });
+    return;
   }
+
+  const driveIds = [...new Set(rows.map((a) => a.driveId))];
+  const appIds = rows.map((a) => a.id);
+
+  const driveRows = await db
+    .select()
+    .from(drives)
+    .where(inArray(drives.id, driveIds));
+
+  const companyRows = await db
+    .select()
+    .from(companies)
+    .where(
+      inArray(
+        companies.id,
+        [...new Set(driveRows.map((d) => d.companyId))],
+      ),
+    );
+
+  const roundRows = await db
+    .select()
+    .from(rounds)
+    .where(inArray(rounds.driveId, driveIds));
+
+  const resultRows = await db
+    .select()
+    .from(roundResults)
+    .where(inArray(roundResults.applicationId, appIds));
+
+  const confirmRows = await db
+    .select()
+    .from(roundAttendance)
+    .where(inArray(roundAttendance.applicationId, appIds));
+
+  const list = rows.map((app) => {
+
+    const drive = driveRows.find((d) => d.id === app.driveId)!;
+    const company = companyRows.find((c) => c.id === drive.companyId)!;
+
+    // who should act next, in plain words
+    let whoActsNext = "Department / Company";
+    if (app.status === "OFFERED") {
+      whoActsNext = "You";
+    }
+    if (
+      app.status === "ACCEPTED" ||
+      app.status === "DECLINED" ||
+      app.status === "REJECTED" ||
+      app.status === "WITHDRAWN"
+    ) {
+      whoActsNext = "Nobody";
+    }
+
+    // next round waiting for this student, if any
+    let nextRound = null;
+    if (app.status === "SHORTLISTED" || app.status === "IN_ROUNDS") {
+
+      const doneRoundIds = new Set(
+        resultRows
+          .filter((r) => r.applicationId === app.id)
+          .map((r) => r.roundId),
+      );
+
+      // earliest scheduled first, unscheduled rounds after
+      const upcoming = roundRows
+        .filter((r) => r.driveId === drive.id && !doneRoundIds.has(r.id))
+        .sort((a, b) => {
+          const at = a.scheduledAt ? a.scheduledAt.getTime() : Infinity;
+          const bt = b.scheduledAt ? b.scheduledAt.getTime() : Infinity;
+          if (at !== bt) return at - bt;
+          return a.createdAt.getTime() - b.createdAt.getTime();
+        });
+
+      if (upcoming.length > 0) {
+
+        const round = upcoming[0];
+
+        nextRound = {
+          id: round.id,
+          name: round.name,
+          scheduled_at_ist: round.scheduledAt
+            ? formatIst(round.scheduledAt)
+            : null,
+          attendance_confirmed: confirmRows.some(
+            (c) => c.roundId === round.id && c.applicationId === app.id,
+          ),
+        };
+      }
+    }
+
+    return {
+      id: app.id,
+      status: app.status,
+      next_round: nextRound,
+      drive: {
+        id: drive.id,
+        title: drive.title,
+        role_title: drive.roleTitle,
+        company: company.name,
+        deadline_ist: formatIst(drive.applyDeadline),
+        time_left: timeLeft(drive.applyDeadline),
+      },
+      applied_at: app.appliedAt,
+      who_acts_next: whoActsNext,
+    };
+  });
 
   res.json({ data: list });
 }
