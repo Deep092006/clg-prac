@@ -273,19 +273,6 @@ export default function StudentHome() {
     }
   }
 
-  // upcoming deadlines: company name joined from the drives list by id
-  const upcomingDeadlines = home.upcoming_deadlines.slice(0, 3).map((u) => {
-    const drive = drives.find((d) => d.id === u.id);
-    return {
-      id: u.id,
-      company: drive?.company.name ?? u.title,
-      role: u.role_title,
-      // "27 Dec 2026, 11:59 PM IST" -> "27 Dec"
-      dateShort: u.deadline_ist.split(",")[0].replace(/ \d{4}$/, ""),
-      timeLeft: u.time_left,
-    };
-  });
-
   const firstName = user?.full_name.split(" ")[0] ?? "there";
 
 
@@ -318,7 +305,6 @@ export default function StudentHome() {
     onConfirm: confirmAttendance,
     eligibleDrives,
     applications,
-    upcomingDeadlines,
     prepare,
     statusWords,
   };

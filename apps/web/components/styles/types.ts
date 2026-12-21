@@ -26,8 +26,6 @@ export interface HomeViewProps {
   onConfirm: (applicationId: string, roundId: string) => void;
   eligibleDrives: DriveSummary[];
   applications: ApplicationSummary[];
-  // nearest published drive deadlines, company joined from the drives list
-  upcomingDeadlines: { id: string; company: string; role: string; dateShort: string; timeLeft: string }[];
   prepare: { skill: string; company: string } | null;
   statusWords: Record<string, string>;
 }
