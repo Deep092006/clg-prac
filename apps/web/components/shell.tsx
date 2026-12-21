@@ -233,7 +233,6 @@ function ClayStudentShell({
           display: "flex",
           alignItems: "center",
           gap: 12,
-          height: 48,
           margin: rail ? "0 auto" : "0 16px",
           width: rail ? 52 : undefined,
           paddingLeft: rail ? 8 : 8,
@@ -269,6 +268,7 @@ function ClayStudentShell({
     );
   }
 
+  // sidebar column: brand stays put, nav scrolls in the middle, card pinned below
   function sidebarBody(rail: boolean, inDrawer: boolean) {
     return (
       <div
@@ -276,12 +276,10 @@ function ClayStudentShell({
           display: "flex",
           flexDirection: "column",
           height: "100%",
-          overflowY: "auto",
-          paddingBottom: 20,
         }}
       >
         {/* brand + collapse chevron */}
-        <div style={{ position: "relative", padding: "22px 24px 0" }}>
+        <div className="clay-sb-brand" style={{ position: "relative", flexShrink: 0 }}>
           {!rail && (
             <>
               <p
@@ -295,7 +293,7 @@ function ClayStudentShell({
               >
                 PlacePath
               </p>
-              <p style={{ fontSize: 13, color: "#655691", marginTop: 4 }}>
+              <p className="clay-sb-caption" style={{ fontSize: 13, color: "#655691", marginTop: 4 }}>
                 Campus Placements
               </p>
             </>
@@ -305,10 +303,10 @@ function ClayStudentShell({
               type="button"
               aria-label="Close menu"
               onClick={() => setDrawerOpen(false)}
+              className="clay-sb-chev"
               style={{
                 position: "absolute",
                 right: 16,
-                top: 22,
                 width: 44,
                 height: 44,
                 borderRadius: 999,
@@ -329,10 +327,10 @@ function ClayStudentShell({
               type="button"
               aria-label={rail ? "Expand sidebar" : "Collapse sidebar"}
               onClick={toggleRail}
+              className={rail ? undefined : "clay-sb-chev"}
               style={{
                 position: rail ? "static" : "absolute",
                 right: 24,
-                top: 22,
                 margin: rail ? "0 auto" : undefined,
                 width: 46,
                 height: 34,
@@ -352,40 +350,38 @@ function ClayStudentShell({
           )}
         </div>
 
-        {/* nav sections */}
-        {clayNav.map((section, si) => (
-          <div key={section.title} style={{ marginTop: si === 0 ? 40 : 32 }}>
-            {!rail && (
-              <p
-                style={{
-                  padding: "0 24px",
-                  fontSize: 11,
-                  fontWeight: 700,
-                  letterSpacing: "0.06em",
-                  color: "#655691",
-                  textTransform: "uppercase",
-                }}
-              >
-                {section.title}
-              </p>
-            )}
+        {/* nav sections: this middle region scrolls on short screens */}
+        <nav className="clay-sb-nav" aria-label="Student">
+          {clayNav.map((section, si) => (
             <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 10,
-                marginTop: rail ? 0 : 8,
-              }}
+              key={section.title}
+              className={si === 0 ? "clay-sb-section clay-sb-section-first" : "clay-sb-section"}
             >
-              {section.items.map((item) => navRow(item, rail))}
+              {!rail && (
+                <p
+                  style={{
+                    padding: "0 24px",
+                    fontSize: 11,
+                    fontWeight: 700,
+                    letterSpacing: "0.06em",
+                    color: "#655691",
+                    textTransform: "uppercase",
+                  }}
+                >
+                  {section.title}
+                </p>
+              )}
+              <div className={rail ? "clay-sb-items clay-sb-items-rail" : "clay-sb-items"}>
+                {section.items.map((item) => navRow(item, rail))}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </nav>
 
-        {/* profile strength card */}
+        {/* profile strength card: always pinned to the bottom */}
         {strength &&
           (rail ? (
-            <div style={{ marginTop: "auto", display: "flex", justifyContent: "center", paddingTop: 24 }}>
+            <div className="clay-sb-railcheck">
               <span
                 title={`Profile strength: ${strength.done} of ${strength.total} ready`}
                 style={{
@@ -407,64 +403,59 @@ function ClayStudentShell({
               </span>
             </div>
           ) : (
-            <div
-              style={{
-                marginTop: "auto",
-                marginLeft: 16,
-                marginRight: 16,
-                paddingTop: 24,
-              }}
-            >
+            <div className="clay-sb-cardwrap">
               <div
+                className="clay-sb-card"
                 style={{
                   background: "#F1EDFF",
                   borderRadius: 32,
                   boxShadow: clayShadow,
-                  padding: "24px 20px 28px",
-                  minHeight: 196,
                 }}
               >
-                <span
-                  aria-hidden
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    width: 44,
-                    height: 44,
-                    borderRadius: "50%",
-                    background: strengthFull
-                      ? "radial-gradient(circle at 32% 26%, #E4FAF0, #9BE8C8 55%, #5FD3A5)"
-                      : "radial-gradient(circle at 32% 26%, #C4B0FF, #7C5CFC 55%, #5F3FE0)",
-                    boxShadow:
-                      "inset 5px 5px 9px rgba(255,255,255,0.45), inset -5px -5px 9px rgba(0,0,0,0.16), 6px 8px 14px rgba(90,70,180,0.3)",
-                    color: strengthFull ? "#14532D" : "#FFFFFF",
-                  }}
-                >
-                  <Check size={20} strokeWidth={3} />
-                </span>
-                <p
-                  style={{
-                    fontFamily: fredoka,
-                    fontWeight: 600,
-                    fontSize: 17,
-                    color: "#2B2145",
-                    marginTop: 12,
-                  }}
-                >
-                  Profile strength
-                </p>
-                <p style={{ fontSize: 13.5, color: "#655691", marginTop: 5 }}>
-                  {strength.done} of {strength.total} ready
-                </p>
+                <div className="clay-sb-cardhead">
+                  <span
+                    aria-hidden
+                    className="clay-sb-check"
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                      borderRadius: "50%",
+                      background: strengthFull
+                        ? "radial-gradient(circle at 32% 26%, #E4FAF0, #9BE8C8 55%, #5FD3A5)"
+                        : "radial-gradient(circle at 32% 26%, #C4B0FF, #7C5CFC 55%, #5F3FE0)",
+                      boxShadow:
+                        "inset 5px 5px 9px rgba(255,255,255,0.45), inset -5px -5px 9px rgba(0,0,0,0.16), 6px 8px 14px rgba(90,70,180,0.3)",
+                      color: strengthFull ? "#14532D" : "#FFFFFF",
+                    }}
+                  >
+                    <Check size={20} strokeWidth={3} />
+                  </span>
+                  <div>
+                    <p
+                      className="clay-sb-cardtitle"
+                      style={{
+                        fontFamily: fredoka,
+                        fontWeight: 600,
+                        color: "#2B2145",
+                      }}
+                    >
+                      Profile strength
+                    </p>
+                    <p style={{ fontSize: 13.5, color: "#655691", marginTop: 5 }}>
+                      {strength.done} of {strength.total} ready
+                    </p>
+                  </div>
+                </div>
                 <div
                   role="progressbar"
                   aria-valuenow={strength.done}
                   aria-valuemin={0}
                   aria-valuemax={strength.total}
                   aria-label="Profile strength"
+                  className="clay-sb-bar"
                   style={{
-                    marginTop: 12,
                     height: 14,
                     borderRadius: 999,
                     background: "#EAE4FF",
@@ -562,9 +553,72 @@ function ClayStudentShell({
   return (
     <div style={{ background: "#F3F0FF", minHeight: "100vh", color: "#2B2145" }}>
       <style>{`
-        .clay-nav-row { transition: background .15s ease; }
+        .clay-nav-row { height: 48px; transition: background .15s ease; }
         .clay-nav-row:hover { background: #F1EDFF; }
         .clay-nav-row[aria-current="page"]:hover { background: #6A45E8; }
+
+        /* sidebar regions: brand fixed, nav scrolls, card pinned */
+        .clay-sb-brand { padding: 22px 24px 0; }
+        .clay-sb-chev { top: 22px; }
+        .clay-sb-nav {
+          flex: 1;
+          min-height: 0;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          padding-bottom: 8px;
+          scrollbar-width: thin;
+          scrollbar-color: #C9B8FF transparent;
+        }
+        .clay-sb-nav::-webkit-scrollbar { width: 6px; }
+        .clay-sb-nav::-webkit-scrollbar-thumb { background: #C9B8FF; border-radius: 999px; }
+        .clay-sb-nav::-webkit-scrollbar-thumb:hover { background: #A78BFA; }
+        .clay-sb-nav::-webkit-scrollbar-track { background: transparent; }
+        .clay-sb-section { margin-top: 32px; }
+        .clay-sb-section-first { margin-top: 40px; }
+        .clay-sb-items { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+        .clay-sb-items-rail { margin-top: 0; }
+        .clay-sb-cardwrap { flex-shrink: 0; margin: 0 16px; padding: 24px 0 20px; }
+        .clay-sb-card { padding: 24px 20px 28px; min-height: 196px; }
+        .clay-sb-cardhead { display: flex; flex-direction: column; }
+        .clay-sb-check { width: 44px; height: 44px; }
+        .clay-sb-cardtitle { font-size: 17px; margin-top: 12px; }
+        .clay-sb-bar { margin-top: 12px; }
+        .clay-sb-railcheck { flex-shrink: 0; display: flex; justify-content: center; padding: 24px 0 20px; }
+        .clay-topcluster { margin-bottom: 16px; }
+
+        /* shorter screens: gentle squeeze so everything still fits */
+        @media (max-height: 1080px) {
+          .clay-sb-brand { padding-top: 14px; }
+          .clay-sb-chev { top: 14px; }
+          .clay-sb-nav { padding-bottom: 4px; }
+          .clay-sb-section { margin-top: 14px; }
+          .clay-sb-section-first { margin-top: 16px; }
+          .clay-sb-items { gap: 5px; margin-top: 6px; }
+          .clay-nav-row { height: 44px; }
+          .clay-sb-cardwrap { padding: 14px 0 14px; }
+          .clay-sb-card { padding: 18px 20px 20px; min-height: 0; }
+          .clay-sb-cardtitle { margin-top: 10px; }
+          .clay-sb-railcheck { padding: 14px 0 14px; }
+        }
+
+        /* short laptop screens: card goes compact so nothing scrolls */
+        @media (max-height: 880px) {
+          .clay-sb-brand { padding-top: 10px; }
+          .clay-sb-chev { top: 10px; }
+          .clay-sb-caption { display: none; }
+          .clay-sb-section { margin-top: 10px; }
+          .clay-sb-section-first { margin-top: 12px; }
+          .clay-sb-items { gap: 3px; margin-top: 4px; }
+          .clay-sb-cardwrap { padding: 8px 0 10px; }
+          .clay-sb-card { padding: 14px 16px 16px; }
+          .clay-sb-cardhead { flex-direction: row; align-items: center; gap: 12px; }
+          .clay-sb-check { width: 36px; height: 36px; }
+          .clay-sb-cardtitle { font-size: 15px; margin-top: 0; }
+          .clay-sb-bar { margin-top: 10px; }
+          .clay-sb-railcheck { padding: 10px 0 12px; }
+          .clay-topcluster { margin-bottom: 10px; }
+        }
+
         @media (prefers-reduced-motion: reduce) {
           .clay-nav-row { transition: none !important; }
         }
@@ -582,6 +636,7 @@ function ClayStudentShell({
           background: "#FFFFFF",
           borderRadius: 36,
           boxShadow: clayShadow,
+          overflow: "hidden",
           zIndex: 30,
           transition: "width .25s cubic-bezier(0.34,1.56,0.64,1)",
         }}
@@ -607,6 +662,7 @@ function ClayStudentShell({
               background: "#FFFFFF",
               borderRadius: 36,
               boxShadow: clayShadow,
+              overflow: "hidden",
             }}
           >
             {sidebarBody(false, true)}
@@ -691,8 +747,8 @@ function ClayStudentShell({
         <div style={{ maxWidth: 1120, margin: "0 auto" }}>
           {/* top-right cluster: bell, avatar, logout (design has no topbar) */}
           <div
-            className="hidden lg:flex"
-            style={{ justifyContent: "flex-end", marginBottom: 16 }}
+            className="clay-topcluster hidden lg:flex"
+            style={{ justifyContent: "flex-end" }}
           >
             <div
               style={{

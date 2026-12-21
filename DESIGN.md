@@ -105,14 +105,14 @@ Three fonts. Nothing else.
 
 | Element | Font | Size | Weight | Line-height |
 |---|---|---|---|---|
-| Page H1 (home hero) | Fredoka | 38px | 600 | 1.15 |
+| Page H1 (home hero) | Fredoka | 34px | 600 | 1.18 |
 | Page H1 (drives) | Fredoka | 34px | 600 | 1.15 |
 | Section H2 | Fredoka | 24px | 600 | — |
 | Card H2 / panel title | Fredoka | 22px | 600 | — |
 | Rail H3 | Fredoka | 18px | 600 | — |
 | Card title / row title | Fredoka | 17–19px | 600 | 1.25 |
-| Stat number | Fredoka | 44px | 600 | 1 |
-| Orb fraction | Fredoka | 34px | 600 | 1 |
+| Stat number | Fredoka | 32px | 600 | 1 |
+| Orb fraction | Fredoka | 30px | 600 | 1 |
 | Package (₹ LPA) | Fredoka | 19px | 600 | — (color `violetDeep`) |
 | Button label | Fredoka | 16px | 600 | — |
 | Filter pill label | Fredoka | 14.5px | 600 | — |
@@ -190,22 +190,24 @@ No sharp corners anywhere in student UI. No 4px/8px radii — if it is not pill 
 ### 5.1 App shell
 
 - **Left sidebar (floating, from Figma frame 66:2, applied 21 Dec 2026):** white clay panel inset 24px on all sides, 248px wide, radius 36, clay shadow. Brand "PlacePath" Fredoka 600 25px + "Campus Placements" caption; collapse chevron pill (46×34, lavenderPale) collapses to a 76px icon rail (persisted in localStorage `pp-rail`). Three sections — **Journey** (Home, Company drives, Applications, Offers), **Grow** (Prepare, Study Plan, Resume Builder, ATS Checker, Mock Interview), **Account** (Profile). Section labels: Outfit 700 11px muted, letterspaced. Nav rows 48px tall, 999 radius, 36px lavenderPale icon circle + label (Outfit 500 15px); active row = violet clay-deep pill, white icon circle, Fredoka 600 16px white label. Bottom: **Profile strength card** (lavenderPale, radius 32): green check circle 44px, "Profile strength" Fredoka 17px, "{done} of {total} ready", violet progress bar (track lavender, height 14) — real completeness data, hidden silently if the fetch fails. Mobile: sticky top bar + 272px drawer with the same nav.
+- **Sidebar on short screens (added 21 Dec 2026 after laptop feedback):** the column is three regions — brand fixed at top, nav in the middle (the only part that scrolls, thin lavender scrollbar), profile card pinned at the bottom. Height tiers keep everything visible without scrolling: ≤1080px viewport height rows go 48→44px with tighter gaps; ≤880px the "Campus Placements" caption hides and the profile card turns compact-horizontal (36px check beside the text). Below that the nav scrolls internally while brand + card stay put. Home content adapts too: the next-moves/rail split becomes two columns only ≥1180px wide (rail cards sit side by side when stacked on mid screens), hero headline 32px below 1200px, section gaps tighten on short screens.
 - **Top-right cluster (floating):** white clay pill with notification bell + count badge, avatar (initials), "Log out" — all ≥44px targets. (The Figma frame has no topbar; this cluster keeps those functions without a full bar.)
-- **Content area:** canvas `#F3F0FF`; content column starts at 296px (24 + 248 + 24), max-width 1120px; page sections stack with 24px gaps (30px before the two-column split).
+- **Content area:** canvas `#F3F0FF`; content column starts at 296px (24 + 248 + 24), max-width 1120px; page sections stack with 18px gaps (22px before the two-column split; 12/14px on short screens ≤840px tall).
+- **Home density (Deep, 21 Dec 2026 — deliberate deviation from Figma frame 66:2 sizes):** the home is denser than the frame so more fits above the fold on a 1366×768 laptop. Hero padding `20px 32px 16px`, headline 34px, orb 132px (ring band 14). Journey padding `14px 28px 10px`, blobs 44px, track 10px, title 19px. Stat tiles ~100px tall (icon 36, number 32, label 15, note 12.5). Next-move rows min-height 80, padding `16px 18px`. Right rail is a fixed **300px** column; it carries more information instead of bigger cards: at-a-glance shows 6 rows + "+N more applications →", then Today's small win, then an **Upcoming deadlines** card (nearest 3 published drives: company · role, "Apply by {d MMM}", urgency chip per §2.2; hidden when none). Clay language (colors, shadows, radii, fonts) is unchanged — only sizes, spacing and information density moved. Measured at 1366×768: hero 252→220, journey 198→145, stats 146→108; next moves start at y≈597 with the first row fully above the fold.
 
 ### 5.2 Page structure pattern
 
 Every student page follows: **title block → content panels**, with staggered `clay-pop` entrance (§8).
 
 - Title block: Fredoka H1 (34–38px) + one muted lead sentence (15–16px, max-width 560px) that tells the student where they stand.
-- Panels: white `clay(36)` or `clay(32)`, padding `32px 36px` (hero), `28px 32px` (sections), `24px 26px` (cards/rails), `40px 36px` (empty/error, centered text).
-- Section gap: 24px. Card grid gap: 20px (`gap-5`). Row stack gap: 16px (`space-y-4`).
+- Panels: white `clay(36)` or `clay(32)`, padding `20px 32px 16px` (home hero), `14px 28px 10px` (journey), `18px 20px` (cards/rails), `40px 36px` (empty/error, centered text).
+- Section gap: 18px (22px before the home split). Card grid gap: 16–20px. Row stack gap: 12px on home.
 
 ### 5.3 Grids and breakpoints
 
 - Drive cards: **1 column below `lg` (1024px), 2 columns at `lg`+.** Never 2 columns at tablet width — cards crush at 768px (audit F-009). This is a hard rule.
 - Stat tiles: 3 columns from `sm` (640px), stacked below.
-- Home lower area: `lg:grid-cols-[2fr_1fr]` (next moves + right rail), stacked below `lg`.
+- Home lower area: `min-[1180px]:grid-cols-[1fr_300px]` (next moves + fixed 300px right rail); stacked below 1180px, rail cards side by side at 768–1179px (deadlines card spans both columns there).
 - Hero: flex wrap — text block `min-w-[260px] flex-1`, orb column beside it; wraps under on narrow screens.
 - Mobile (≤375px): single column everywhere, sidebar collapses to top bar + menu, dialogs stay centered with full-width padding.
 
@@ -259,27 +261,27 @@ Row of small dots: filled = matched skills, pale = missing. Always paired with w
 
 ### 6.7 ReadinessOrb (home hero)
 
-150×150px. SVG ring (r=62, stroke 10, round caps, track `lavender`, progress violet — or green `#2FA97C` when ready), rotated -90°, animates `stroke-dashoffset 1s spring`. Inside: 118px gradient orb (§2.4) with "9/9" Fredoka 34 + "READY"/"ALMOST" micro label. Orb breathes (§8). Caption under it: "Placed at {company}" / "Ready to apply" / "Next: add {field}".
+132×132px. SVG ring (r=59, stroke 14, round caps, track `lavender`, progress violet — or green `#2FA97C` when ready), rotated -90°, animates `stroke-dashoffset 1s spring`. Inside: gradient orb (§2.4, inset 14) with "9/9" Fredoka 30 + "READY"/"ALMOST" micro label. Orb breathes (§8). Caption under it: "Placed at {company}" / "Ready to apply" / "Next: add {field}".
 
 **Settle rule:** while numbers load, show the pulsing loading orb with caption "Checking your readiness…" — never flash a wrong fraction. Settle delay 600ms after data arrives.
 
 ### 6.8 Journey blobs
 
-Four stages on a pressed-in track (`lavenderPale`, 12px tall, inset shadow, positioned 12%–12%). Each stage: organic blob (§4.5), 56px (66px when current):
+Four stages on a pressed-in track (`lavenderPale`, 10px tall, inset shadow, centered on the blob row). Each stage: organic blob (§4.5), 44px:
 
 - **Done:** green gradient, "✓" white.
 - **Current:** violet gradient, number white, deeper shadow.
 - **Todo:** `lavenderPale`, number muted.
 
-Label under blob: Fredoka 600 15px; detail under label: 12.5px muted ("Complete", "8 applications", "5 live", "Accepted — placed"). Stage states are **derived from the same counts as the stat tiles** — one source of truth, so the page can never contradict itself (§11).
+Label under blob: Fredoka 600 13.5px; detail under label: 12px muted ("Complete", "8 applications", "5 live", "Accepted — placed"). Stage states are **derived from the same counts as the stat tiles** — one source of truth, so the page can never contradict itself (§11).
 
 ### 6.9 Stat tiles
 
-Three `clay(32)` tiles: sky (Applied), butter (In rounds), mint (Offers). Number Fredoka 44, label Fredoka 16, note 13px muted in senior voice ("Placed — offer accepted", "Rounds live — prep time", "First click is the hardest").
+Three `clay(28)` tiles, ~100px tall: sky (Applied), butter (In rounds), mint (Offers). White icon circle 36px, number Fredoka 32, label Fredoka 15, note 12.5px in the tint's text color, senior voice ("Placed — offer accepted", "Rounds live — prep time", "First click is the hardest").
 
 ### 6.10 Next-move rows
 
-Full-width `clay(30)` rows, padding `20px 24px`, hover lift. Three kinds, in priority order:
+Full-width `clay(30)` rows, min-height 80px, padding `16px 18px`, hover lift. Three kinds, in priority order:
 
 1. **Pending offer** (mint tint): "Offer from {company} — {role}", "Respond by {date}. Take your time, read every line.", 🎉 Offer chip.
 2. **Upcoming round** (butter tint): "{round} — {company}", date · role, PuffyButton "I'll be there" → on success becomes "✓ You're confirmed" chip. **Confirmed appears only after the server confirms** (§11).

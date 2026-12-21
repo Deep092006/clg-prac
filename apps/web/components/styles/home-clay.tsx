@@ -175,11 +175,11 @@ function ReadinessOrb({ done, total, ready, loading }: { done: number; total: nu
   // numbers still settling: show a soft pulsing orb, never a wrong fraction
   if (loading) {
     return (
-      <div className="relative shrink-0" style={{ width: 150, height: 150 }} aria-label="Loading your readiness">
+      <div className="relative shrink-0" style={{ width: 132, height: 132 }} aria-label="Loading your readiness">
         <div
           className="clay-orb animate-pulse absolute"
           style={{
-            inset: 16,
+            inset: 14,
             borderRadius: "50%",
             background: "radial-gradient(circle at 32% 26%, #EAE4FF, #C4B0FF 55%, #9B84F2)",
             boxShadow:
@@ -190,31 +190,31 @@ function ReadinessOrb({ done, total, ready, loading }: { done: number; total: nu
     );
   }
 
-  // ring band from the file: outer ellipse 150, inner 118 -> stroke 16, r 67
-  const r = 67;
+  // denser orb (Deep, 21 Dec): 132 across, ring band scales to 14 -> r 59
+  const r = 59;
   const circumference = 2 * Math.PI * r;
   return (
-    <div className="relative shrink-0" style={{ width: 150, height: 150 }}>
-      <svg width="150" height="150" viewBox="0 0 150 150" aria-hidden>
-        <circle cx="75" cy="75" r={r} fill="none" stroke={C.lavender} strokeWidth="16" />
+    <div className="relative shrink-0" style={{ width: 132, height: 132 }}>
+      <svg width="132" height="132" viewBox="0 0 132 132" aria-hidden>
+        <circle cx="66" cy="66" r={r} fill="none" stroke={C.lavender} strokeWidth="14" />
         <circle
-          cx="75"
-          cy="75"
+          cx="66"
+          cy="66"
           r={r}
           fill="none"
           stroke={ready ? "#2FA97C" : C.violet}
-          strokeWidth="16"
+          strokeWidth="14"
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - pct)}
-          transform="rotate(-90 75 75)"
+          transform="rotate(-90 66 66)"
           style={{ transition: `stroke-dashoffset 1s ${SPRING}` }}
         />
       </svg>
       <div
         className="clay-orb absolute flex flex-col items-center justify-center text-center"
         style={{
-          inset: 16,
+          inset: 14,
           borderRadius: "50%",
           background: ready
             ? "radial-gradient(circle at 32% 26%, #C9F5E0, #5FD3A5 55%, #2FA97C)"
@@ -224,10 +224,10 @@ function ReadinessOrb({ done, total, ready, loading }: { done: number; total: nu
           color: "#FFFFFF",
         }}
       >
-        <span style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 34, lineHeight: 1 }}>
+        <span style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 30, lineHeight: 1 }}>
           {done}/{total}
         </span>
-        <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", marginTop: 6 }}>
+        <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", marginTop: 5 }}>
           {ready ? "READY" : "ALMOST"}
         </span>
       </div>
@@ -252,13 +252,13 @@ function MoveRow({
   bg?: string;
 }) {
   const inner = (
-    <div className="p-[18px_20px] sm:p-[22px]" style={{ ...clay(bg, 30), minHeight: 92 }}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-[20px]">
-        <div className="flex min-w-0 flex-1 items-center" style={{ gap: 20 }}>
+    <div className="p-[14px_16px] sm:p-[16px_18px]" style={{ ...clay(bg, 30), minHeight: 80 }}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-[18px]">
+        <div className="flex min-w-0 flex-1 items-center" style={{ gap: 18 }}>
           {tile}
           <div className="min-w-0 flex-1">
-            <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 18, lineHeight: 1.25 }}>{title}</p>
-            <div style={{ fontSize: 13.5, color: C.muted, lineHeight: "19px", marginTop: 4 }}>{sub}</div>
+            <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 17, lineHeight: 1.25 }}>{title}</p>
+            <div style={{ fontSize: 13.5, color: C.muted, lineHeight: "18px", marginTop: 3 }}>{sub}</div>
           </div>
         </div>
         {right ? <div className="pl-[68px] sm:pl-0">{right}</div> : null}
@@ -302,7 +302,7 @@ export function HomeClay(p: HomeViewProps) {
     firstName, greeting, headline, seniorLine, heroCta, ready,
     totalDone, totalFields, nextNeededLabel, stages, stats,
     pendingOffers, acceptedOffer, roundApps, confirmedRounds, pendingRounds, onConfirm,
-    eligibleDrives, applications, prepare, statusWords,
+    eligibleDrives, applications, upcomingDeadlines, prepare, statusWords,
   } = p;
 
   // one source of truth: every count, stage and note below reads these
@@ -419,10 +419,11 @@ export function HomeClay(p: HomeViewProps) {
         ? "Ready to apply"
         : `Next: add ${nextNeededLabel ?? "your details"}`;
 
-  // at a glance: accepted first, then the rest in applied order
+  // at a glance: accepted first, then the rest in applied order (denser rail shows 6)
   const glanceApps = [...applications]
     .sort((a, b) => (a.status === "ACCEPTED" ? -1 : b.status === "ACCEPTED" ? 1 : 0))
-    .slice(0, 4);
+    .slice(0, 6);
+  const glanceMore = applications.length - glanceApps.length;
 
   const hasMoves =
     placed || pendingOffers.length > 0 || roundApps.length > 0 || eligibleDrives.length > 0;
@@ -454,6 +455,13 @@ export function HomeClay(p: HomeViewProps) {
           0%, 100% { transform: scale(1); }
           50% { transform: scale(1.03); }
         }
+        .clay-sec { margin-top: 18px; }
+        .clay-split { margin-top: 22px; }
+        /* short screens: sections sit a little closer so next moves arrive sooner */
+        @media (max-height: 840px) {
+          .clay-sec { margin-top: 12px; }
+          .clay-split { margin-top: 14px; }
+        }
         @media (prefers-reduced-motion: reduce) {
           .clay-pop, .clay-orb { animation: none !important; }
           .clay-btn, .clay-row, .clay-glance { transition: none !important; }
@@ -461,8 +469,8 @@ export function HomeClay(p: HomeViewProps) {
       `}</style>
 
       {/* hero: big puffy panel with the readiness orb */}
-      <section className="clay-pop p-[24px_20px_20px] sm:p-[28px_36px_22px]" style={{ ...clay(C.white, 36) }}>
-        <div className="flex flex-wrap" style={{ gap: 32, alignItems: "flex-start" }}>
+      <section className="clay-pop p-[18px_18px_14px] sm:p-[20px_32px_16px]" style={{ ...clay(C.white, 36) }}>
+        <div className="flex flex-wrap gap-5 min-[1200px]:gap-8" style={{ alignItems: "flex-start" }}>
           <div className="min-w-[260px] flex-1">
             {/* greeting chip: fixed 212x32 in the figma frame */}
             <span
@@ -482,17 +490,16 @@ export function HomeClay(p: HomeViewProps) {
               {greeting}, {firstName}
             </span>
             <h1
+              className="text-[30px] leading-[36px] min-[1200px]:text-[34px] min-[1200px]:leading-[40px]"
               style={{
                 fontFamily: fredoka,
                 fontWeight: 600,
-                fontSize: 38,
-                lineHeight: "44px",
-                marginTop: 18,
+                marginTop: 12,
               }}
             >
               {headline}
             </h1>
-            <p style={{ color: C.muted, fontSize: 15.5, lineHeight: "24px", marginTop: 6, maxWidth: 560 }}>
+            <p style={{ color: C.muted, fontSize: 15, lineHeight: "21px", marginTop: 4, maxWidth: 560 }}>
               {seniorLine}
             </p>
             {heroCta && (
@@ -503,36 +510,36 @@ export function HomeClay(p: HomeViewProps) {
           </div>
           <div className="flex flex-col items-center" style={{ paddingRight: 10, marginTop: -4 }}>
             <ReadinessOrb done={totalDone} total={totalFields} ready={ready} loading={!orbSettled} />
-            <p style={{ fontSize: 13.5, color: C.muted, marginTop: 14 }}>{orbCaption}</p>
+            <p style={{ fontSize: 13, color: C.muted, marginTop: 10 }}>{orbCaption}</p>
           </div>
         </div>
       </section>
 
       {/* journey: puffy blobs on a soft track */}
-      <section className="clay-pop clay-pop-1 p-[26px_16px_20px] sm:p-[26px_36px_20px]" style={{ ...clay(C.white, 36), marginTop: 24 }}>
+      <section className="clay-pop clay-pop-1 clay-sec p-[14px_14px_10px] sm:p-[14px_28px_10px]" style={{ ...clay(C.white, 36) }}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 22 }}>Your placement journey</h2>
-          <p style={{ fontSize: 13.5, color: C.muted }}>
+          <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 19 }}>Your placement journey</h2>
+          <p style={{ fontSize: 13, color: C.muted }}>
             {appliedCount} applied · {inRoundsCount} in rounds · {offersCount} offer{offersCount === 1 ? "" : "s"}
           </p>
         </div>
-        <div className="relative" style={{ marginTop: 16 }}>
-          {/* soft track behind the blobs: file track spans x406..1306 of the 1120 panel */}
+        <div className="relative" style={{ marginTop: 8 }}>
+          {/* soft track behind the blobs, centered on the 44px blob row */}
           <span
             aria-hidden
             className="absolute"
             style={{
               left: "clamp(24px, 7%, 74px)",
               right: "clamp(24px, 7%, 74px)",
-              top: 22,
-              height: 12,
+              top: 17,
+              height: 10,
               borderRadius: 999,
               background: C.lavenderPale,
               boxShadow: "inset 3px 3px 6px rgba(43,33,69,0.08)",
             }}
           />
           {/* blob pitch 280 in the file: centers 140/420/700/980 of the panel */}
-          <div className="relative flex justify-between px-2 sm:px-[76px]">
+          <div className="relative flex justify-between px-2 sm:px-[40px] min-[1200px]:px-[76px]">
             {derivedStages.map((stage, i) => {
               const isCurrent = stage.state === "current";
               const isDone = stage.state === "done";
@@ -541,8 +548,8 @@ export function HomeClay(p: HomeViewProps) {
                   <span
                     className="flex items-center justify-center"
                     style={{
-                      width: 56,
-                      height: 56,
+                      width: 44,
+                      height: 44,
                       borderRadius: "50% 46% 52% 48% / 48% 52% 46% 54%",
                       background: isDone
                         ? "radial-gradient(circle at 32% 26%, #C9F5E0, #5FD3A5 60%, #2FA97C)"
@@ -555,15 +562,15 @@ export function HomeClay(p: HomeViewProps) {
                       color: stage.state === "todo" ? C.muted : "#FFFFFF",
                       fontFamily: fredoka,
                       fontWeight: 600,
-                      fontSize: 18,
+                      fontSize: 15,
                     }}
                   >
-                    {isDone ? <Check size={20} strokeWidth={3} /> : i + 1}
+                    {isDone ? <Check size={16} strokeWidth={3} /> : i + 1}
                   </span>
-                  <span className="text-[13px] sm:text-[15px]" style={{ fontFamily: fredoka, fontWeight: 600, marginTop: 8 }}>
+                  <span className="text-[12.5px] sm:text-[13.5px]" style={{ fontFamily: fredoka, fontWeight: 600, marginTop: 5 }}>
                     {stage.label}
                   </span>
-                  <span className="text-[11px] sm:text-[12.5px]" style={{ color: C.muted, marginTop: 2 }}>{stage.detail}</span>
+                  <span className="text-[11px] sm:text-[12px]" style={{ color: C.muted, marginTop: 1 }}>{stage.detail}</span>
                 </div>
               );
             })}
@@ -572,12 +579,12 @@ export function HomeClay(p: HomeViewProps) {
       </section>
 
       {/* stats: three puffy pastel tiles */}
-      <section className="clay-pop clay-pop-2 grid gap-6 sm:grid-cols-3" style={{ marginTop: 24 }}>
+      <section className="clay-pop clay-pop-2 clay-sec grid gap-4 sm:grid-cols-3">
         {statTiles.map((t) => {
           const IconComp = t.icon;
           return (
-            <div key={t.label} style={{ ...clay(t.bg, 32), padding: "26px 26px 17px", minHeight: 140 }}>
-              <div className="flex items-center" style={{ gap: 14 }}>
+            <div key={t.label} style={{ ...clay(t.bg, 28), padding: "14px 18px 11px", minHeight: 100 }}>
+              <div className="flex items-center" style={{ gap: 10 }}>
                 <span
                   aria-hidden
                   style={{
@@ -585,34 +592,36 @@ export function HomeClay(p: HomeViewProps) {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    width: 44,
-                    height: 44,
+                    width: 36,
+                    height: 36,
                     color: C.violet,
                     flexShrink: 0,
                   }}
                 >
-                  <IconComp size={18} strokeWidth={2.2} />
+                  <IconComp size={16} strokeWidth={2.2} />
                 </span>
-                <span style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 44, lineHeight: 1 }}>
+                <span style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 32, lineHeight: 1 }}>
                   {t.value}
                 </span>
               </div>
-              <span style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 16, display: "block", marginTop: 14 }}>
+              <span style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 15, display: "block", marginTop: 6 }}>
                 {t.label}
               </span>
-              <span style={{ fontSize: 13, color: t.noteColor, display: "block", marginTop: 4 }}>{t.note}</span>
+              <span style={{ fontSize: 12.5, color: t.noteColor, display: "block", marginTop: 2 }}>{t.note}</span>
             </div>
           );
         })}
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]" style={{ marginTop: 30 }}>
+      {/* two columns only when the rail has real room; below that it stacks.
+          denser rail (Deep, 21 Dec): fixed 300px, main column takes the rest */}
+      <div className="clay-split grid gap-5 min-[1180px]:grid-cols-[1fr_300px]">
         <div className="min-w-0">
           {/* next moves */}
           <section className="clay-pop clay-pop-3">
-            <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 24 }}>Your next moves</h2>
-            <p style={{ fontSize: 14.5, color: C.muted, marginTop: 4 }}>Tap one. That&apos;s the whole plan for today.</p>
-            <div className="flex flex-col" style={{ gap: 14, marginTop: 18 }}>
+            <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 22 }}>Your next moves</h2>
+            <p style={{ fontSize: 14, color: C.muted, marginTop: 3 }}>Tap one. That&apos;s the whole plan for today.</p>
+            <div className="flex flex-col" style={{ gap: 12, marginTop: 10 }}>
               {placed ? (
                 <>
                   {/* placed: paperwork, document check, joining prep */}
@@ -748,7 +757,7 @@ export function HomeClay(p: HomeViewProps) {
             </div>
 
             {applications.length > 0 ? (
-              <div style={{ marginTop: 36 }}>
+              <div style={{ marginTop: 24 }}>
                 <Link
                   href="/student/applications"
                   style={{
@@ -772,10 +781,10 @@ export function HomeClay(p: HomeViewProps) {
           </section>
         </div>
 
-        {/* right rail */}
-        <div className="min-w-0 flex flex-col" style={{ gap: 16 }}>
-          <section className="clay-pop clay-pop-3" style={{ ...clay(C.white, 32), padding: "22px 20px 17px" }}>
-            <h3 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 18, paddingLeft: 6 }}>Applications at a glance</h3>
+        {/* right rail: side by side when stacked on mid screens, a column when split */}
+        <div className="grid min-w-0 grid-cols-1 gap-4 min-[768px]:max-[1179px]:grid-cols-2 min-[1180px]:flex min-[1180px]:flex-col">
+          <section className="clay-pop clay-pop-3" style={{ ...clay(C.white, 32), padding: "18px 18px 14px" }}>
+            <h3 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 17, paddingLeft: 6 }}>Applications at a glance</h3>
             {applications.length === 0 ? (
               <p style={{ fontSize: 14, color: C.muted, marginTop: 8, lineHeight: 1.55 }}>
                 {placed
@@ -814,6 +823,7 @@ export function HomeClay(p: HomeViewProps) {
                           whiteSpace: "nowrap",
                           overflow: "hidden",
                           textOverflow: "ellipsis",
+                          minWidth: 0,
                         }}
                       >
                         {a.drive.company} · {a.drive.role_title}
@@ -831,8 +841,25 @@ export function HomeClay(p: HomeViewProps) {
                     </Link>
                   ))}
                 </div>
+                {glanceMore > 0 && (
+                  <Link
+                    href="/student/applications"
+                    style={{
+                      display: "inline-block",
+                      fontFamily: fredoka,
+                      fontWeight: 600,
+                      fontSize: 13,
+                      color: C.violetDeep,
+                      textDecoration: "none",
+                      marginTop: 10,
+                      paddingLeft: 6,
+                    }}
+                  >
+                    +{glanceMore} more application{glanceMore === 1 ? "" : "s"} →
+                  </Link>
+                )}
                 {placed && withdrawnCount > 0 && (
-                  <p style={{ fontSize: 12.5, color: C.muted, marginTop: 12 }}>
+                  <p style={{ fontSize: 12.5, color: C.muted, marginTop: 10 }}>
                     Others withdrew when you accepted.
                   </p>
                 )}
@@ -840,7 +867,7 @@ export function HomeClay(p: HomeViewProps) {
             )}
           </section>
 
-          <section className="clay-pop clay-pop-4" style={{ ...clay(C.butterTint, 32), padding: "24px 26px 28px" }}>
+          <section className="clay-pop clay-pop-4" style={{ ...clay(C.butterTint, 32), padding: "18px 20px 20px" }}>
             <div className="flex items-center" style={{ gap: 14 }}>
               <span
                 aria-hidden
@@ -899,6 +926,75 @@ export function HomeClay(p: HomeViewProps) {
               </>
             )}
           </section>
+
+          {/* upcoming deadlines: real drive deadlines, hidden when none are near */}
+          {upcomingDeadlines.length > 0 && (
+            <section
+              className="clay-pop clay-pop-4 min-[768px]:max-[1179px]:col-span-2"
+              style={{ ...clay(C.white, 32), padding: "18px 18px 14px" }}
+            >
+              <h3 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 17, paddingLeft: 6 }}>Upcoming deadlines</h3>
+              <div className="flex flex-col" style={{ gap: 6, marginTop: 10 }}>
+                {upcomingDeadlines.map((u) => {
+                  const chip = urgencyColors(hoursFromWords(u.timeLeft));
+                  return (
+                    <Link
+                      key={u.id}
+                      href={`/student/drives/${u.id}`}
+                      className="clay-glance"
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 10,
+                        minHeight: 44,
+                        padding: "6px 10px 6px 14px",
+                        borderRadius: 18,
+                        background: C.lavenderPale,
+                        textDecoration: "none",
+                        color: C.ink,
+                      }}
+                    >
+                      <span className="min-w-0">
+                        <span
+                          style={{
+                            display: "block",
+                            fontSize: 13,
+                            fontWeight: 600,
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                          }}
+                        >
+                          {u.company} · {u.role}
+                        </span>
+                        <span style={{ display: "block", fontSize: 12, color: C.muted, marginTop: 1 }}>
+                          Apply by {u.dateShort}
+                        </span>
+                      </span>
+                      <span
+                        style={{
+                          ...claySmall(chip.bg),
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          padding: "4px 10px",
+                          fontFamily: mono,
+                          fontSize: 11.5,
+                          fontWeight: 700,
+                          color: chip.color,
+                          whiteSpace: "nowrap",
+                          flexShrink: 0,
+                        }}
+                      >
+                        {u.timeLeft}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </div>
       </div>
     </div>
