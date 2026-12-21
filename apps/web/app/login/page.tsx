@@ -94,8 +94,14 @@ function LoginForm() {
       </form>
 
       <div className="mt-6 rounded-lg bg-surface2 p-3 text-xs text-muted">
-        Demo logins — Student: student@demo.edu / Student@1234 · Department:
-        dept@demo.edu / Dept@1234
+        <p className="font-medium text-ink">Demo students — password Student@1234</p>
+        <ul className="mt-2 space-y-1">
+          <li>student@demo.edu — Placed, accepted offer</li>
+          <li>fresh@demo.edu — Fresh starter, no applications yet</li>
+          <li>rounds@demo.edu — In rounds, interviews going on</li>
+          <li>offer@demo.edu — Offer pending, decide accept/decline</li>
+        </ul>
+        <p className="mt-2">Department: dept@demo.edu / Dept@1234</p>
       </div>
     </AuthCard>
   );
