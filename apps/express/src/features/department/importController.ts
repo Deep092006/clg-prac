@@ -501,7 +501,12 @@ export async function confirmStudentsImport(req: AuthRequest, res: Response) {
         password: tempPassword,
       });
 
-      await sendWelcomeEmail(data.email.toLowerCase(), tempPassword);
+      // mail is best effort here, the credentials csv is the backup
+      try {
+        await sendWelcomeEmail(data.email.toLowerCase(), tempPassword);
+      } catch {
+        console.error(`[mail] welcome failed for ${data.email.toLowerCase()}`);
+      }
 
       imported += 1;
 

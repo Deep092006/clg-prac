@@ -347,6 +347,52 @@ export async function listRounds(req: AuthRequest, res: Response) {
   res.json({ data: list });
 }
 
+// edit a round: rename and/or set or clear its date-time
+export async function updateRound(req: AuthRequest, res: Response) {
+
+  const roundId = req.params.id as string;
+
+  if (!looksLikeUuid(roundId)) {
+    throw new AppError(404, "ROUND_NOT_FOUND", "Round not found");
+  }
+
+  const roundRows = await db
+    .select()
+    .from(rounds)
+    .innerJoin(drives, eq(rounds.driveId, drives.id))
+    .where(
+      and(eq(rounds.id, roundId), eq(drives.collegeId, req.user!.college_id!)),
+    );
+
+  if (roundRows.length === 0) {
+    throw new AppError(404, "ROUND_NOT_FOUND", "Round not found");
+  }
+
+  assertOwnDrive(req, roundRows[0].drives);
+
+  const patch: { name?: string; scheduledAt?: Date | null } = {};
+  if (req.body.name !== undefined) patch.name = req.body.name;
+  if (req.body.scheduled_at !== undefined) {
+    patch.scheduledAt = req.body.scheduled_at
+      ? new Date(req.body.scheduled_at)
+      : null;
+  }
+
+  const rows = await db
+    .update(rounds)
+    .set(patch)
+    .where(eq(rounds.id, roundId))
+    .returning();
+
+  res.json({
+    data: {
+      id: rows[0].id,
+      name: rows[0].name,
+      scheduled_at: rows[0].scheduledAt,
+    },
+  });
+}
+
 // mark a round result
 export async function markRoundResult(req: AuthRequest, res: Response) {
 

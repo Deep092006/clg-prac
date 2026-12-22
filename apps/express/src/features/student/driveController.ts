@@ -13,6 +13,7 @@ import {
   driveSkills,
   studentProfiles,
   studentSkills,
+  rounds,
 } from "../../db/schema/index.js";
 import { AppError } from "../../middleware/error.js";
 import { AuthRequest } from "../../middleware/auth.js";
@@ -98,6 +99,12 @@ async function buildStudentDrive(
     skillIds: skillRows.map((r) => r.skills.id),
   });
 
+  const roundRows = await db
+    .select()
+    .from(rounds)
+    .where(eq(rounds.driveId, drive.id))
+    .orderBy(rounds.createdAt);
+
   const deadlinePassed = drive.applyDeadline.getTime() < Date.now();
   const canApply =
     drive.status === "PUBLISHED" && result.eligible && !deadlinePassed;
@@ -131,6 +138,11 @@ async function buildStudentDrive(
     reasons: result.reasons,
     match: result.match,
     can_apply: canApply,
+    rounds: roundRows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      scheduled_at_ist: r.scheduledAt ? formatIst(r.scheduledAt) : null,
+    })),
   };
 }
 

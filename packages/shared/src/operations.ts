@@ -13,6 +13,13 @@ export const createRoundSchema = z.object({
 });
 export type CreateRoundInput = z.infer<typeof createRoundSchema>;
 
+// edit a round: name and/or date-time, null clears the date
+export const updateRoundSchema = z.object({
+  name: z.string().min(1).max(150).optional(),
+  scheduled_at: z.string().datetime({ offset: true }).nullable().optional(),
+});
+export type UpdateRoundInput = z.infer<typeof updateRoundSchema>;
+
 export const roundResultSchema = z.object({
   application_id: z.string().uuid(),
   result: z.enum(["PASS", "FAIL", "ABSENT"]),

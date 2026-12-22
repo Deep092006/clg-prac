@@ -18,6 +18,7 @@ export interface DriveSummary {
   batches: { id: string; name: string }[];
   skills: { id: string; name: string }[];
   eligible: boolean;
+  rounds?: { id: string; name: string; scheduled_at_ist: string | null }[];
   reasons: { rule: string; passed: boolean; message: string }[];
   match: { matched: number; total: number; text: string };
   can_apply: boolean;

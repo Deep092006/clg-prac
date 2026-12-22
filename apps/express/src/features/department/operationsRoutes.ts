@@ -4,6 +4,7 @@ import multer from "multer";
 import {
   bulkApplicationsSchema,
   createRoundSchema,
+  updateRoundSchema,
   roundResultSchema,
   issueOfferSchema,
   extendOfferSchema,
@@ -19,6 +20,7 @@ import {
   rejectApplications,
   createRound,
   listRounds,
+  updateRound,
   markRoundResult,
 } from "./operationsController.js";
 import {
@@ -88,6 +90,14 @@ router.get(
   requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
   withScope,
   asyncHandler(listRounds),
+);
+router.patch(
+  "/dept/rounds/:id",
+  protect,
+  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
+  withScope,
+  validate(updateRoundSchema),
+  asyncHandler(updateRound),
 );
 router.post(
   "/dept/rounds/:id/results",

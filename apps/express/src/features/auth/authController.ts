@@ -72,13 +72,22 @@ async function sendOtp(userId: string, email: string, purpose: string) {
     expiresAt: new Date(Date.now() + 10 * 60 * 1000),
   });
 
-  await sendOtpEmail(email, code);
+  try {
+    await sendOtpEmail(email, code);
+  } catch {
+    // real reason is logged in mailer, student just retries
+    throw new AppError(
+      503,
+      "MAIL_SEND_FAILED",
+      "Could not send the code. Please try again in a minute.",
+    );
+  }
 
   return code;
 }
 
-// demo mode only: otp in the response so the ui can show it (no real email yet)
-// empty object once RESEND_API_KEY is set, so nothing leaks in real mode
+// demo mode only: otp in the response so the ui can show it (console mail)
+// empty object with a real mail provider, so nothing leaks in real mode
 function devOtp(code: string) {
   return mailerConsoleOnly() ? { dev_otp: code } : {};
 }
@@ -377,11 +386,16 @@ export async function forgotPassword(req: Request, res: Response) {
   let code = "";
 
   if (user) {
-    code = await sendOtp(user.id, email, "PASSWORD_RESET");
+    try {
+      code = await sendOtp(user.id, email, "PASSWORD_RESET");
+    } catch {
+      // stay silent here, an error would reveal the email exists
+      code = "";
+    }
   }
 
   // demo mode shows the otp in ui, so it also reveals the email exists.
-  // that trade-off ends the day RESEND_API_KEY is set.
+  // that trade-off ends the day a real mail provider is set.
   res.json({ data: { sent: true, ...(code ? devOtp(code) : {}) } });
 }
 
@@ -511,7 +525,15 @@ export async function createInvite(req: AuthRequest, res: Response) {
     })
     .returning();
 
-  await sendInviteEmail(email, token);
+  try {
+    await sendInviteEmail(email, token);
+  } catch {
+    throw new AppError(
+      503,
+      "MAIL_SEND_FAILED",
+      "Invite was created but the email could not be sent. Please invite again.",
+    );
+  }
 
   res.status(201).json({
     data: {

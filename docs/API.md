@@ -138,11 +138,18 @@ Auth error + edge notes:
 - Refresh: `401 INVALID_REFRESH`.
 - Reset password: clears must-change flag.
 - Reset password: revokes refresh tokens.
-- **Demo mode OTP/invite display:** email is console-only until `RESEND_API_KEY` is set.
-  While it is unset, signup/resend/forgot responses include `dev_otp` and invite
-  creation includes `dev_invite_link`, so the UI can show them (Deep's call, 22 Dec).
-  The moment `RESEND_API_KEY` is configured these fields disappear from every
-  response — never expose an OTP or invite token with a real mailer.
+- **Demo mode OTP/invite display:** mail provider is picked by `MAIL_PROVIDER`
+  (`console` default | `azure` | `resend`). In console mode signup/resend/forgot
+  responses include `dev_otp` and invite creation includes `dev_invite_link`, so
+  the UI can show them (Deep's call, 22 Dec). With a real provider (`azure` needs
+  `ACS_CONNECTION_STRING` + `ACS_SENDER_ADDRESS`; `resend` needs `RESEND_API_KEY`)
+  these fields disappear from every response — never expose an OTP or invite
+  token with a real mailer. Mail send failure → `503 MAIL_SEND_FAILED` with a
+  clean retry message (forgot-password stays silent so it never reveals whether
+  an email exists).
+- **Azure managed-domain rate limit:** 5 emails/minute, 10/hour, cannot be
+  raised — testing/demo only. Real student OTP volume needs a verified custom
+  domain or another provider.
 - Invitation permission matrix: [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 ## 📜 Consents (4)

@@ -2,18 +2,28 @@
 
 // shared drive detail: dept, company (own drive) and admin all use this.
 // basePath decides where back/edit/import links go.
-// design: figma 05 Hi-fi — Admin, drive detail desktop 94:4326 / mobile 94:4538
+// clean UX: one summary card, then tabs — Applicants | Rounds | Offers.
+// one thing at a time, nothing stacked.
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, Download, FileSpreadsheet, Pencil } from "lucide-react";
-import { api, get, post, apiError } from "@/lib/api";
+import {
+  CalendarClock,
+  Check,
+  Download,
+  FileSpreadsheet,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Search,
+  X,
+} from "lucide-react";
+import { api, get, post, patch, apiError } from "@/lib/api";
 import { Applicant, DeptDrive, packageText } from "@/lib/types";
 import { Loading } from "@/components/ui";
 import { CompanyTile } from "@/components/vibe";
 import { useToast } from "@/components/toast";
 import {
   Chip,
-  SectionTitle,
   cardStyle,
   claySmallShadow,
   deepViolet,
@@ -25,6 +35,7 @@ import {
   muted,
   primaryBtn,
   softBtn,
+  violet,
 } from "@/components/admin-clay";
 import { DriveStatusChip, deadlineParts } from "@/components/admin-drives-list";
 
@@ -35,22 +46,65 @@ interface Round {
   results: { pass: number; fail: number; absent: number };
 }
 
+type Tab = "applicants" | "rounds" | "offers";
+
+// "15 Jan 2027, 10:00 AM IST"
+function roundWhen(iso: string) {
+  const text = new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(new Date(iso));
+  return `${text.replace("am", "AM").replace("pm", "PM")} IST`;
+}
+
+// datetime-local value is IST wall time here, whatever the browser zone is
+function istInputToIso(value: string) {
+  return value ? new Date(`${value}:00+05:30`).toISOString() : null;
+}
+
+// saved instant back to an IST datetime-local value for editing
+function isoToIstInput(iso: string | null) {
+  if (!iso) return "";
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hour12: false,
+  }).formatToParts(new Date(iso));
+  const get = (t: string) => parts.find((x) => x.type === t)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+}
+
+function initials(name: string) {
+  return name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+}
+
 export function DriveDetail({ id, basePath }: { id: string; basePath: string }) {
   const toast = useToast();
   const [drive, setDrive] = useState<DeptDrive | null>(null);
   const [applicants, setApplicants] = useState<Applicant[]>([]);
   const [rounds, setRounds] = useState<Round[]>([]);
   const [roundsFailed, setRoundsFailed] = useState(false);
+  const [tab, setTab] = useState<Tab>("applicants");
   const [selected, setSelected] = useState<string[]>([]);
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [search, setSearch] = useState("");
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [addRoundOpen, setAddRoundOpen] = useState(false);
   const [roundName, setRoundName] = useState("");
+  const [roundWhenInput, setRoundWhenInput] = useState("");
+  const [editRoundId, setEditRoundId] = useState("");
+  const [editWhenInput, setEditWhenInput] = useState("");
   const [offerFor, setOfferFor] = useState<Applicant | null>(null);
   const [offerPackage, setOfferPackage] = useState("");
   const [offerDays, setOfferDays] = useState("7");
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [rejectOpen, setRejectOpen] = useState(false);
-  const [openSection, setOpenSection] = useState("applicants");
   const [busy, setBusy] = useState(false);
 
   function load() {
@@ -59,7 +113,7 @@ export function DriveDetail({ id, basePath }: { id: string; basePath: string }) 
     loadRounds();
   }
 
-  // rounds can fail alone: the rest of the page stays usable (figma note)
+  // rounds can fail alone: the rest of the page stays usable
   function loadRounds() {
     setRoundsFailed(false);
     get<Round[]>(`/dept/drives/${id}/rounds`)
@@ -77,6 +131,7 @@ export function DriveDetail({ id, basePath }: { id: string; basePath: string }) 
       toast(`Drive ${action === "clone" ? "cloned" : action + "ed"}`);
       setCancelOpen(false);
       setCancelReason("");
+      setMoreOpen(false);
       load();
     } catch (err) {
       toast(apiError(err), "error");
@@ -114,9 +169,28 @@ export function DriveDetail({ id, basePath }: { id: string; basePath: string }) 
   async function addRound() {
     if (!roundName.trim()) return;
     try {
-      await post(`/dept/drives/${id}/rounds`, { name: roundName });
+      await post(`/dept/drives/${id}/rounds`, {
+        name: roundName,
+        scheduled_at: istInputToIso(roundWhenInput) ?? undefined,
+      });
       setRoundName("");
+      setRoundWhenInput("");
+      setAddRoundOpen(false);
       toast("Round added");
+      load();
+    } catch (err) {
+      toast(apiError(err), "error");
+    }
+  }
+
+  // set, change or clear a round's date-time
+  async function saveRoundWhen(roundId: string) {
+    try {
+      await patch(`/dept/rounds/${roundId}`, {
+        scheduled_at: istInputToIso(editWhenInput),
+      });
+      setEditRoundId("");
+      toast(editWhenInput ? "Round date saved" : "Round date cleared");
       load();
     } catch (err) {
       toast(apiError(err), "error");
@@ -154,6 +228,7 @@ export function DriveDetail({ id, basePath }: { id: string; basePath: string }) 
   }
 
   async function download(kind: "applicants.xlsx" | "resumes.zip") {
+    setMoreOpen(false);
     try {
       const res = await api.get(`/dept/drives/${id}/export/${kind}`, { responseType: "blob" });
       const url = URL.createObjectURL(res.data);
@@ -185,509 +260,649 @@ export function DriveDetail({ id, basePath }: { id: string; basePath: string }) 
 
   if (!drive) return <Loading />;
 
-  const visible =
-    statusFilter === "ALL"
-      ? applicants
-      : applicants.filter((a) => a.status === statusFilter);
-  const statuses = ["ALL", ...Array.from(new Set(applicants.map((a) => a.status)))];
-  const parts = deadlineParts(drive.apply_deadline);
   const count = (s: string) => applicants.filter((a) => a.status === s).length;
+  const offers = applicants.filter((a) =>
+    ["OFFERED", "ACCEPTED", "DECLINED"].includes(a.status),
+  );
+  const statuses = ["ALL", ...Array.from(new Set(applicants.map((a) => a.status)))];
+  const visible = applicants.filter((a) => {
+    if (statusFilter !== "ALL" && a.status !== statusFilter) return false;
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return (
+      a.student.name.toLowerCase().includes(q) ||
+      a.student.email.toLowerCase().includes(q) ||
+      (a.snapshot?.skills ?? []).some((s) => s.toLowerCase().includes(q))
+    );
+  });
+  const parts = deadlineParts(drive.apply_deadline);
 
-  const stats: [number, string, string?][] = [
-    [applicants.length, "Applicants"],
-    [count("APPLIED"), "Waiting shortlist", "#6B4E00"],
-    [count("SHORTLISTED"), "Shortlisted"],
-    [count("IN_ROUNDS"), "In rounds"],
-    [count("OFFERED"), "Offers open"],
-    [count("ACCEPTED"), "Accepted"],
-    [count("REJECTED"), "Rejected"],
+  const eligibility = [
+    ...drive.departments.map((d) => d.code),
+    ...drive.batches.map((b) => `Batch ${b.name}`),
+    ...(drive.min_cgpa ? [`CGPA ${drive.min_cgpa}+`] : []),
+    ...(drive.max_backlogs != null ? [`Backlogs ≤ ${drive.max_backlogs}`] : []),
+    ...(drive.resume_required ? ["Resume required"] : []),
   ];
 
-  // mobile accordion header: tap to open, desktop always shows the section
-  function sectionHead(key: string, title: string, right?: React.ReactNode) {
+  const tabs: { key: Tab; label: string; badge: number }[] = [
+    { key: "applicants", label: "Applicants", badge: applicants.length },
+    { key: "rounds", label: "Rounds", badge: rounds.length },
+    { key: "offers", label: "Offers", badge: offers.length },
+  ];
+
+  // one applicant row, same on desktop and mobile
+  function applicantRow(a: Applicant) {
+    const canAct = a.status === "SHORTLISTED" || a.status === "IN_ROUNDS";
     return (
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => setOpenSection(openSection === key ? "" : key)}
-          aria-expanded={openSection === key}
-          className="flex min-h-11 items-center gap-2 lg:pointer-events-none"
-          style={{
-            background: "none",
-            border: "none",
-            padding: 0,
-            cursor: "pointer",
-            fontFamily: fredoka,
-            fontWeight: 600,
-            fontSize: 21,
-            color: ink,
-            textAlign: "left",
-          }}
-        >
-          {title}
-          <ChevronDown
-            size={20}
-            className="lg:hidden"
-            style={{
-              transform: openSection === key ? "rotate(180deg)" : "none",
-              transition: "transform 0.2s ease",
-            }}
+      <div
+        key={a.id}
+        style={{
+          borderRadius: 24,
+          background: selected.includes(a.id) ? lavender : "#FBFAFF",
+          boxShadow: claySmallShadow,
+          padding: 18,
+        }}
+      >
+        <div className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            checked={selected.includes(a.id)}
+            onChange={() => toggleSelect(a.id)}
+            aria-label={`Select ${a.student.name}`}
+            style={{ width: 22, height: 22, marginTop: 10, accentColor: violet, flexShrink: 0 }}
           />
-        </button>
-        {right}
+          <span
+            aria-hidden
+            style={{
+              width: 44, height: 44, borderRadius: "50%", flexShrink: 0,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              background: lavender, color: deepViolet,
+              fontFamily: fredoka, fontWeight: 600, fontSize: 15,
+            }}
+          >
+            {initials(a.student.name)}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.3 }}>
+              {a.student.name}
+            </p>
+            <p style={{ fontSize: 13, color: muted, marginTop: 2, lineHeight: 1.45 }}>
+              {a.department ?? "—"} · {a.batch ?? "—"} · CGPA {a.cgpa ?? "—"} · {a.match}
+            </p>
+            {(a.snapshot?.skills?.length ?? 0) > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {a.snapshot!.skills.slice(0, 6).map((s) => (
+                  <Chip key={s} tint="#EAF5FF" color="#1D4E79">{s}</Chip>
+                ))}
+              </div>
+            )}
+            {a.flag && (
+              <div className="mt-2">
+                <Chip tint="#FFF6DE" color="#6B4E00">No longer eligible — review, never auto-reject</Chip>
+              </div>
+            )}
+          </div>
+          <DriveStatusChip status={a.status} />
+        </div>
+
+        {(canAct || a.resume_file_id) && (
+          <div className="mt-4 flex flex-wrap gap-2" style={{ paddingLeft: 34 }}>
+            {canAct &&
+              rounds.map((r) => (
+                <span key={r.id} className="flex gap-1.5">
+                  <button
+                    style={{ ...softBtn, minHeight: 44, padding: "0 16px", fontSize: 14 }}
+                    onClick={() => markResult(r.id, a.id, "PASS")}
+                  >
+                    <Check size={15} /> {r.name}
+                  </button>
+                  <button
+                    style={{ ...softBtn, minHeight: 44, padding: "0 14px", fontSize: 14, color: "#9A3F0E", background: "#FFE9E1" }}
+                    onClick={() => markResult(r.id, a.id, "FAIL")}
+                    aria-label={`Mark ${a.student.name} fail in ${r.name}`}
+                  >
+                    <X size={15} />
+                  </button>
+                </span>
+              ))}
+            {canAct && (
+              <button
+                style={{ ...primaryBtn, minHeight: 44, padding: "0 20px", fontSize: 15 }}
+                onClick={() => setOfferFor(a)}
+              >
+                Give offer
+              </button>
+            )}
+            {a.resume_file_id && (
+              <button
+                style={{ ...softBtn, minHeight: 44, padding: "0 16px", fontSize: 14 }}
+                onClick={() => downloadResume(a)}
+              >
+                <Download size={15} /> Resume
+              </button>
+            )}
+          </div>
+        )}
       </div>
     );
   }
 
-  const sectionBody = (key: string) =>
-    openSection === key ? "block" : "hidden lg:block";
-
-  // small round action buttons on an applicant row
-  function applicantActions(a: Applicant) {
-    return (
-      <div className="flex flex-wrap gap-1.5">
-        {(a.status === "SHORTLISTED" || a.status === "IN_ROUNDS") &&
-          rounds.map((r) => (
-            <span key={r.id} className="flex gap-1.5">
-              <button
-                style={{ ...softBtn, minHeight: 44, padding: "0 14px", fontSize: 13 }}
-                onClick={() => markResult(r.id, a.id, "PASS")}
-              >
-                {r.name} ✓
-              </button>
-              <button
-                style={{ ...softBtn, minHeight: 44, padding: "0 14px", fontSize: 13, color: "#9A3F0E", background: "#FFE9E1" }}
-                onClick={() => markResult(r.id, a.id, "FAIL")}
-                aria-label={`Mark ${a.student.name} fail in ${r.name}`}
-              >
-                ✗
-              </button>
-            </span>
-          ))}
-        {(a.status === "SHORTLISTED" || a.status === "IN_ROUNDS") && (
-          <button
-            style={{ ...primaryBtn, minHeight: 44, padding: "0 16px", fontSize: 14 }}
-            onClick={() => setOfferFor(a)}
-          >
-            Offer
-          </button>
-        )}
-        {a.resume_file_id && (
-          <button
-            style={{ ...softBtn, minHeight: 44, padding: "0 14px", fontSize: 13 }}
-            onClick={() => downloadResume(a)}
-          >
-            Resume
-          </button>
-        )}
-      </div>
-    );
-  }
-
-  // what happens next for this applicant (figma "next action" column)
-  function nextAction(a: Applicant) {
-    if (a.flag) return "No longer eligible — review, never auto-reject";
-    if (a.status === "APPLIED") return "Shortlist or reject";
-    if (a.status === "SHORTLISTED" || a.status === "IN_ROUNDS") return "Mark round result";
-    if (a.status === "OFFERED") return "Waiting on student";
-    if (a.status === "ACCEPTED") return "Paperwork";
-    return "—";
-  }
+  const menuItem: React.CSSProperties = {
+    display: "flex", alignItems: "center", gap: 10, width: "100%",
+    minHeight: 48, padding: "0 16px", borderRadius: 16, border: "none",
+    background: "transparent", color: ink, fontSize: 15, fontWeight: 600,
+    cursor: "pointer", textAlign: "left", textDecoration: "none",
+  };
 
   return (
-    <div style={{ color: ink, paddingBottom: selected.length > 0 ? 110 : 24 }}>
+    <div style={{ color: ink, paddingBottom: selected.length > 0 ? 110 : 24, maxWidth: 980, margin: "0 auto" }}>
       <Link
         href={`${basePath}/drives`}
         style={{
-          display: "inline-flex",
-          alignItems: "center",
-          minHeight: 44,
-          padding: "0 18px",
-          borderRadius: 999,
-          background: "#FFFFFF",
-          boxShadow: claySmallShadow,
-          fontFamily: fredoka,
-          fontWeight: 600,
-          fontSize: 14.5,
-          color: ink,
-          textDecoration: "none",
+          display: "inline-flex", alignItems: "center", minHeight: 44,
+          padding: "0 18px", borderRadius: 999, background: "#FFFFFF",
+          boxShadow: claySmallShadow, fontFamily: fredoka, fontWeight: 600,
+          fontSize: 15, color: ink, textDecoration: "none",
         }}
       >
         ← Drives
       </Link>
 
-      {/* hero */}
-      <section style={{ ...cardStyle, marginTop: 16 }}>
-        <div className="flex flex-wrap items-start gap-4">
-          <CompanyTile name={drive.company.name} size={64} />
+      {/* summary card */}
+      <section style={{ ...cardStyle, marginTop: 16, padding: "clamp(18px, 4vw, 28px)" }}>
+        <div className="flex flex-wrap items-start gap-5">
+          <CompanyTile name={drive.company.name} size={72} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 30, lineHeight: 1.15 }}>
+              <h1 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 32, lineHeight: 1.15 }}>
                 {drive.company.name}
               </h1>
               <DriveStatusChip status={drive.status} />
             </div>
-            <p style={{ fontSize: 14.5, color: muted, marginTop: 4 }}>
+            <p style={{ fontSize: 16, color: muted, marginTop: 4 }}>
               {drive.role_title} · {drive.title}
             </p>
-            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 20, color: deepViolet }}>
+            <p className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <span style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 24, color: deepViolet }}>
                 {packageText(drive.package_min_lpa, drive.package_max_lpa)}
               </span>
-              <span style={{ fontSize: 13, color: muted }}>
+              <span style={{ fontSize: 14, color: muted }}>
                 {drive.work_mode}
                 {drive.location ? ` · ${drive.location}` : ""}
-                {drive.min_cgpa ? ` · CGPA ${drive.min_cgpa}+` : ""}
-                {drive.resume_required ? " · Resume required" : ""}
+                {drive.openings ? ` · ${drive.openings} openings` : ""}
               </span>
             </p>
           </div>
           <div
             style={{
-              borderRadius: 22,
-              background: "#FFF6DE",
-              boxShadow: claySmallShadow,
-              padding: "14px 18px",
-              textAlign: "right",
+              borderRadius: 22, background: "#FFF6DE", boxShadow: claySmallShadow,
+              padding: "14px 18px", textAlign: "right",
             }}
           >
-            <p style={{ fontSize: 13.5, fontWeight: 700, color: "#6B4E00" }}>
+            <p style={{ fontSize: 14, fontWeight: 700, color: "#6B4E00" }}>
               Closes {parts.day}, {parts.time} IST
             </p>
-            <p style={{ fontSize: 11.5, color: "#6B4E00", marginTop: 2 }}>{parts.left}</p>
+            <p style={{ fontSize: 12.5, color: "#6B4E00", marginTop: 2 }}>{parts.left}</p>
           </div>
         </div>
 
-        {/* drive actions */}
-        <div className="mt-6 flex flex-wrap gap-2.5">
-          {drive.status === "DRAFT" && (
-            <button style={{ ...primaryBtn, minHeight: 48 }} onClick={() => lifecycle("publish")} disabled={busy}>
+        {eligibility.length > 0 && (
+          <div className="mt-5 flex flex-wrap gap-2">
+            {eligibility.map((e) => (
+              <Chip key={e} tint={lavender} color={deepViolet}>{e}</Chip>
+            ))}
+          </div>
+        )}
+
+        {/* one-line funnel */}
+        <p style={{ fontSize: 14.5, color: muted, marginTop: 18 }}>
+          <strong style={{ color: ink }}>{applicants.length}</strong> applicants
+          {" · "}<strong style={{ color: ink }}>{count("SHORTLISTED") + count("IN_ROUNDS")}</strong> in process
+          {" · "}<strong style={{ color: ink }}>{count("OFFERED")}</strong> offers open
+          {" · "}<strong style={{ color: ink }}>{count("ACCEPTED")}</strong> accepted
+        </p>
+
+        {/* actions: one primary, rest quiet in More */}
+        <div className="relative mt-6 flex flex-wrap gap-2.5">
+          {drive.status === "DRAFT" ? (
+            <button style={{ ...primaryBtn, minHeight: 52 }} onClick={() => lifecycle("publish")} disabled={busy}>
               Publish drive
             </button>
+          ) : (
+            <Link href={`${basePath}/drives/${id}/edit`} style={{ ...primaryBtn, minHeight: 52 }}>
+              <Pencil size={16} /> Edit drive
+            </Link>
           )}
-          <Link href={`${basePath}/drives/${id}/edit`} style={{ ...softBtn, minHeight: 48 }}>
-            <Pencil size={16} /> Edit
-          </Link>
-          <button style={{ ...softBtn, minHeight: 48 }} onClick={() => download("applicants.xlsx")}>
-            <FileSpreadsheet size={16} /> Export Excel
-          </button>
-          <button style={{ ...softBtn, minHeight: 48 }} onClick={() => download("resumes.zip")}>
-            <Download size={16} /> Resumes ZIP
-          </button>
-          <button style={{ ...softBtn, minHeight: 48 }} onClick={() => lifecycle("clone")} disabled={busy}>
-            Clone
-          </button>
-          {drive.status === "PUBLISHED" && (
-            <button style={{ ...softBtn, minHeight: 48 }} onClick={() => lifecycle("close")} disabled={busy}>
-              Close drive
-            </button>
+          {drive.status === "DRAFT" && (
+            <Link href={`${basePath}/drives/${id}/edit`} style={{ ...softBtn, minHeight: 52 }}>
+              <Pencil size={16} /> Edit
+            </Link>
           )}
-          {drive.status !== "CANCELLED" && drive.status !== "CLOSED" && (
-            <button
-              style={{ ...softBtn, minHeight: 48, background: "#FFE9E1", color: "#9A3F0E" }}
-              onClick={() => setCancelOpen(true)}
-              disabled={busy}
+          <button
+            style={{ ...softBtn, minHeight: 52 }}
+            onClick={() => setMoreOpen(!moreOpen)}
+            aria-expanded={moreOpen}
+          >
+            <MoreHorizontal size={18} /> More
+          </button>
+          {moreOpen && (
+            <div
+              style={{
+                position: "absolute", top: 60, left: 0, zIndex: 30, width: 260,
+                borderRadius: 24, background: "#FFFFFF", boxShadow: claySmallShadow,
+                padding: 8,
+              }}
             >
-              Cancel…
-            </button>
+              <button style={menuItem} onClick={() => download("applicants.xlsx")}>
+                <FileSpreadsheet size={17} /> Export Excel
+              </button>
+              <button style={menuItem} onClick={() => download("resumes.zip")}>
+                <Download size={17} /> Resumes ZIP
+              </button>
+              <button style={menuItem} onClick={() => lifecycle("clone")} disabled={busy}>
+                <Plus size={17} /> Clone drive
+              </button>
+              {drive.status === "PUBLISHED" && (
+                <button style={menuItem} onClick={() => lifecycle("close")} disabled={busy}>
+                  <Check size={17} /> Close drive
+                </button>
+              )}
+              {drive.status !== "CANCELLED" && drive.status !== "CLOSED" && (
+                <button
+                  style={{ ...menuItem, color: "#9A3F0E" }}
+                  onClick={() => { setMoreOpen(false); setCancelOpen(true); }}
+                  disabled={busy}
+                >
+                  <X size={17} /> Cancel drive…
+                </button>
+              )}
+            </div>
           )}
         </div>
       </section>
 
-      {/* stats strip */}
-      <section style={{ ...cardStyle, marginTop: 20, padding: "20px 24px" }}>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4 lg:grid-cols-7">
-          {stats.map(([value, label, color]) => (
-            <div key={label}>
-              <p
+      {/* tabs */}
+      <div
+        className="mt-6 flex gap-2"
+        role="tablist"
+        aria-label="Drive sections"
+        style={{
+          borderRadius: 999, background: "#FFFFFF", boxShadow: claySmallShadow,
+          padding: 6,
+        }}
+      >
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            role="tab"
+            aria-selected={tab === t.key}
+            onClick={() => setTab(t.key)}
+            style={{
+              flex: 1, minHeight: 52, borderRadius: 999, border: "none",
+              cursor: "pointer", fontFamily: fredoka, fontWeight: 600, fontSize: 16,
+              background: tab === t.key ? violet : "transparent",
+              color: tab === t.key ? "#FFFFFF" : muted,
+              transition: "background 0.15s ease",
+            }}
+          >
+            {t.label}
+            <span style={{ opacity: 0.75, fontSize: 14 }}> · {t.badge}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* applicants tab */}
+      {tab === "applicants" && (
+        <section style={{ ...cardStyle, marginTop: 20, padding: "clamp(18px, 4vw, 28px)" }}>
+          <div className="flex flex-wrap items-center gap-3">
+            <label
+              className="flex min-w-0 flex-1 items-center gap-2"
+              style={{
+                minHeight: 52, borderRadius: 999, border: "1.5px solid #C9BDF2",
+                padding: "0 18px", background: "#FFFFFF",
+              }}
+            >
+              <Search size={18} color={muted} />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search name, email or skill"
+                aria-label="Search applicants"
                 style={{
-                  fontFamily: fredoka,
-                  fontWeight: 600,
-                  fontSize: 30,
-                  lineHeight: 1.1,
-                  color: color ?? ink,
+                  border: "none", outline: "none", flex: 1, minWidth: 0,
+                  fontSize: 16, color: ink, background: "transparent",
+                }}
+              />
+            </label>
+            {selected.length > 0 && (
+              <>
+                <button
+                  style={{ ...primaryBtn, minHeight: 52, opacity: busy ? 0.55 : 1 }}
+                  onClick={() => bulk("shortlist")}
+                  disabled={busy}
+                >
+                  Shortlist ({selected.length})
+                </button>
+                <button
+                  style={{ ...softBtn, minHeight: 52, background: "#FFE9E1", color: "#9A3F0E", opacity: busy ? 0.55 : 1 }}
+                  onClick={() => setRejectOpen(true)}
+                  disabled={busy}
+                >
+                  Reject…
+                </button>
+              </>
+            )}
+          </div>
+
+          <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+            {statuses.map((s) => (
+              <button
+                key={s}
+                onClick={() => setStatusFilter(s)}
+                style={{
+                  minHeight: 44, padding: "0 18px", borderRadius: 999, border: "none",
+                  cursor: "pointer", fontWeight: 600, fontSize: 14, whiteSpace: "nowrap",
+                  background: statusFilter === s ? violet : lavender,
+                  color: statusFilter === s ? "#FFFFFF" : deepViolet,
                 }}
               >
-                {value}
-              </p>
-              <p style={{ fontSize: 11.5, fontWeight: 600, color: muted, marginTop: 2 }}>
-                {label}
+                {s === "ALL" ? `All (${applicants.length})` : `${s.replaceAll("_", " ")} (${count(s)})`}
+              </button>
+            ))}
+          </div>
+
+          {selected.length === 0 && applicants.length > 0 && (
+            <p style={{ fontSize: 13.5, color: muted, marginTop: 14 }}>
+              Tick students to shortlist or reject them together.
+            </p>
+          )}
+
+          <div className="mt-5 space-y-3">
+            {visible.length === 0 ? (
+              <div style={{ textAlign: "center", padding: "36px 12px" }}>
+                <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 20 }}>
+                  {applicants.length === 0 ? "No applicants yet" : "Nobody matches"}
+                </p>
+                <p style={{ fontSize: 14.5, color: muted, marginTop: 6 }}>
+                  {applicants.length === 0
+                    ? "Students will appear here after they apply."
+                    : "Try a different search or stage."}
+                </p>
+              </div>
+            ) : (
+              visible.map(applicantRow)
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* rounds tab */}
+      {tab === "rounds" && (
+        <section style={{ ...cardStyle, marginTop: 20, padding: "clamp(18px, 4vw, 28px)" }}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 22 }}>
+                Interview rounds
+              </h2>
+              <p style={{ fontSize: 14, color: muted, marginTop: 2 }}>
+                Students see these dates on the drive page.
               </p>
             </div>
-          ))}
-        </div>
-      </section>
+            {!addRoundOpen && (
+              <button style={{ ...primaryBtn, minHeight: 52 }} onClick={() => setAddRoundOpen(true)}>
+                <Plus size={17} /> Add round
+              </button>
+            )}
+          </div>
 
-      {/* rounds */}
-      <section style={{ ...cardStyle, marginTop: 20 }}>
-        {sectionHead(
-          "rounds",
-          "Interview rounds",
-          rounds.length > 0 ? (
-            <Chip tint="#EAF5FF" color="#1D4E79">
-              {rounds.filter((r) => r.scheduled_at).length} scheduled
-            </Chip>
-          ) : undefined,
-        )}
-        <div className={sectionBody("rounds")}>
+          {addRoundOpen && (
+            <div
+              className="mt-5"
+              style={{ borderRadius: 24, background: lavender, padding: 20 }}
+            >
+              <div className="flex flex-col gap-4 sm:flex-row">
+                <div className="flex-1">
+                  <label style={labelStyle} htmlFor="round-name">Round name</label>
+                  <input
+                    id="round-name"
+                    style={inputStyle}
+                    placeholder="e.g. Technical"
+                    value={roundName}
+                    onChange={(e) => setRoundName(e.target.value)}
+                    autoFocus
+                  />
+                </div>
+                <div className="flex-1">
+                  <label style={labelStyle} htmlFor="round-when">
+                    Date &amp; time (IST, optional)
+                  </label>
+                  <input
+                    id="round-when"
+                    type="datetime-local"
+                    style={inputStyle}
+                    value={roundWhenInput}
+                    onChange={(e) => setRoundWhenInput(e.target.value)}
+                  />
+                </div>
+              </div>
+              {roundWhenInput && istInputToIso(roundWhenInput)! < new Date().toISOString() && (
+                <p style={{ fontSize: 13, color: "#6B4E00", marginTop: 10 }}>
+                  This date is in the past — you can still add the round if it is correct.
+                </p>
+              )}
+              <div className="mt-5 flex flex-wrap gap-2.5">
+                <button
+                  style={{ ...primaryBtn, minHeight: 52, opacity: roundName.trim() ? 1 : 0.55 }}
+                  onClick={addRound}
+                  disabled={!roundName.trim()}
+                >
+                  Add round
+                </button>
+                <button
+                  style={{ ...softBtn, minHeight: 52, background: "#FFFFFF" }}
+                  onClick={() => setAddRoundOpen(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+
           {roundsFailed ? (
             <div
-              className="flex flex-wrap items-center justify-between gap-3"
+              className="mt-6 flex flex-wrap items-center justify-between gap-3"
               style={{ borderRadius: 22, background: "#FFE9E1", padding: "16px 20px" }}
             >
-              <p style={{ fontSize: 13.5, color: "#9A3F0E" }}>
-                Applicants loaded · Rounds could not load. The rest of the page stays usable.
+              <p style={{ fontSize: 14, color: "#9A3F0E" }}>
+                Rounds could not load. The rest of the page stays usable.
               </p>
-              <button style={{ ...primaryBtn, minHeight: 44, fontSize: 14 }} onClick={loadRounds}>
+              <button style={{ ...primaryBtn, minHeight: 48, fontSize: 15 }} onClick={loadRounds}>
                 Retry rounds
               </button>
             </div>
-          ) : rounds.length === 0 ? (
-            <p style={{ fontSize: 13.5, color: muted }}>
-              No rounds yet. Add the first round below so students can plan.
-            </p>
-          ) : (
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {rounds.map((r) => (
-                <div
-                  key={r.id}
-                  style={{
-                    borderRadius: 24,
-                    background: "#FBFAFF",
-                    boxShadow: claySmallShadow,
-                    padding: 18,
-                  }}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <p style={{ fontSize: 13.5, fontWeight: 700 }}>{r.name}</p>
-                    {r.scheduled_at ? (
-                      <Chip tint="#EAF5FF" color="#1D4E79">Scheduled</Chip>
-                    ) : (
-                      <Chip tint="#FFF6DE" color="#6B4E00">Needs date</Chip>
-                    )}
-                  </div>
-                  <p style={{ fontSize: 11.5, color: muted, marginTop: 6, lineHeight: 1.5 }}>
-                    {r.scheduled_at
-                      ? new Date(r.scheduled_at).toLocaleString("en-IN", {
-                          weekday: "short",
-                          day: "numeric",
-                          month: "short",
-                          hour: "numeric",
-                          minute: "2-digit",
-                          timeZone: "Asia/Kolkata",
-                        }) + " IST"
-                      : "Not scheduled yet — add a date so students can plan"}
-                  </p>
-                  <p style={{ fontSize: 12.5, marginTop: 10 }}>
-                    {r.results.pass} pass · {r.results.fail} fail · {r.results.absent} absent
-                  </p>
-                  <Link
-                    href={`${basePath}/drives/${id}/rounds/${r.id}/import`}
-                    style={{ ...softBtn, minHeight: 44, marginTop: 14, fontSize: 14 }}
-                  >
-                    Import results
-                  </Link>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-            <input
-              style={{ ...inputStyle, maxWidth: 340 }}
-              placeholder="Round name, e.g. Technical"
-              value={roundName}
-              onChange={(e) => setRoundName(e.target.value)}
-              aria-label="Round name"
-            />
-            <button style={{ ...primaryBtn, minHeight: 52 }} onClick={addRound}>
-              Add round
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* applicants */}
-      <section style={{ ...cardStyle, marginTop: 20 }}>
-        {sectionHead(
-          "applicants",
-          `Applicants (${applicants.length})`,
-          selected.length > 0 ? (
-            <Chip tint="#FFF6DE" color="#6B4E00">{selected.length} selected</Chip>
-          ) : undefined,
-        )}
-        <div className={sectionBody("applicants")}>
-          <div className="mb-4 flex flex-wrap items-center gap-2.5">
-            <select
-              style={{ ...inputStyle, width: "auto", minHeight: 48, height: 48, borderRadius: 999, padding: "0 18px" }}
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              aria-label="Filter by stage"
-            >
-              {statuses.map((s) => (
-                <option key={s} value={s}>
-                  {s === "ALL" ? "All stages" : s.replaceAll("_", " ")}
-                </option>
-              ))}
-            </select>
-            <button
-              style={{ ...primaryBtn, minHeight: 48, opacity: busy || selected.length === 0 ? 0.55 : 1 }}
-              onClick={() => bulk("shortlist")}
-              disabled={busy || selected.length === 0}
-            >
-              Shortlist ({selected.length})
-            </button>
-            <button
-              style={{
-                ...softBtn,
-                minHeight: 48,
-                background: "#FFE9E1",
-                color: "#9A3F0E",
-                opacity: busy || selected.length === 0 ? 0.55 : 1,
-              }}
-              onClick={() => setRejectOpen(true)}
-              disabled={busy || selected.length === 0}
-            >
-              Reject…
-            </button>
-          </div>
-
-          {visible.length === 0 ? (
-            <div style={{ textAlign: "center", padding: "28px 12px" }}>
-              <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 18 }}>
-                No applicants yet
+          ) : rounds.length === 0 && !addRoundOpen ? (
+            <div style={{ textAlign: "center", padding: "36px 12px" }}>
+              <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 20 }}>
+                No rounds yet
               </p>
-              <p style={{ fontSize: 13.5, color: muted, marginTop: 6 }}>
-                Students will appear here after they apply.
+              <p style={{ fontSize: 14.5, color: muted, marginTop: 6 }}>
+                Add the first round so students can plan.
               </p>
             </div>
           ) : (
-            <>
-              {/* desktop table */}
-              <div className="hidden lg:block">
-                <div
-                  className="grid items-center gap-4 px-4 pb-3"
-                  style={{
-                    gridTemplateColumns: "36px 1.7fr 0.5fr 0.8fr 0.9fr 1.3fr",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    color: muted,
-                  }}
-                >
-                  <span />
-                  <span>Student</span>
-                  <span>CGPA</span>
-                  <span>Skills match</span>
-                  <span>Stage</span>
-                  <span>Next action</span>
-                </div>
-                <div className="space-y-2">
-                  {visible.map((a, i) => (
-                    <div
-                      key={a.id}
-                      className="grid items-center gap-4 px-4 py-3"
+            <div className="mt-7">
+              {rounds.map((r, i) => (
+                <div key={r.id} className="flex gap-4">
+                  {/* timeline rail */}
+                  <div className="flex flex-col items-center">
+                    <span
+                      aria-hidden
                       style={{
-                        gridTemplateColumns: "36px 1.7fr 0.5fr 0.8fr 0.9fr 1.3fr",
-                        borderRadius: 20,
-                        background: i % 2 === 0 ? lavender : "transparent",
+                        width: 40, height: 40, borderRadius: "50%", flexShrink: 0,
+                        display: "flex", alignItems: "center", justifyContent: "center",
+                        background: r.scheduled_at ? violet : lavender,
+                        color: r.scheduled_at ? "#FFFFFF" : deepViolet,
+                        fontFamily: fredoka, fontWeight: 600, fontSize: 16,
+                        boxShadow: claySmallShadow,
                       }}
                     >
-                      <input
-                        type="checkbox"
-                        checked={selected.includes(a.id)}
-                        onChange={() => toggleSelect(a.id)}
-                        aria-label={`Select ${a.student.name}`}
-                        style={{ width: 20, height: 20, accentColor: "#6A45E8" }}
-                      />
-                      <span className="min-w-0">
-                        <span className="block truncate" style={{ fontSize: 13.5, fontWeight: 700 }}>
-                          {a.student.name}
-                        </span>
-                        <span className="block truncate" style={{ fontSize: 11, color: muted }}>
-                          {a.department ?? "—"} · {a.batch ?? "—"} · {a.student.email}
-                        </span>
-                        {(a.snapshot?.skills?.length ?? 0) > 0 && (
-                          <span className="block truncate" style={{ fontSize: 11, color: muted }}>
-                            Skills: {a.snapshot!.skills.join(" · ")}
-                          </span>
-                        )}
-                        {a.flag && (
-                          <span className="mt-1 inline-block">
-                            <Chip tint="#FFF6DE" color="#6B4E00">No longer eligible</Chip>
-                          </span>
-                        )}
-                      </span>
-                      <span style={{ fontSize: 13.5, fontWeight: 600 }}>{a.cgpa ?? "—"}</span>
-                      <span style={{ fontSize: 12.5 }}>{a.match}</span>
-                      <span>
-                        <DriveStatusChip status={a.status} />
-                      </span>
-                      <span>
-                        <span className="mb-1.5 block" style={{ fontSize: 12, color: muted }}>
-                          {nextAction(a)}
-                        </span>
-                        {applicantActions(a)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* mobile cards */}
-              <div className="space-y-3 lg:hidden">
-                {visible.map((a) => (
+                      {i + 1}
+                    </span>
+                    {i < rounds.length - 1 && (
+                      <span aria-hidden style={{ width: 3, flex: 1, background: lavender, borderRadius: 999, margin: "6px 0" }} />
+                    )}
+                  </div>
                   <div
-                    key={a.id}
+                    className="mb-5 min-w-0 flex-1"
                     style={{
-                      borderRadius: 24,
-                      background: "#FBFAFF",
-                      boxShadow: claySmallShadow,
-                      padding: 16,
+                      borderRadius: 24, background: "#FBFAFF",
+                      boxShadow: claySmallShadow, padding: 20,
                     }}
                   >
-                    <div className="flex items-start gap-3">
-                      <input
-                        type="checkbox"
-                        checked={selected.includes(a.id)}
-                        onChange={() => toggleSelect(a.id)}
-                        aria-label={`Select ${a.student.name}`}
-                        style={{ width: 22, height: 22, marginTop: 2, accentColor: "#6A45E8" }}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate" style={{ fontSize: 15, fontWeight: 700 }}>
-                          {a.student.name}
-                        </p>
-                        <p className="truncate" style={{ fontSize: 12, color: muted }}>
-                          {a.department ?? "—"} · {a.batch ?? "—"} · CGPA {a.cgpa ?? "—"}
-                        </p>
-                        <p style={{ fontSize: 12, color: muted, marginTop: 2 }}>
-                          {a.match} · {nextAction(a)}
-                        </p>
-                        {(a.snapshot?.skills?.length ?? 0) > 0 && (
-                          <p className="truncate" style={{ fontSize: 12, color: muted, marginTop: 2 }}>
-                            Skills: {a.snapshot!.skills.join(" · ")}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 19 }}>
+                        {r.name}
+                      </p>
+                      {r.scheduled_at ? (
+                        <Chip tint="#E4FAF0" color="#14532D">Scheduled</Chip>
+                      ) : (
+                        <Chip tint="#FFF6DE" color="#6B4E00">Needs date</Chip>
+                      )}
+                    </div>
+                    <p
+                      className="flex items-center gap-2"
+                      style={{
+                        fontSize: 16, marginTop: 8,
+                        fontWeight: r.scheduled_at ? 700 : 400,
+                        color: r.scheduled_at ? ink : muted,
+                      }}
+                    >
+                      <CalendarClock size={18} color={r.scheduled_at ? deepViolet : muted} />
+                      {r.scheduled_at ? roundWhen(r.scheduled_at) : "Date to be announced"}
+                    </p>
+                    <p style={{ fontSize: 13.5, color: muted, marginTop: 6 }}>
+                      {r.results.pass} pass · {r.results.fail} fail · {r.results.absent} absent
+                    </p>
+
+                    {editRoundId === r.id ? (
+                      <div className="mt-4">
+                        <input
+                          type="datetime-local"
+                          style={{ ...inputStyle, maxWidth: 320 }}
+                          value={editWhenInput}
+                          onChange={(e) => setEditWhenInput(e.target.value)}
+                          aria-label={`Date and time for ${r.name} (IST)`}
+                          autoFocus
+                        />
+                        {editWhenInput && istInputToIso(editWhenInput)! < new Date().toISOString() && (
+                          <p style={{ fontSize: 13, color: "#6B4E00", marginTop: 8 }}>
+                            This date is in the past — save anyway if it is correct.
                           </p>
                         )}
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button style={{ ...primaryBtn, minHeight: 48, fontSize: 15 }} onClick={() => saveRoundWhen(r.id)}>
+                            Save date
+                          </button>
+                          <button style={{ ...softBtn, minHeight: 48, fontSize: 15 }} onClick={() => setEditRoundId("")}>
+                            Cancel
+                          </button>
+                        </div>
                       </div>
-                      <DriveStatusChip status={a.status} />
-                    </div>
-                    {a.flag && (
-                      <div className="mt-3">
-                        <Chip tint="#FFF6DE" color="#6B4E00">No longer eligible — review</Chip>
+                    ) : (
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <button
+                          style={{ ...softBtn, minHeight: 48, fontSize: 15 }}
+                          onClick={() => {
+                            setEditRoundId(r.id);
+                            setEditWhenInput(isoToIstInput(r.scheduled_at));
+                          }}
+                        >
+                          <CalendarClock size={16} />
+                          {r.scheduled_at ? "Change date" : "Add date"}
+                        </button>
+                        <Link
+                          href={`${basePath}/drives/${id}/rounds/${r.id}/import`}
+                          style={{ ...softBtn, minHeight: 48, fontSize: 15 }}
+                        >
+                          Import results
+                        </Link>
                       </div>
                     )}
-                    <div className="mt-3">{applicantActions(a)}</div>
                   </div>
-                ))}
-              </div>
-            </>
+                </div>
+              ))}
+            </div>
           )}
+        </section>
+      )}
 
-        </div>
-      </section>
+      {/* offers tab */}
+      {tab === "offers" && (
+        <section style={{ ...cardStyle, marginTop: 20, padding: "clamp(18px, 4vw, 28px)" }}>
+          <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 22 }}>Offers</h2>
+          <p style={{ fontSize: 14, color: muted, marginTop: 2 }}>
+            {count("OFFERED")} waiting on student · {count("ACCEPTED")} accepted
+            {count("DECLINED") > 0 ? ` · ${count("DECLINED")} declined` : ""}
+          </p>
+          <div className="mt-6 space-y-3">
+            {offers.length === 0 ? (
+              <div style={{ textAlign: "center", padding: "36px 12px" }}>
+                <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 20 }}>
+                  No offers yet
+                </p>
+                <p style={{ fontSize: 14.5, color: muted, marginTop: 6 }}>
+                  Shortlist a student, then tap “Give offer” on their row.
+                </p>
+                <button
+                  style={{ ...primaryBtn, minHeight: 52, marginTop: 18 }}
+                  onClick={() => setTab("applicants")}
+                >
+                  Go to applicants
+                </button>
+              </div>
+            ) : (
+              offers.map((a) => (
+                <div
+                  key={a.id}
+                  className="flex flex-wrap items-center gap-4"
+                  style={{
+                    borderRadius: 24, background: "#FBFAFF",
+                    boxShadow: claySmallShadow, padding: 18,
+                  }}
+                >
+                  <span
+                    aria-hidden
+                    style={{
+                      width: 44, height: 44, borderRadius: "50%",
+                      display: "flex", alignItems: "center", justifyContent: "center",
+                      background: a.status === "ACCEPTED" ? "#E4FAF0" : lavender,
+                      color: a.status === "ACCEPTED" ? "#14532D" : deepViolet,
+                      fontFamily: fredoka, fontWeight: 600, fontSize: 15,
+                    }}
+                  >
+                    {initials(a.student.name)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate" style={{ fontSize: 16, fontWeight: 700 }}>
+                      {a.student.name}
+                    </p>
+                    <p style={{ fontSize: 13.5, color: muted, marginTop: 2 }}>
+                      {a.status === "OFFERED" && "Waiting on student to accept"}
+                      {a.status === "ACCEPTED" && "Placed — paperwork next"}
+                      {a.status === "DECLINED" && "Student declined this offer"}
+                    </p>
+                  </div>
+                  <DriveStatusChip status={a.status} />
+                </div>
+              ))
+            )}
+          </div>
+        </section>
+      )}
 
-      {/* mobile sticky primary when students are selected */}
-      {selected.length > 0 && (
+      {/* mobile sticky shortlist */}
+      {selected.length > 0 && tab === "applicants" && (
         <div
           className="fixed inset-x-0 bottom-0 z-40 px-5 pb-5 lg:hidden"
           style={{ pointerEvents: "none" }}
@@ -712,10 +927,10 @@ export function DriveDetail({ id, basePath }: { id: string; basePath: string }) 
           aria-label="Cancel this drive"
         >
           <div style={{ ...cardStyle, width: "100%", maxWidth: 460 }}>
-            <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 20, color: "#9A3F0E" }}>
+            <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 22, color: "#9A3F0E" }}>
               Cancel this drive?
             </h2>
-            <p style={{ fontSize: 13.5, color: muted, marginTop: 10, lineHeight: 1.55 }}>
+            <p style={{ fontSize: 14.5, color: muted, marginTop: 10, lineHeight: 1.55 }}>
               {applicants.length} applicants will see the drive as cancelled.
               History stays for audit — nothing is deleted.
             </p>
@@ -735,9 +950,7 @@ export function DriveDetail({ id, basePath }: { id: string; basePath: string }) 
               </button>
               <button
                 style={{
-                  ...primaryBtn,
-                  flex: 1,
-                  background: "#B34A00",
+                  ...primaryBtn, flex: 1, background: "#B34A00",
                   opacity: busy || !cancelReason.trim() ? 0.55 : 1,
                 }}
                 onClick={() => lifecycle("cancel")}
@@ -760,10 +973,10 @@ export function DriveDetail({ id, basePath }: { id: string; basePath: string }) 
           aria-label="Reject selected students"
         >
           <div style={{ ...cardStyle, width: "100%", maxWidth: 460 }}>
-            <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 20, color: "#9A3F0E" }}>
+            <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 22, color: "#9A3F0E" }}>
               Reject {selected.length} student{selected.length === 1 ? "" : "s"}?
             </h2>
-            <p style={{ fontSize: 13.5, color: muted, marginTop: 10, lineHeight: 1.55 }}>
+            <p style={{ fontSize: 14.5, color: muted, marginTop: 10, lineHeight: 1.55 }}>
               They will see this application as rejected for {drive.company.name}.
               This cannot be undone from here.
             </p>
@@ -793,17 +1006,19 @@ export function DriveDetail({ id, basePath }: { id: string; basePath: string }) 
           aria-label={`Offer to ${offerFor.student.name}`}
         >
           <div style={{ ...cardStyle, width: "100%", maxWidth: 460 }}>
-            <SectionTitle>Offer to {offerFor.student.name}</SectionTitle>
+            <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 22, marginBottom: 20 }}>
+              Offer to {offerFor.student.name}
+            </h2>
             <div className="space-y-4">
               <div>
                 <label style={labelStyle} htmlFor="offer-package">Package (LPA)</label>
                 <input
                   id="offer-package"
                   style={inputStyle}
-                  type="number"
-                  step="0.1"
+                  type="text"
+                  inputMode="decimal"
                   value={offerPackage}
-                  onChange={(e) => setOfferPackage(e.target.value)}
+                  onChange={(e) => setOfferPackage(e.target.value.replace(/[^0-9.]/g, ""))}
                   placeholder="12"
                 />
               </div>
@@ -812,9 +1027,10 @@ export function DriveDetail({ id, basePath }: { id: string; basePath: string }) 
                 <input
                   id="offer-days"
                   style={inputStyle}
-                  type="number"
+                  type="text"
+                  inputMode="numeric"
                   value={offerDays}
-                  onChange={(e) => setOfferDays(e.target.value)}
+                  onChange={(e) => setOfferDays(e.target.value.replace(/[^0-9]/g, ""))}
                 />
               </div>
             </div>

@@ -518,6 +518,24 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
           </MobileAccordion>
 
           <MobileAccordion title="Rounds & process" sub="See details — assessment, then interviews">
+            {(drive.rounds?.length ?? 0) > 0 && (
+              <div style={{ display: "grid", gap: 10, marginBottom: 18 }}>
+                {drive.rounds!.map((r, i) => (
+                  <div
+                    key={r.id}
+                    className="flex items-center justify-between"
+                    style={{ ...claySmall(C.white), borderRadius: 24, minHeight: 52, padding: "10px 16px", gap: 12 }}
+                  >
+                    <span style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 14.5, color: C.ink }}>
+                      {i + 1}. {r.name}
+                    </span>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: r.scheduled_at_ist ? C.violetDeep : C.muted, textAlign: "right" }}>
+                      {r.scheduled_at_ist ?? "Date to be announced"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
             <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 16 }}>
               Prep for {drive.company.name}
             </p>
@@ -900,6 +918,29 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
           </div>
         )}
       </section>
+
+      {/* rounds with date and time, when the college has set them */}
+      {(drive.rounds?.length ?? 0) > 0 && (
+        <section className="clay-pop clay-pop-1" style={{ ...clay(C.white, 36), padding: "26px 36px", marginTop: 24 }}>
+          <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 22 }}>Rounds &amp; process</h2>
+          <div style={{ marginTop: 16, display: "grid", gap: 10 }}>
+            {drive.rounds!.map((r, i) => (
+              <div
+                key={r.id}
+                className="flex items-center justify-between"
+                style={{ ...claySmall(C.lavenderPale), borderRadius: 24, minHeight: 52, padding: "10px 20px", gap: 16 }}
+              >
+                <span style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 15, color: C.ink }}>
+                  {i + 1}. {r.name}
+                </span>
+                <span style={{ fontSize: 13.5, fontWeight: 700, color: r.scheduled_at_ist ? C.violetDeep : C.muted }}>
+                  {r.scheduled_at_ist ?? "Date to be announced"}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* eligibility in words + prep pack, side by side like the design */}
       <div className="grid lg:grid-cols-[minmax(0,700fr)_minmax(0,396fr)]" style={{ gap: 24, marginTop: 24 }}>
