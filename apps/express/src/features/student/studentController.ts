@@ -13,6 +13,7 @@ import {
 } from "../../db/schema/index.js";
 import { AppError } from "../../middleware/error.js";
 import { AuthRequest } from "../../middleware/auth.js";
+import { activeResume } from "./resumeController.js";
 
 // build the full profile answer the frontend needs
 async function buildProfile(userId: string) {
@@ -87,6 +88,9 @@ async function buildProfile(userId: string) {
     missing.push("twelfth_percent");
   }
   if (skillRows.length === 0) missing.push("skills");
+  // resume is part of readiness everywhere (home counts it too) —
+  // without this profile said 9/9 and home said 8/9, confusing flip
+  if (!(await activeResume(userId))) missing.push("resume");
 
   return {
     user_id: p.userId,

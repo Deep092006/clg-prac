@@ -364,7 +364,7 @@ export default function ProfilePage() {
         <div className="flex items-start justify-between gap-3">
           <h1 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 28, lineHeight: 1.15 }}>Profile</h1>
           <span style={{ ...claySmall(C.mint), padding: "8px 14px", fontSize: 13.5, fontWeight: 700, color: "#14532D", whiteSpace: "nowrap" }}>
-            ✓ {9 - profile.missing_fields.length}/9 ready
+            ✓ {10 - profile.missing_fields.length}/10 ready
           </span>
         </div>
         <p style={{ fontSize: 15, color: C.muted, marginTop: 4 }}>What companies see when you apply.</p>
@@ -383,7 +383,7 @@ export default function ProfilePage() {
                 color: "#14532D",
               }}
             >
-              <span style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 28, lineHeight: 1 }}>{9 - profile.missing_fields.length}/9</span>
+              <span style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 28, lineHeight: 1 }}>{10 - profile.missing_fields.length}/10</span>
               <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, marginTop: 3 }}>READY</span>
             </span>
             <div className="min-w-0">
@@ -392,8 +392,8 @@ export default function ProfilePage() {
               </p>
               <p style={{ fontSize: 13.5, color: C.muted, marginTop: 3 }}>
                 {profile.missing_fields.length === 0
-                  ? "Profile complete · 9 of 9 done"
-                  : `${9 - profile.missing_fields.length} of 9 done · missing ${profile.missing_fields.join(", ").replaceAll("_", " ")}`}
+                  ? "Profile complete · 10 of 10 done (resume included)"
+                  : `${10 - profile.missing_fields.length} of 10 done · missing ${profile.missing_fields.join(", ").replaceAll("_", " ")}`}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {profile.cgpa !== null && (

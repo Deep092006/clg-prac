@@ -23,8 +23,23 @@ function VerifyForm() {
   const params = useSearchParams();
   const { refreshUser } = useAuth();
   const [email, setEmail] = useState(params.get("email") ?? "");
-  const [code, setCode] = useState(params.get("dev_otp") ?? "");
-  const [devOtp, setDevOtp] = useState(params.get("dev_otp") ?? "");
+  const [code, setCode] = useState("");
+  const [devOtp, setDevOtp] = useState("");
+
+  // demo mode: signup left the code in sessionStorage, show it right away
+  useEffect(() => {
+    const em = params.get("email") ?? "";
+    if (!em) return;
+    try {
+      const saved = sessionStorage.getItem(`pp-dev-otp:${em}`);
+      if (saved) {
+        setDevOtp(saved);
+        setCode(saved);
+        sessionStorage.removeItem(`pp-dev-otp:${em}`);
+      }
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [changeEmail, setChangeEmail] = useState(false);
   const [error, setError] = useState("");
   const [resent, setResent] = useState(false);
@@ -89,7 +104,8 @@ function VerifyForm() {
             </h1>
             <p style={{ marginTop: 8, fontSize: 15, lineHeight: 1.55, color: "#655691" }}>
               Enter the 6-digit code sent to {email ? maskEmail(email) : "your email"}.
-              It expires in 10 minutes.
+              It expires in 10 minutes. Then complete your profile — that is
+              what makes you eligible for drives.
             </p>
           </div>
 

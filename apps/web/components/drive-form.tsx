@@ -148,6 +148,24 @@ export function DriveForm({
     onChange({ ...values, [key]: value });
   }
 
+  // numeric fields as text + decimal keypad: type="number" let mouse
+  // wheel / spinner change a typed 7 into 5 while scrolling the form.
+  // filter keeps digits + one dot, value holds exactly what was typed.
+  function numProps(key: keyof DriveFormValues, decimal = true) {
+    return {
+      type: "text" as const,
+      inputMode: decimal ? ("decimal" as const) : ("numeric" as const),
+      value: values[key] as string,
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+        let v = e.target.value.replace(decimal ? /[^0-9.]/g : /[^0-9]/g, "");
+        const parts = v.split(".");
+        if (parts.length > 2) v = parts[0] + "." + parts.slice(1).join("");
+        set(key, v as never);
+      },
+      onWheel: (e: React.WheelEvent<HTMLInputElement>) => e.currentTarget.blur(),
+    };
+  }
+
   function toggle(list: string[], id: string) {
     return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
   }
@@ -253,19 +271,19 @@ export function DriveForm({
           <div className="grid grid-cols-2 gap-3">
             {field(
               "Package min (LPA)",
-              <input className={inputCls} type="number" step="0.1" value={values.package_min_lpa} onChange={(e) => set("package_min_lpa", e.target.value)} placeholder="6" />,
+              <input className={inputCls} {...numProps("package_min_lpa")} placeholder="6" />,
             )}
             {field(
               "Package max (LPA)",
-              <input className={inputCls} type="number" step="0.1" value={values.package_max_lpa} onChange={(e) => set("package_max_lpa", e.target.value)} placeholder="10" />,
+              <input className={inputCls} {...numProps("package_max_lpa")} placeholder="10" />,
             )}
           </div>
           {field(
             "Openings",
-            <input className={inputCls} type="number" value={values.openings} onChange={(e) => set("openings", e.target.value)} placeholder="10" />,
+            <input className={inputCls} {...numProps("openings", false)} placeholder="10" />,
           )}
           {field(
-            "Apply deadline (IST) *",
+            "Apply deadline — date & time (IST) *",
             <input className={inputCls} type="datetime-local" value={values.apply_deadline} onChange={(e) => set("apply_deadline", e.target.value)} />,
             <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[12.5px]" style={{ color: C.muted }}>
               <span className="rounded-full px-3 py-1 font-bold" style={{ ...claySmall(C.skyTint), color: "#1D4E79" }}>
@@ -318,11 +336,11 @@ export function DriveForm({
         </div>
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {field("Min CGPA", <input className={inputCls} type="number" step="0.1" value={values.min_cgpa} onChange={(e) => set("min_cgpa", e.target.value)} placeholder="7.5" />)}
-          {field("Max backlogs", <input className={inputCls} type="number" value={values.max_backlogs} onChange={(e) => set("max_backlogs", e.target.value)} placeholder="1" />)}
-          {field("Max gap years", <input className={inputCls} type="number" value={values.max_gap_years} onChange={(e) => set("max_gap_years", e.target.value)} placeholder="1" />)}
-          {field("Min 10th %", <input className={inputCls} type="number" value={values.min_tenth_percent} onChange={(e) => set("min_tenth_percent", e.target.value)} placeholder="60" />)}
-          {field("Min 12th %", <input className={inputCls} type="number" value={values.min_twelfth_percent} onChange={(e) => set("min_twelfth_percent", e.target.value)} placeholder="60" />)}
+          {field("Min CGPA (out of 10)", <input className={inputCls} {...numProps("min_cgpa")} placeholder="e.g. 7.0" />)}
+          {field("Max backlogs", <input className={inputCls} {...numProps("max_backlogs", false)} placeholder="1" />)}
+          {field("Max gap years", <input className={inputCls} {...numProps("max_gap_years", false)} placeholder="1" />)}
+          {field("Min 10th %", <input className={inputCls} {...numProps("min_tenth_percent")} placeholder="60" />)}
+          {field("Min 12th %", <input className={inputCls} {...numProps("min_twelfth_percent")} placeholder="60" />)}
           {field(
             "Gender criterion",
             <select className={inputCls} value={values.gender_criterion} onChange={(e) => set("gender_criterion", e.target.value)}>
@@ -335,7 +353,7 @@ export function DriveForm({
 
         <div className="mt-6 grid gap-6 lg:grid-cols-2">
           <div>
-            <label className={labelCls}>Departments allowed *</label>
+            <label className={labelCls}>Departments allowed * — tap to select</label>
             <div className="flex flex-wrap gap-2">
               {departments.map((d) =>
                 pill(values.department_ids.includes(d.id), d.code ?? d.name, () =>
@@ -345,7 +363,7 @@ export function DriveForm({
             </div>
           </div>
           <div>
-            <label className={labelCls}>Batches allowed *</label>
+            <label className={labelCls}>Batches allowed * — tap to select</label>
             <div className="flex flex-wrap gap-2">
               {batches.map((b) =>
                 pill(values.batch_ids.includes(b.id), b.name, () =>
@@ -357,7 +375,7 @@ export function DriveForm({
         </div>
 
         <div className="mt-6">
-          <label className={labelCls}>Skills wanted (match only)</label>
+          <label className={labelCls}>Skills wanted (match only, never rejects) — tap to select</label>
           <div className="flex flex-wrap gap-2">
             {skills.map((s) =>
               pill(values.skill_ids.includes(s.id), s.name, () =>

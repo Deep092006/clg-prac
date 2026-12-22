@@ -336,6 +336,17 @@ export default function OffersPage() {
     setBusy(offer.id);
     try {
       await post(`/student/offers/${offer.id}/${action}`);
+      // flip the card right now, reload only confirms behind it —
+      // no "Waiting on you" lag after accepting
+      setOffers((prev) =>
+        prev
+          ? prev.map((o) =>
+              o.id === offer.id
+                ? { ...o, status: action === "accept" ? "ACCEPTED" : "DECLINED" }
+                : o,
+            )
+          : prev,
+      );
       if (action === "accept") {
         setJustAccepted(offer.id);
       } else {

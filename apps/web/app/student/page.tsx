@@ -62,6 +62,7 @@ const neededFields: { key: string; label: string }[] = [
 const optionalFields: { key: string; label: string }[] = [
   { key: "phone", label: "phone number" },
   { key: "skills", label: "skills" },
+  { key: "active_backlogs", label: "backlogs" },
 ];
 
 const statusWords: Record<string, string> = {

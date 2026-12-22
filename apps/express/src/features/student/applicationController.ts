@@ -628,6 +628,7 @@ export async function studentHome(req: AuthRequest, res: Response) {
   if (!p.departmentId) missing.push("department");
   if (!p.batchId) missing.push("batch");
   if (p.cgpa === null) missing.push("cgpa");
+  if (p.activeBacklogs === null) missing.push("active_backlogs");
   if (p.tenthPercent === null) missing.push("tenth_percent");
   if (p.twelfthPercent === null && p.diplomaPercent === null) {
     missing.push("twelfth_percent");

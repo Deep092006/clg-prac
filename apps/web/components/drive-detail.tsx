@@ -608,7 +608,7 @@ export function DriveDetail({ id, basePath }: { id: string; basePath: string }) 
                         </span>
                         {(a.snapshot?.skills?.length ?? 0) > 0 && (
                           <span className="block truncate" style={{ fontSize: 11, color: muted }}>
-                            {a.snapshot!.skills.join(" · ")}
+                            Skills: {a.snapshot!.skills.join(" · ")}
                           </span>
                         )}
                         {a.flag && (
@@ -663,6 +663,11 @@ export function DriveDetail({ id, basePath }: { id: string; basePath: string }) 
                         <p style={{ fontSize: 12, color: muted, marginTop: 2 }}>
                           {a.match} · {nextAction(a)}
                         </p>
+                        {(a.snapshot?.skills?.length ?? 0) > 0 && (
+                          <p className="truncate" style={{ fontSize: 12, color: muted, marginTop: 2 }}>
+                            Skills: {a.snapshot!.skills.join(" · ")}
+                          </p>
+                        )}
                       </div>
                       <DriveStatusChip status={a.status} />
                     </div>

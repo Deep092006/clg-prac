@@ -63,7 +63,13 @@ export default function SignupPage() {
     setError("");
     try {
       // single college, so no college code goes from signup
-      await post("/auth/signup", data);
+      const res = await post<{ dev_otp?: string }>("/auth/signup", data);
+      // demo mode: carry the code to the verify page so the card shows
+      // on first load, not only after Resend. sessionStorage, not the
+      // url, so the code never sits in browser history.
+      if (res.dev_otp) {
+        try { sessionStorage.setItem(`pp-dev-otp:${data.email}`, res.dev_otp); } catch {}
+      }
       router.push(`/verify-otp?email=${encodeURIComponent(data.email)}`);
     } catch (err) {
       setError(apiError(err));

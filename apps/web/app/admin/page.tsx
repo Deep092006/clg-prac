@@ -24,6 +24,9 @@ import {
   softBtn,
 } from "@/components/admin-clay";
 import { Building2, Check, ShieldCheck, X } from "lucide-react";
+import { DevInviteCard } from "@/components/dev-invite-card";
+
+interface InviteResult { invite_id: string; dev_invite_link?: string }
 
 export default function AdminPage() {
   const toast = useToast();
@@ -33,17 +36,25 @@ export default function AdminPage() {
   const [companyEmail, setCompanyEmail] = useState("");
   const [companyId, setCompanyId] = useState("");
   const [companyBusy, setCompanyBusy] = useState(false);
+  // demo mode: invite link shown here until dismissed (email not live)
+  const [deptLink, setDeptLink] = useState<{ link: string; email: string } | null>(null);
+  const [companyLink, setCompanyLink] = useState<{ link: string; email: string } | null>(null);
 
   async function inviteDept() {
     if (!email) return toast("Email is required", "error");
     setBusy(true);
     try {
-      await post("/auth/invitations", {
+      const res = await post<InviteResult>("/auth/invitations", {
         email,
         role: "COLLEGE_DEPARTMENT",
       });
+      if (res.dev_invite_link) setDeptLink({ link: res.dev_invite_link, email });
       setEmail("");
-      toast("Department invite sent");
+      toast(
+        res.dev_invite_link
+          ? "Invite created — copy the link below and share it"
+          : "Department invite sent — they set a password from the email link",
+      );
     } catch (err) {
       toast(apiError(err), "error");
     } finally {
@@ -57,13 +68,18 @@ export default function AdminPage() {
     }
     setCompanyBusy(true);
     try {
-      await post("/auth/invitations", {
+      const res = await post<InviteResult>("/auth/invitations", {
         email: companyEmail,
         role: "COMPANY",
         company_id: companyId,
       });
+      if (res.dev_invite_link) setCompanyLink({ link: res.dev_invite_link, email: companyEmail });
       setCompanyEmail("");
-      toast("Company invite sent");
+      toast(
+        res.dev_invite_link
+          ? "Invite created — copy the link below and share it"
+          : "Company invite sent — they set a password from the email link",
+      );
     } catch (err) {
       toast(apiError(err), "error");
     } finally {
@@ -131,6 +147,9 @@ export default function AdminPage() {
             >
               {busy ? "Sending…" : "Send invite"}
             </button>
+            {deptLink && (
+              <DevInviteCard link={deptLink.link} email={deptLink.email} onDismiss={() => setDeptLink(null)} />
+            )}
             <p style={{ fontSize: 13, color: muted }}>
               Sending is logged in Audit. If the email bounces, the invite shows
               “Bounced” — never silent success.
@@ -178,6 +197,9 @@ export default function AdminPage() {
             >
               {companyBusy ? "Sending…" : "Send invite"}
             </button>
+            {companyLink && (
+              <DevInviteCard link={companyLink.link} email={companyLink.email} onDismiss={() => setCompanyLink(null)} />
+            )}
           </div>
         </div>
       </div>

@@ -8,6 +8,7 @@ import { DeptDrive } from "@/lib/types";
 import { Loading } from "@/components/ui";
 import { CompanyTile } from "@/components/vibe";
 import { useToast } from "@/components/toast";
+import { DevInviteCard } from "@/components/dev-invite-card";
 import {
   Chip,
   ErrorCard,
@@ -47,6 +48,7 @@ export default function CompaniesPage() {
   const [inviteCompany, setInviteCompany] = useState("");
   const [confirmToggle, setConfirmToggle] = useState<Company | null>(null);
   const [busy, setBusy] = useState(false);
+  const [inviteLink, setInviteLink] = useState<{ link: string; email: string } | null>(null);
 
   function load() {
     setFailed(false);
@@ -99,13 +101,18 @@ export default function CompaniesPage() {
       return toast("Pick a company and enter an email", "error");
     setBusy(true);
     try {
-      await post("/auth/invitations", {
+      const res = await post<{ dev_invite_link?: string }>("/auth/invitations", {
         email: inviteEmail,
         role: "COMPANY",
         company_id: inviteCompany,
       });
+      if (res.dev_invite_link) setInviteLink({ link: res.dev_invite_link, email: inviteEmail });
       setInviteEmail("");
-      toast("Invite sent");
+      toast(
+        res.dev_invite_link
+          ? "Invite created — copy the link below and share it"
+          : "Invite sent — they set a password from the email link",
+      );
     } catch (err) {
       toast(apiError(err), "error");
     } finally {
@@ -271,6 +278,9 @@ export default function CompaniesPage() {
                 </button>
                 <Chip tint="#EAF5FF" color="#1D4E79">Invite expires in 7 days</Chip>
               </div>
+              {inviteLink && (
+                <DevInviteCard link={inviteLink.link} email={inviteLink.email} onDismiss={() => setInviteLink(null)} />
+              )}
             </div>
           </section>
         </div>

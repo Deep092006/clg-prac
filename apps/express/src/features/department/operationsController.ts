@@ -111,7 +111,7 @@ export async function listApplicants(req: AuthRequest, res: Response) {
         batch: snapshot.batch?.name ?? null,
         match:
           driveSkillNames.length === 0
-            ? "No skills listed for this drive"
+            ? "Drive lists no skills"
             : `${matched} of ${driveSkillNames.length} listed skills`,
         snapshot: r.applications.profileSnapshot,
         resume_file_id:
