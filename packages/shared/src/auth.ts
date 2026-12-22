@@ -2,7 +2,8 @@
 import { z } from "zod";
 
 export const signupSchema = z.object({
-  college_code: z.string().min(1),
+  // single-college product: code is optional, backend picks the one college
+  college_code: z.string().min(1).optional(),
   email: z.string().email(),
   password: z.string().min(8),
   full_name: z.string().min(1),

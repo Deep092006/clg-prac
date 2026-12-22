@@ -3,8 +3,37 @@
 // bulk import: upload, map columns if needed, preview, confirm, credentials
 import { useRef, useState } from "react";
 import { post, postForm, downloadFile, apiError } from "@/lib/api";
-import { PageHeader, StatusBadge } from "@/components/ui";
 import { useToast } from "@/components/toast";
+import { Check, Lock, Users } from "lucide-react";
+import {
+  cardStyle,
+  claySmallShadow,
+  fredoka,
+  ink,
+  inputStyle,
+  labelStyle,
+  lavender,
+  muted,
+  softBtn,
+} from "@/components/admin-clay";
+import {
+  ConfirmBar,
+  CountChip,
+  DropHint,
+  FileButtons,
+  ImportTitle,
+  RowsToFix,
+  StatusPill,
+  StepsBar,
+  butterBg,
+  butterText,
+  confirmPrimary,
+  confirmSoft,
+  danger,
+  mintBg,
+  mintText,
+  peachBg,
+} from "@/components/import-clay";
 
 interface ImportRow {
   row_number: number;
@@ -187,222 +216,373 @@ export default function ImportsPage() {
     (f) => f.required && !mapping[f.key],
   );
 
+  const step = result ? 3 : preview || showMapping ? 2 : 1;
+  const mappedCount = fields.filter((f) => f.required && mapping[f.key]).length;
+  const requiredCount = fields.filter((f) => f.required).length;
+
   return (
-    <div>
-      <PageHeader
-        title="Bulk import"
-        subtitle="Add many students from one CSV or Excel file"
+    <div style={{ color: ink }}>
+      <ImportTitle
+        crumb="ADMIN / IMPORTS"
+        title="Bulk import students"
+        subtitle="Add many students from one CSV or Excel file. Preview first — nothing is created until you confirm."
       />
 
-      <div className="card">
-        <h2 className="text-lg font-bold">1. Upload students file</h2>
-        <p className="mt-1 text-sm text-muted">
-          Required: full name, email, roll number, department, batch. If your
-          file uses different headers, you can map the columns in the next
-          step.
-        </p>
+      <StepsBar
+        labels={["Upload", "Map & preview", "Import & credentials"]}
+        current={step as 1 | 2 | 3}
+      />
 
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button className="btn btn-ghost" onClick={downloadTemplate}>
-            Download template CSV
-          </button>
+      <div className="grid gap-4 lg:grid-cols-2 lg:gap-5">
+        {/* students file */}
+        <div style={{ ...cardStyle, borderRadius: 28 }} className="lg:!rounded-[32px]">
+          <h2
+            className="flex items-center gap-2 text-[18px] lg:text-[20px]"
+            style={{ fontFamily: fredoka, fontWeight: 600 }}
+          >
+            <Users size={20} style={{ color: "#5F3FE0" }} />
+            1 · Students file
+          </h2>
 
-          <label className="btn btn-primary cursor-pointer">
-            {busy ? "Checking file…" : "Choose CSV or XLSX file"}
-            <input
-              ref={fileInput}
-              type="file"
-              accept=".csv,.xlsx"
-              className="hidden"
-              onChange={(e) => {
-                const chosen = e.target.files?.[0];
-                if (chosen) onFile(chosen);
-              }}
+          {file ? (
+            <>
+              <p className="mt-3 break-all text-[15px] font-bold">{file.name}</p>
+              <p className="mt-1 text-[13.5px]" style={{ color: muted }}>
+                {parsed
+                  ? `${parsed.total_rows} rows · ${
+                      missingRequired.length === 0
+                        ? "all required columns mapped ✓"
+                        : `${mappedCount} of ${requiredCount} required columns mapped`
+                    }`
+                  : "Checking the file…"}
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="mt-2 text-[13.5px] leading-relaxed" style={{ color: muted }}>
+                Required: full name, email, roll number, department, batch.
+                Different headers? Map them — recognised columns are pre-filled.
+              </p>
+              <DropHint text="CSV or XLSX — preview shows every row before anything is created." />
+            </>
+          )}
+
+          <div className="mt-4">
+            <FileButtons
+              busy={busy}
+              hasFile={Boolean(file)}
+              onTemplate={downloadTemplate}
+              onFile={onFile}
+              inputRef={fileInput}
             />
-          </label>
-
-          {file && <span className="text-sm text-muted">{file.name}</span>}
+          </div>
         </div>
-      </div>
 
-      {parsed && showMapping && (
-        <div className="card mt-4">
-          <h2 className="text-lg font-bold">2. Map your columns</h2>
-          <p className="mt-1 text-sm text-muted">
-            Tell PlacePath which column in your file holds what. Columns we
-            recognised are already filled in.
-          </p>
+        {/* column mapping summary / editor */}
+        <div style={{ ...cardStyle, borderRadius: 28 }} className="lg:!rounded-[32px]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2
+              className="text-[18px] lg:text-[20px]"
+              style={{ fontFamily: fredoka, fontWeight: 600 }}
+            >
+              Column mapping
+            </h2>
+            {parsed && missingRequired.length === 0 && (
+              <span
+                className="inline-flex min-h-8 items-center rounded-full px-3.5 text-[12.5px] font-bold"
+                style={{ background: mintBg, color: mintText }}
+              >
+                All required mapped ✓
+              </span>
+            )}
+          </div>
 
-          {missingRequired.length > 0 && (
-            <p className="mt-3 text-sm text-danger">
-              Still missing:{" "}
-              {missingRequired.map((f) => f.label).join(", ")}
+          {!parsed && (
+            <p className="mt-2 text-[13.5px] leading-relaxed" style={{ color: muted }}>
+              Upload a file and PlacePath matches your headers to full name,
+              email, roll, department and batch. You can adjust anything
+              before previewing.
             </p>
           )}
 
-          <div className="mt-4 space-y-3">
-            {fields.map((field) => (
-              <div
-                key={field.key}
-                className="grid items-center gap-2 sm:grid-cols-[180px_1fr]"
-              >
-                <span className="text-sm font-medium">
-                  {field.label}
-                  {field.required && <span className="text-danger"> *</span>}
-                </span>
-                <select
-                  className="input"
-                  value={mapping[field.key] ?? ""}
-                  onChange={(e) =>
-                    setMapping({ ...mapping, [field.key]: e.target.value })
-                  }
-                >
-                  <option value="">— not in file —</option>
-                  {parsed.headers.map((header) => (
-                    <option key={header} value={header}>
-                      {header}
-                      {parsed.sample[header]
-                        ? ` (e.g. ${parsed.sample[header]})`
-                        : ""}
-                    </option>
+          {parsed && !showMapping && (
+            <>
+              <div className="mt-3 space-y-2.5">
+                {fields
+                  .filter((f) => f.required)
+                  .map((field) => (
+                    <div
+                      key={field.key}
+                      className="flex items-center gap-3 text-[14px]"
+                    >
+                      <span className="w-28 shrink-0 font-semibold">
+                        {field.label} *
+                      </span>
+                      {mapping[field.key] ? (
+                        <span className="flex min-w-0 items-center gap-1.5" style={{ color: muted }}>
+                          <Check size={16} strokeWidth={3} style={{ color: mintText }} />
+                          <span className="truncate">{mapping[field.key]}</span>
+                        </span>
+                      ) : (
+                        <span style={{ color: danger }}>not mapped</span>
+                      )}
+                    </div>
                   ))}
-                </select>
               </div>
-            ))}
-          </div>
+              <button
+                type="button"
+                onClick={() => setShowMapping(true)}
+                className="mt-4 inline-flex min-h-11 items-center rounded-full px-5 text-[14.5px]"
+                style={{ ...softBtn, minHeight: 44 }}
+              >
+                Adjust mapping
+              </button>
+            </>
+          )}
 
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <button
-              className="btn btn-primary"
-              disabled={busy || missingRequired.length > 0}
-              onClick={previewFromMapping}
-            >
-              {busy ? "Checking…" : "Preview import"}
-            </button>
-            <button className="btn btn-ghost" onClick={reset}>
-              Start over
-            </button>
-          </div>
+          {parsed && showMapping && (
+            <>
+              <p className="mt-2 text-[13.5px]" style={{ color: muted }}>
+                Tell PlacePath which column holds what. Recognised columns are
+                already filled in.
+              </p>
+              {missingRequired.length > 0 && (
+                <p className="mt-2 text-[13.5px] font-semibold" style={{ color: danger }}>
+                  Still missing: {missingRequired.map((f) => f.label).join(", ")}
+                </p>
+              )}
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {fields.map((field) => (
+                  <div key={field.key}>
+                    <label style={labelStyle}>
+                      {field.label}
+                      {field.required && <span style={{ color: danger }}> *</span>}
+                    </label>
+                    <select
+                      style={{ ...inputStyle, height: 48, fontSize: 15 }}
+                      value={mapping[field.key] ?? ""}
+                      onChange={(e) =>
+                        setMapping({ ...mapping, [field.key]: e.target.value })
+                      }
+                    >
+                      <option value="">— not in file —</option>
+                      {parsed.headers.map((header) => (
+                        <option key={header} value={header}>
+                          {header}
+                          {parsed.sample[header]
+                            ? ` (e.g. ${parsed.sample[header]})`
+                            : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  disabled={busy || missingRequired.length > 0}
+                  onClick={previewFromMapping}
+                  className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full px-5 text-[15px] disabled:opacity-50 sm:flex-none"
+                  style={confirmPrimary}
+                >
+                  {busy ? "Checking…" : "Preview import"}
+                </button>
+                <button
+                  type="button"
+                  onClick={reset}
+                  className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full px-5 text-[15px] sm:flex-none"
+                  style={confirmSoft}
+                >
+                  Start over
+                </button>
+              </div>
+            </>
+          )}
         </div>
-      )}
+      </div>
 
       {preview && !showMapping && (
-        <div className="card mt-4">
-          <h2 className="text-lg font-bold">2. Preview</h2>
-
-          <div className="mt-3 flex flex-wrap gap-2">
-            <span className="badge bg-successsoft text-success">
-              {preview.counts.valid} valid
-            </span>
-            <span className="badge bg-warningsoft text-warning">
-              {preview.counts.duplicate} duplicate
-            </span>
-            <span className="badge bg-dangersoft text-danger">
-              {preview.counts.error} error
-            </span>
-            <span className="badge bg-surface2 text-muted">
-              {preview.counts.total} total rows
-            </span>
+        <>
+          {/* counts, mobile first like the figma frame */}
+          <div
+            className="mt-4 rounded-[28px] p-4 lg:hidden"
+            style={{ background: "#fff", boxShadow: claySmallShadow }}
+          >
+            <div className="flex flex-wrap gap-2">
+              <CountChip value={preview.counts.valid} label="valid" bg={mintBg} color={mintText} />
+              <CountChip value={preview.counts.duplicate} label="duplicate" bg={butterBg} color={butterText} />
+              <CountChip value={preview.counts.error} label="error" bg={peachBg} color={danger} />
+            </div>
+            <p className="mt-3 text-[13.5px]" style={{ color: muted }}>
+              Import valid rows only, or fix the file first.
+            </p>
           </div>
 
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead>
-                <tr className="border-b border-border text-muted">
-                  <th className="py-2 pr-3 font-medium">Row</th>
-                  <th className="py-2 pr-3 font-medium">Name</th>
-                  <th className="py-2 pr-3 font-medium">Email</th>
-                  <th className="py-2 pr-3 font-medium">Roll</th>
-                  <th className="py-2 pr-3 font-medium">Dept</th>
-                  <th className="py-2 pr-3 font-medium">Batch</th>
-                  <th className="py-2 pr-3 font-medium">Status</th>
-                  <th className="py-2 font-medium">Message</th>
-                </tr>
-              </thead>
-              <tbody>
-                {preview.rows.map((row) => (
-                  <tr key={row.row_number} className="border-b border-border">
-                    <td className="py-2 pr-3">{row.row_number}</td>
-                    <td className="py-2 pr-3">{row.data.full_name ?? "—"}</td>
-                    <td className="py-2 pr-3">{row.data.email ?? "—"}</td>
-                    <td className="py-2 pr-3">{row.data.roll_number ?? "—"}</td>
-                    <td className="py-2 pr-3">{row.data.department ?? "—"}</td>
-                    <td className="py-2 pr-3">{row.data.batch ?? "—"}</td>
-                    <td className="py-2 pr-3">
-                      <StatusBadge status={row.status} />
-                    </td>
-                    <td className="py-2 text-muted">{row.message ?? "—"}</td>
+          <RowsToFix
+            rows={preview.rows}
+            titleOf={(row) =>
+              row.data.full_name || row.data.email || row.data.roll_number || "student"
+            }
+          />
+
+          {/* preview table */}
+          <div
+            style={{ ...cardStyle, borderRadius: 28 }}
+            className="mt-4 lg:mt-5 lg:!rounded-[32px]"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2
+                className="text-[18px] lg:text-[20px]"
+                style={{ fontFamily: fredoka, fontWeight: 600 }}
+              >
+                2 · Preview — fix rows, then import valid ones
+              </h2>
+              <div className="hidden flex-wrap gap-2 lg:flex">
+                <CountChip value={preview.counts.valid} label="valid" bg={mintBg} color={mintText} />
+                <CountChip value={preview.counts.duplicate} label="duplicate" bg={butterBg} color={butterText} />
+                <CountChip value={preview.counts.error} label="error" bg={peachBg} color={danger} />
+                <CountChip value={preview.counts.total} label="total" bg={lavender} color={muted} />
+              </div>
+            </div>
+
+            {/* desktop table */}
+            <div className="mt-4 hidden overflow-x-auto lg:block">
+              <table className="w-full min-w-[760px] text-left text-[13.5px]">
+                <thead>
+                  <tr style={{ color: muted }}>
+                    {["Row", "Student", "Email", "Roll", "Dept / Batch", "Status", "What to fix"].map(
+                      (h) => (
+                        <th key={h} className="border-b-2 px-3 py-2.5 font-semibold" style={{ borderColor: lavender }}>
+                          {h}
+                        </th>
+                      ),
+                    )}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {preview.rows.map((row, i) => (
+                    <tr
+                      key={row.row_number}
+                      style={{ background: i % 2 ? lavender : "transparent" }}
+                      className="rounded-full"
+                    >
+                      <td className="px-3 py-2.5">{row.row_number}</td>
+                      <td className="px-3 py-2.5 font-bold">{row.data.full_name ?? "—"}</td>
+                      <td className="px-3 py-2.5" style={{ color: muted }}>{row.data.email ?? "—"}</td>
+                      <td className="px-3 py-2.5 font-semibold">{row.data.roll_number ?? "—"}</td>
+                      <td className="px-3 py-2.5" style={{ color: muted }}>
+                        {[row.data.department, row.data.batch].filter(Boolean).join(" · ") || "—"}
+                      </td>
+                      <td className="px-3 py-2">
+                        <StatusPill status={row.status} />
+                      </td>
+                      <td className="px-3 py-2.5" style={{ color: muted }}>{row.message ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* mobile stacked rows */}
+            <div className="mt-3 space-y-2.5 lg:hidden">
+              {preview.rows.map((row) => (
+                <div
+                  key={row.row_number}
+                  className="rounded-[20px] px-4 py-3"
+                  style={{ background: lavender }}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-[14.5px] font-bold">
+                        Row {row.row_number} · {row.data.full_name ?? "—"}
+                      </p>
+                      <p className="mt-0.5 break-all text-[12.5px]" style={{ color: muted }}>
+                        {row.data.email ?? "—"} · {row.data.roll_number ?? "no roll"}
+                      </p>
+                    </div>
+                    <StatusPill status={row.status} />
+                  </div>
+                  {row.message && (
+                    <p className="mt-1.5 text-[12.5px] font-semibold" style={{ color: danger }}>
+                      {row.message}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
 
           {!result && (
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <button
-                className="btn btn-primary"
-                disabled={busy || preview.counts.valid === 0}
-                onClick={confirmImport}
+            <>
+              <div
+                className="mt-4 flex gap-3 rounded-[24px] p-4 lg:hidden"
+                style={{ background: butterBg }}
               >
-                {busy
-                  ? "Importing…"
-                  : `Import ${preview.counts.valid} valid students`}
-              </button>
-              <button
-                className="btn btn-ghost"
-                onClick={() => setShowMapping(true)}
+                <Lock size={18} className="mt-0.5 shrink-0" style={{ color: butterText }} />
+                <div>
+                  <p className="text-[14px] font-bold" style={{ color: butterText }}>
+                    Credentials download only once
+                  </p>
+                  <p className="mt-0.5 text-[13px]" style={{ color: butterText }}>
+                    Temp passwords valid 7 days — share privately.
+                  </p>
+                </div>
+              </div>
+              <ConfirmBar
+                title={`3 · Import ${preview.counts.valid} valid students?`}
+                text={`${preview.counts.duplicate + preview.counts.error} duplicate/error rows are skipped and stay listed. Each imported student gets a temp password valid 7 days. Credentials CSV downloads only once — keep it safe, share passwords privately.`}
+                note="If import fails mid-way: imported vs failed counts are shown — never claim success for rows the server rejected."
               >
-                Adjust column mapping
-              </button>
-              <button className="btn btn-ghost" onClick={reset}>
-                Start over
-              </button>
+                <button type="button" onClick={reset} style={confirmSoft}>
+                  Start over
+                </button>
+                <button
+                  type="button"
+                  disabled={busy || preview.counts.valid === 0}
+                  onClick={confirmImport}
+                  style={{ ...confirmPrimary, opacity: busy || preview.counts.valid === 0 ? 0.55 : 1 }}
+                >
+                  <Check size={18} strokeWidth={3} />
+                  {busy ? "Importing…" : `Import ${preview.counts.valid} students`}
+                </button>
+              </ConfirmBar>
               {preview.counts.valid === 0 && (
-                <span className="text-sm text-muted">
+                <p className="mt-3 text-[13.5px]" style={{ color: muted }}>
                   No valid rows yet — check the mapping or fix the file.
-                </span>
+                </p>
               )}
-            </div>
+            </>
           )}
-        </div>
+        </>
       )}
 
       {result && (
-        <div className="card mt-4">
-          <h2 className="text-lg font-bold">3. Done</h2>
-          <p className="mt-1 text-sm">
-            <b>{result.imported}</b> students imported
-            {result.failed > 0 && (
-              <>
-                , <b>{result.failed}</b> failed
-              </>
-            )}
-            . Each student got a temp password that works for 7 days.
-          </p>
-
+        <ConfirmBar
+          title="3 · Done"
+          tint={mintBg}
+          text={`${result.imported} students imported${result.failed > 0 ? `, ${result.failed} failed` : ""}. Each student got a temp password that works for 7 days.`}
+          note={
+            result.credentials_available
+              ? "This file has every temp password. It can be downloaded only once — keep it safe and share passwords privately."
+              : undefined
+          }
+          noteColor={butterText}
+        >
           {result.credentials_available && (
-            <div className="mt-4">
-              <button
-                className="btn btn-primary"
-                disabled={downloaded}
-                onClick={downloadCredentials}
-              >
-                {downloaded
-                  ? "Credentials downloaded"
-                  : "Download credentials CSV"}
-              </button>
-              <p className="mt-2 text-sm text-muted">
-                This file has every temp password. It can be downloaded only
-                once — keep it safe and share passwords privately.
-              </p>
-            </div>
+            <button
+              type="button"
+              disabled={downloaded}
+              onClick={downloadCredentials}
+              style={{ ...confirmPrimary, opacity: downloaded ? 0.6 : 1 }}
+            >
+              {downloaded ? "Credentials downloaded" : "Download credentials CSV"}
+            </button>
           )}
-
-          <button className="btn btn-ghost mt-4" onClick={reset}>
+          <button type="button" onClick={reset} style={confirmSoft}>
             Import another file
           </button>
-        </div>
+        </ConfirmBar>
       )}
     </div>
   );

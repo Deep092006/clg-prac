@@ -1,9 +1,11 @@
 "use client";
 
+// company drives list: same figma admin drives design, own drives only
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { get } from "@/lib/api";
-import { EmptyState, Loading, PageHeader, StatusBadge } from "@/components/ui";
+import { Loading } from "@/components/ui";
+import { ErrorCard } from "@/components/admin-clay";
+import { AdminDrivesList } from "@/components/admin-drives-list";
 
 interface CompanyDrive {
   id: string;
@@ -17,43 +19,45 @@ interface CompanyDrive {
 
 export default function CompanyDrives() {
   const [drives, setDrives] = useState<CompanyDrive[] | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    get<CompanyDrive[]>("/company/drives").then(setDrives).catch(() => setDrives([]));
-  }, []);
+  function load() {
+    setFailed(false);
+    get<CompanyDrive[]>("/company/drives")
+      .then(setDrives)
+      .catch(() => setFailed(true));
+  }
 
+  useEffect(load, []);
+
+  if (failed && !drives)
+    return (
+      <ErrorCard
+        message="Could not load your drives — check your connection."
+        onRetry={load}
+      />
+    );
   if (!drives) return <Loading />;
 
-  return (
-    <div>
-      <PageHeader
-        title="My Drives"
-        subtitle="Create and run your own drives: rounds, shortlists, offers"
-        action={
-          <Link href="/company/drives/new" className="btn btn-primary">
-            Create drive
-          </Link>
-        }
-      />
+  const live = drives.filter((d) => d.status === "PUBLISHED").length;
 
-      {drives.length === 0 ? (
-        <EmptyState title="No drives yet" hint="Create your first drive with the button above" />
-      ) : (
-        <div className="space-y-3">
-          {drives.map((d) => (
-            <Link key={d.id} href={`/company/drives/${d.id}`} className="card flex flex-wrap items-center justify-between gap-3 hover:border-accent">
-              <div>
-                <p className="font-semibold">{d.role_title}</p>
-                <p className="text-sm text-muted">{d.company ? `${d.company.name} · ` : ""}{d.title} · Deadline {d.deadline_ist}</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="badge bg-warningsoft text-warning">{d.time_left}</span>
-                <StatusBadge status={d.status} />
-              </div>
-            </Link>
-          ))}
-        </div>
-      )}
-    </div>
+  return (
+    <AdminDrivesList
+      title="My drives"
+      subtitle={`${live} live. Create and run your own drives: rounds, shortlists, offers. Deadlines in IST.`}
+      newHref="/company/drives/new"
+      newLabel="Create drive"
+      drives={drives.map((d) => ({
+        id: d.id,
+        companyName: d.company?.name ?? "My company",
+        title: d.title,
+        roleTitle: d.role_title,
+        status: d.status,
+        deadlineText: `Deadline ${d.deadline_ist}`,
+        deadlineSub: d.time_left,
+        daysLeft: d.time_left,
+        href: `/company/drives/${d.id}`,
+      }))}
+    />
   );
 }

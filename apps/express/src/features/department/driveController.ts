@@ -69,42 +69,52 @@ async function checkIds(
   }
 }
 
-// full drive answer with departments, batches, skills
-async function buildDrive(driveId: string) {
+// full drive answers for many drives in 4 queries total (no per-drive loop)
+async function buildDrives(rows: (typeof drives.$inferSelect)[]) {
 
-  const driveRows = await db
-    .select()
-    .from(drives)
-    .where(eq(drives.id, driveId));
+  if (rows.length === 0) {
+    return [];
+  }
 
-  const d = driveRows[0];
+  const driveIds = rows.map((d) => d.id);
+  const companyIds = [...new Set(rows.map((d) => d.companyId))];
 
-  const companyRows = await db
-    .select()
-    .from(companies)
-    .where(eq(companies.id, d.companyId));
+  const [companyRows, deptRows, batchRows, skillRows] = await Promise.all([
+    db.select().from(companies).where(inArray(companies.id, companyIds)),
+    db
+      .select()
+      .from(driveDepartments)
+      .innerJoin(departments, eq(driveDepartments.departmentId, departments.id))
+      .where(inArray(driveDepartments.driveId, driveIds)),
+    db
+      .select()
+      .from(driveBatches)
+      .innerJoin(batches, eq(driveBatches.batchId, batches.id))
+      .where(inArray(driveBatches.driveId, driveIds)),
+    db
+      .select()
+      .from(driveSkills)
+      .innerJoin(skills, eq(driveSkills.skillId, skills.id))
+      .where(inArray(driveSkills.driveId, driveIds)),
+  ]);
 
-  const deptRows = await db
-    .select()
-    .from(driveDepartments)
-    .innerJoin(departments, eq(driveDepartments.departmentId, departments.id))
-    .where(eq(driveDepartments.driveId, driveId));
+  const companyById = new Map(companyRows.map((c) => [c.id, c]));
 
-  const batchRows = await db
-    .select()
-    .from(driveBatches)
-    .innerJoin(batches, eq(driveBatches.batchId, batches.id))
-    .where(eq(driveBatches.driveId, driveId));
+  return rows.map((d) => driveAnswer(d, companyById.get(d.companyId)!, deptRows, batchRows, skillRows));
+}
 
-  const skillRows = await db
-    .select()
-    .from(driveSkills)
-    .innerJoin(skills, eq(driveSkills.skillId, skills.id))
-    .where(eq(driveSkills.driveId, driveId));
+// one drive answer from already-fetched rows
+function driveAnswer(
+  d: typeof drives.$inferSelect,
+  company: typeof companies.$inferSelect,
+  deptRows: { drive_departments: typeof driveDepartments.$inferSelect; departments: typeof departments.$inferSelect }[],
+  batchRows: { drive_batches: typeof driveBatches.$inferSelect; batches: typeof batches.$inferSelect }[],
+  skillRows: { drive_skills: typeof driveSkills.$inferSelect; skills: typeof skills.$inferSelect }[],
+) {
 
   return {
     id: d.id,
-    company: { id: companyRows[0].id, name: companyRows[0].name },
+    company: { id: company.id, name: company.name },
     title: d.title,
     role_title: d.roleTitle,
     description: d.description,
@@ -124,19 +134,37 @@ async function buildDrive(driveId: string) {
       d.minTwelfthPercent === null ? null : Number(d.minTwelfthPercent),
     max_gap_years: d.maxGapYears,
     gender_criterion: d.genderCriterion,
-    departments: deptRows.map((r) => ({
-      id: r.departments.id,
-      code: r.departments.code,
-      name: r.departments.name,
-    })),
-    batches: batchRows.map((r) => ({
-      id: r.batches.id,
-      name: r.batches.name,
-    })),
-    skills: skillRows.map((r) => ({ id: r.skills.id, name: r.skills.name })),
+    departments: deptRows
+      .filter((r) => r.drive_departments.driveId === d.id)
+      .map((r) => ({
+        id: r.departments.id,
+        code: r.departments.code,
+        name: r.departments.name,
+      })),
+    batches: batchRows
+      .filter((r) => r.drive_batches.driveId === d.id)
+      .map((r) => ({
+        id: r.batches.id,
+        name: r.batches.name,
+      })),
+    skills: skillRows
+      .filter((r) => r.drive_skills.driveId === d.id)
+      .map((r) => ({ id: r.skills.id, name: r.skills.name })),
     published_at: d.publishedAt,
     created_at: d.createdAt,
   };
+}
+
+// full drive answer with departments, batches, skills
+async function buildDrive(driveId: string) {
+
+  const rows = await db
+    .select()
+    .from(drives)
+    .where(eq(drives.id, driveId));
+
+  const list = await buildDrives(rows);
+  return list[0];
 }
 
 // write one change log row
@@ -242,12 +270,7 @@ export async function listDrives(req: AuthRequest, res: Response) {
     )
     .orderBy(desc(drives.createdAt));
 
-  const list = [];
-  for (const d of rows) {
-    list.push(await buildDrive(d.id));
-  }
-
-  res.json({ data: list });
+  res.json({ data: await buildDrives(rows) });
 }
 
 // one drive in full

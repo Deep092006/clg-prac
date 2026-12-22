@@ -1,6 +1,6 @@
 // auth: signup, otp verify, signin, refresh, invites
 import { Request, Response } from "express";
-import { eq, and, isNull, desc } from "drizzle-orm";
+import { eq, and, isNull, desc, asc } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import db from "../../db/index.js";
 import {
@@ -17,7 +17,11 @@ import { AppError } from "../../middleware/error.js";
 import { AuthRequest } from "../../middleware/auth.js";
 import { signAccess, makeRefreshToken, hashToken } from "../../lib/jwt.js";
 import { makeOtp, hashOtp } from "../../lib/otp.js";
-import { sendOtpEmail, sendInviteEmail } from "../../lib/mailer.js";
+import {
+  sendOtpEmail,
+  sendInviteEmail,
+  mailerConsoleOnly,
+} from "../../lib/mailer.js";
 
 // user shape we send to the frontend (never the password hash)
 function userShape(user: typeof users.$inferSelect) {
@@ -69,6 +73,14 @@ async function sendOtp(userId: string, email: string, purpose: string) {
   });
 
   await sendOtpEmail(email, code);
+
+  return code;
+}
+
+// demo mode only: otp in the response so the ui can show it (no real email yet)
+// empty object once RESEND_API_KEY is set, so nothing leaks in real mode
+function devOtp(code: string) {
+  return mailerConsoleOnly() ? { dev_otp: code } : {};
 }
 
 // check an otp code, throws if wrong or expired
@@ -133,11 +145,19 @@ export async function signup(req: Request, res: Response) {
     );
   }
 
-  // find the college
-  const collegeRows = await db
-    .select()
-    .from(colleges)
-    .where(eq(colleges.code, college_code));
+  // find the college. single-college product, so signup needs no
+  // code: without one we take the one college (first if more ever
+  // exist, same as admin scope). a sent code still works as before.
+  const collegeRows = college_code
+    ? await db
+        .select()
+        .from(colleges)
+        .where(eq(colleges.code, college_code))
+    : await db
+        .select()
+        .from(colleges)
+        .orderBy(asc(colleges.createdAt))
+        .limit(1);
 
   if (collegeRows.length === 0) {
     throw new AppError(404, "COLLEGE_NOT_FOUND", "College not found");
@@ -158,9 +178,9 @@ export async function signup(req: Request, res: Response) {
 
   if (existing) {
     // signed up before but never verified, send a fresh otp
-    await sendOtp(existing.id, email, "EMAIL_VERIFY");
+    const code = await sendOtp(existing.id, email, "EMAIL_VERIFY");
     res.status(201).json({
-      data: { user_id: existing.id, status: existing.status },
+      data: { user_id: existing.id, status: existing.status, ...devOtp(code) },
     });
     return;
   }
@@ -180,10 +200,10 @@ export async function signup(req: Request, res: Response) {
   // signup checkbox accepted the current terms and privacy
   await acceptCurrentConsents(userRows[0].id, college.id);
 
-  await sendOtp(userRows[0].id, email, "EMAIL_VERIFY");
+  const code = await sendOtp(userRows[0].id, email, "EMAIL_VERIFY");
 
   res.status(201).json({
-    data: { user_id: userRows[0].id, status: userRows[0].status },
+    data: { user_id: userRows[0].id, status: userRows[0].status, ...devOtp(code) },
   });
 }
 
@@ -228,11 +248,13 @@ export async function resendOtp(req: Request, res: Response) {
 
   const user = await findUserByEmail(email);
 
+  let code = "";
+
   if (user && user.status === "PENDING_VERIFICATION") {
-    await sendOtp(user.id, email, "EMAIL_VERIFY");
+    code = await sendOtp(user.id, email, "EMAIL_VERIFY");
   }
 
-  res.json({ data: { sent: true } });
+  res.json({ data: { sent: true, ...(code ? devOtp(code) : {}) } });
 }
 
 // signin with email and password
@@ -352,11 +374,15 @@ export async function forgotPassword(req: Request, res: Response) {
 
   const user = await findUserByEmail(email);
 
+  let code = "";
+
   if (user) {
-    await sendOtp(user.id, email, "PASSWORD_RESET");
+    code = await sendOtp(user.id, email, "PASSWORD_RESET");
   }
 
-  res.json({ data: { sent: true } });
+  // demo mode shows the otp in ui, so it also reveals the email exists.
+  // that trade-off ends the day RESEND_API_KEY is set.
+  res.json({ data: { sent: true, ...(code ? devOtp(code) : {}) } });
 }
 
 // reset password with the otp code
@@ -422,14 +448,10 @@ export async function createInvite(req: AuthRequest, res: Response) {
   let collegeId = inviter.college_id;
 
   if (inviter.role === "SUPER_ADMIN") {
-    if (!college_code) {
-      throw new AppError(400, "VALIDATION_ERROR", "college_code is required");
-    }
-
-    const collegeRows = await db
-      .select()
-      .from(colleges)
-      .where(eq(colleges.code, college_code));
+    // single college product, so code is optional now
+    const collegeRows = college_code
+      ? await db.select().from(colleges).where(eq(colleges.code, college_code))
+      : await db.select().from(colleges).limit(1);
 
     if (collegeRows.length === 0) {
       throw new AppError(404, "COLLEGE_NOT_FOUND", "College not found");
@@ -491,7 +513,15 @@ export async function createInvite(req: AuthRequest, res: Response) {
 
   await sendInviteEmail(email, token);
 
-  res.status(201).json({ data: { invite_id: inviteRows[0].id } });
+  res.status(201).json({
+    data: {
+      invite_id: inviteRows[0].id,
+      // demo mode: no email, so the inviter copies the link from the ui
+      ...(mailerConsoleOnly()
+        ? { dev_invite_link: `/accept-invite?token=${token}` }
+        : {}),
+    },
+  });
 }
 
 // accept an invite and become active

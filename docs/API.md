@@ -116,14 +116,14 @@ User shape:
 | `GET /health` | Pub | → `{data:{status:"ok"}}` |
 | `POST /auth/signup` | Pub | `college_code,email,password,full_name,accept_terms=true` → 201 `{user_id,status}` |
 | `POST /auth/verify-otp` | Pub | `email,code` → `{access_token,user}` + refresh cookie |
-| `POST /auth/resend-otp` | Pub | `email` → always `{sent:true}` |
+| `POST /auth/resend-otp` | Pub | `email` → `{sent:true}` (+ `dev_otp` in demo mode) |
 | `POST /auth/signin` | Pub | `email,password` → `{access_token,user}` + cookie |
 | `POST /auth/refresh` | cookie | Rotates refresh → `{access_token}` + new cookie |
 | `POST /auth/signout` | cookie | Revokes refresh → `{signed_out:true}`, always 200 |
-| `POST /auth/forgot-password` | Pub | `email` → always `{sent:true}` |
+| `POST /auth/forgot-password` | Pub | `email` → `{sent:true}` (+ `dev_otp` in demo mode, see below) |
 | `POST /auth/reset-password` | Pub | `email,code,password` → `{reset:true}` |
 | `GET /auth/me` | A | → `{user}` |
-| `POST /auth/invitations` | SUPER_ADMIN/D | `email,role` + opt `college_code,company_id` → 201 `{invite_id}` |
+| `POST /auth/invitations` | SUPER_ADMIN/D | `email,role` + opt `college_code,company_id` → 201 `{invite_id}` (+ `dev_invite_link` in demo mode) |
 | `POST /auth/accept-invite` | Pub | `token,password,full_name,accept_terms=true` → `{access_token,user}` + cookie |
 
 Auth error + edge notes:
@@ -138,6 +138,11 @@ Auth error + edge notes:
 - Refresh: `401 INVALID_REFRESH`.
 - Reset password: clears must-change flag.
 - Reset password: revokes refresh tokens.
+- **Demo mode OTP/invite display:** email is console-only until `RESEND_API_KEY` is set.
+  While it is unset, signup/resend/forgot responses include `dev_otp` and invite
+  creation includes `dev_invite_link`, so the UI can show them (Deep's call, 22 Dec).
+  The moment `RESEND_API_KEY` is configured these fields disappear from every
+  response — never expose an OTP or invite token with a real mailer.
 - Invitation permission matrix: [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 ## 📜 Consents (4)

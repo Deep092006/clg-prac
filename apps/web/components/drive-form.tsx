@@ -1,10 +1,10 @@
 // drive create/edit form, used by new and edit pages
 "use client";
 
-import { useEffect, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
+import { C, clay, claySmall, fredoka } from "@/components/drive-clay";
 import { get } from "@/lib/api";
 import { DeptDrive } from "@/lib/types";
-import { Label } from "@/components/ui";
 
 interface Master {
   id: string;
@@ -152,170 +152,250 @@ export function DriveForm({
     return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
   }
 
+  // ---- clay hi-fi render (Figma Admin 94:3901 / 94:4092 / 94:1434 / 94:1598) ----
+  const inputCls =
+    "h-[52px] w-full rounded-[22px] border border-[#7E6CC4] bg-white px-[14px] text-[14.5px] text-[#2B2145] outline-none placeholder:text-[#655691] focus:border-[#6A45E8]";
+  const labelCls = "mb-1.5 block text-[12.5px] font-semibold text-[#5945B5]";
+
+  function field(label: string, node: ReactNode, hint?: ReactNode) {
+    return (
+      <div>
+        <label className={labelCls}>{label}</label>
+        {node}
+        {hint}
+      </div>
+    );
+  }
+
+  // puffy toggle pill for departments / batches / skills / work mode
+  function pill(active: boolean, label: string, onClick: () => void) {
+    return (
+      <button
+        key={label}
+        type="button"
+        aria-pressed={active}
+        onClick={onClick}
+        className="clay-btn min-h-[44px] rounded-full px-5 text-[14.5px] font-semibold"
+        style={{
+          ...(active ? clay(C.violet, 999, true) : claySmall(C.lavenderPale)),
+          color: active ? "#FFFFFF" : C.ink,
+          fontFamily: fredoka,
+          border: "none",
+          cursor: "pointer",
+        }}
+      >
+        {active ? `✓ ${label}` : label}
+      </button>
+    );
+  }
+
   return (
-    <div className="space-y-4">
-      <div className="card">
-        <h2 className="text-lg font-bold">Drive details</h2>
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
-          {!isEdit && !hideCompany && (
-            <div>
-              <Label>Company</Label>
-              <select className="input" value={values.company_id} onChange={(e) => set("company_id", e.target.value)}>
+    <div className="space-y-5">
+      {/* drive details card */}
+      <section className="p-6 lg:p-8" style={clay(C.white, 36)}>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[21px] font-semibold" style={{ fontFamily: fredoka, color: C.ink }}>
+            Drive details
+          </h2>
+          {!isEdit && (
+            <span
+              className="rounded-full px-3.5 py-1.5 text-[12.5px] font-bold"
+              style={{ ...claySmall(C.lavender), color: C.violetDeep }}
+            >
+              * required
+            </span>
+          )}
+        </div>
+
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          {!isEdit && !hideCompany &&
+            field(
+              "Company *",
+              <select
+                className={inputCls}
+                value={values.company_id}
+                onChange={(e) => set("company_id", e.target.value)}
+              >
                 <option value="">Select company</option>
                 {companies.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
-              </select>
-            </div>
+              </select>,
+              !values.company_id ? (
+                <p className="mt-1.5 text-[12.5px] font-semibold text-[#B3261E]">
+                  ⚠ Select a company to continue.
+                </p>
+              ) : undefined,
+            )}
+          {field(
+            "Drive title *",
+            <input className={inputCls} value={values.title} onChange={(e) => set("title", e.target.value)} placeholder="e.g. Campus Drive 2027" />,
           )}
-          <div>
-            <Label>Drive title</Label>
-            <input className="input" value={values.title} onChange={(e) => set("title", e.target.value)} placeholder="e.g. Campus Drive 2027" />
-          </div>
-          <div>
-            <Label>Role</Label>
-            <input className="input" value={values.role_title} onChange={(e) => set("role_title", e.target.value)} placeholder="e.g. Software Engineer" />
-          </div>
-          <div>
-            <Label>Location</Label>
-            <input className="input" value={values.location} onChange={(e) => set("location", e.target.value)} placeholder="e.g. Bengaluru" />
-          </div>
-          <div>
-            <Label>Work mode</Label>
-            <select className="input" value={values.work_mode} onChange={(e) => set("work_mode", e.target.value)}>
-              <option value="ONSITE">Onsite</option>
-              <option value="REMOTE">Remote</option>
-              <option value="HYBRID">Hybrid</option>
-            </select>
-          </div>
-          <div>
-            <Label>Package min (LPA)</Label>
-            <input className="input" type="number" step="0.1" value={values.package_min_lpa} onChange={(e) => set("package_min_lpa", e.target.value)} placeholder="6" />
-          </div>
-          <div>
-            <Label>Package max (LPA)</Label>
-            <input className="input" type="number" step="0.1" value={values.package_max_lpa} onChange={(e) => set("package_max_lpa", e.target.value)} placeholder="10" />
-          </div>
-          <div>
-            <Label>Openings</Label>
-            <input className="input" type="number" value={values.openings} onChange={(e) => set("openings", e.target.value)} placeholder="10" />
-          </div>
-          <div>
-            <Label>Apply deadline</Label>
-            <input className="input" type="datetime-local" value={values.apply_deadline} onChange={(e) => set("apply_deadline", e.target.value)} />
-          </div>
+          {field(
+            "Role *",
+            <input className={inputCls} value={values.role_title} onChange={(e) => set("role_title", e.target.value)} placeholder="e.g. Software Engineer" />,
+          )}
+          {field(
+            "Location",
+            <input className={inputCls} value={values.location} onChange={(e) => set("location", e.target.value)} placeholder="e.g. Bengaluru / Remote" />,
+          )}
         </div>
-        <div className="mt-4">
-          <Label>Description</Label>
-          <textarea className="input" rows={4} value={values.description} onChange={(e) => set("description", e.target.value)} placeholder="About the role, process, perks…" />
-        </div>
-        <label className="mt-4 flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={values.resume_required}
-            onChange={(e) => set("resume_required", e.target.checked)}
-          />
-          Resume required to apply
-        </label>
-      </div>
 
-      <div className="card">
-        <h2 className="text-lg font-bold">Eligibility</h2>
-        <p className="mt-1 text-sm text-muted">Leave a field empty for no rule</p>
-        <div className="mt-4 grid gap-4 md:grid-cols-3">
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
           <div>
-            <Label>Min CGPA</Label>
-            <input className="input" type="number" step="0.1" value={values.min_cgpa} onChange={(e) => set("min_cgpa", e.target.value)} placeholder="7.5" />
+            <label className={labelCls}>Work mode</label>
+            <div className="flex flex-wrap gap-2">
+              {["ONSITE", "REMOTE", "HYBRID"].map((mode) =>
+                pill(values.work_mode === mode, mode[0] + mode.slice(1).toLowerCase(), () => set("work_mode", mode)),
+              )}
+            </div>
           </div>
-          <div>
-            <Label>Max backlogs</Label>
-            <input className="input" type="number" value={values.max_backlogs} onChange={(e) => set("max_backlogs", e.target.value)} placeholder="1" />
+          <div className="grid grid-cols-2 gap-3">
+            {field(
+              "Package min (LPA)",
+              <input className={inputCls} type="number" step="0.1" value={values.package_min_lpa} onChange={(e) => set("package_min_lpa", e.target.value)} placeholder="6" />,
+            )}
+            {field(
+              "Package max (LPA)",
+              <input className={inputCls} type="number" step="0.1" value={values.package_max_lpa} onChange={(e) => set("package_max_lpa", e.target.value)} placeholder="10" />,
+            )}
           </div>
-          <div>
-            <Label>Max gap years</Label>
-            <input className="input" type="number" value={values.max_gap_years} onChange={(e) => set("max_gap_years", e.target.value)} placeholder="1" />
-          </div>
-          <div>
-            <Label>Min 10th %</Label>
-            <input className="input" type="number" value={values.min_tenth_percent} onChange={(e) => set("min_tenth_percent", e.target.value)} placeholder="60" />
-          </div>
-          <div>
-            <Label>Min 12th %</Label>
-            <input className="input" type="number" value={values.min_twelfth_percent} onChange={(e) => set("min_twelfth_percent", e.target.value)} placeholder="60" />
-          </div>
-          <div>
-            <Label>Gender criterion</Label>
-            <select className="input" value={values.gender_criterion} onChange={(e) => set("gender_criterion", e.target.value)}>
+          {field(
+            "Openings",
+            <input className={inputCls} type="number" value={values.openings} onChange={(e) => set("openings", e.target.value)} placeholder="10" />,
+          )}
+          {field(
+            "Apply deadline (IST) *",
+            <input className={inputCls} type="datetime-local" value={values.apply_deadline} onChange={(e) => set("apply_deadline", e.target.value)} />,
+            <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[12.5px]" style={{ color: C.muted }}>
+              <span className="rounded-full px-3 py-1 font-bold" style={{ ...claySmall(C.skyTint), color: "#1D4E79" }}>
+                IST (Asia/Kolkata)
+              </span>
+              Shown to students in IST, always.
+              {isEdit && " Deadlines can only move later."}
+            </p>,
+          )}
+        </div>
+
+        <div className="mt-4">
+          {field(
+            "Description",
+            <textarea
+              className="w-full rounded-[22px] border border-[#7E6CC4] bg-white px-[14px] py-3 text-[14.5px] text-[#2B2145] outline-none placeholder:text-[#655691] focus:border-[#6A45E8]"
+              rows={3}
+              value={values.description}
+              onChange={(e) => set("description", e.target.value)}
+              placeholder="About the role, process, perks…"
+            />,
+          )}
+        </div>
+
+        <button
+          type="button"
+          aria-pressed={values.resume_required}
+          onClick={() => set("resume_required", !values.resume_required)}
+          className="clay-btn mt-4 min-h-[44px] rounded-full px-5 text-[13.5px] font-bold"
+          style={{
+            ...(values.resume_required ? claySmall(C.mintTint) : claySmall(C.lavenderPale)),
+            color: values.resume_required ? "#14532D" : C.muted,
+            border: "none",
+            cursor: "pointer",
+          }}
+        >
+          {values.resume_required ? "✓ Resume required to apply" : "Resume not required to apply"}
+        </button>
+      </section>
+
+      {/* eligibility card */}
+      <section className="p-6 lg:p-8" style={clay(C.white, 36)}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-[21px] font-semibold" style={{ fontFamily: fredoka, color: C.ink }}>
+            Eligibility
+          </h2>
+          <p className="text-[13px]" style={{ color: C.muted }}>
+            Leave a field empty for no rule. Skills only match — they never reject.
+          </p>
+        </div>
+
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {field("Min CGPA", <input className={inputCls} type="number" step="0.1" value={values.min_cgpa} onChange={(e) => set("min_cgpa", e.target.value)} placeholder="7.5" />)}
+          {field("Max backlogs", <input className={inputCls} type="number" value={values.max_backlogs} onChange={(e) => set("max_backlogs", e.target.value)} placeholder="1" />)}
+          {field("Max gap years", <input className={inputCls} type="number" value={values.max_gap_years} onChange={(e) => set("max_gap_years", e.target.value)} placeholder="1" />)}
+          {field("Min 10th %", <input className={inputCls} type="number" value={values.min_tenth_percent} onChange={(e) => set("min_tenth_percent", e.target.value)} placeholder="60" />)}
+          {field("Min 12th %", <input className={inputCls} type="number" value={values.min_twelfth_percent} onChange={(e) => set("min_twelfth_percent", e.target.value)} placeholder="60" />)}
+          {field(
+            "Gender criterion",
+            <select className={inputCls} value={values.gender_criterion} onChange={(e) => set("gender_criterion", e.target.value)}>
               <option value="">No criterion</option>
               <option value="FEMALE">Female only</option>
               <option value="MALE">Male only</option>
-            </select>
+            </select>,
+          )}
+        </div>
+
+        <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <div>
+            <label className={labelCls}>Departments allowed *</label>
+            <div className="flex flex-wrap gap-2">
+              {departments.map((d) =>
+                pill(values.department_ids.includes(d.id), d.code ?? d.name, () =>
+                  set("department_ids", toggle(values.department_ids, d.id)),
+                ),
+              )}
+            </div>
+          </div>
+          <div>
+            <label className={labelCls}>Batches allowed *</label>
+            <div className="flex flex-wrap gap-2">
+              {batches.map((b) =>
+                pill(values.batch_ids.includes(b.id), b.name, () =>
+                  set("batch_ids", toggle(values.batch_ids, b.id)),
+                ),
+              )}
+            </div>
           </div>
         </div>
 
-        <div className="mt-5">
-          <Label>Departments allowed</Label>
+        <div className="mt-6">
+          <label className={labelCls}>Skills wanted (match only)</label>
           <div className="flex flex-wrap gap-2">
-            {departments.map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                onClick={() => set("department_ids", toggle(values.department_ids, d.id))}
-                className={values.department_ids.includes(d.id) ? "btn btn-primary" : "btn btn-ghost"}
-              >
-                {d.code}
-              </button>
-            ))}
+            {skills.map((s) =>
+              pill(values.skill_ids.includes(s.id), s.name, () =>
+                set("skill_ids", toggle(values.skill_ids, s.id)),
+              ),
+            )}
           </div>
         </div>
+      </section>
 
-        <div className="mt-5">
-          <Label>Batches allowed</Label>
-          <div className="flex flex-wrap gap-2">
-            {batches.map((b) => (
-              <button
-                key={b.id}
-                type="button"
-                onClick={() => set("batch_ids", toggle(values.batch_ids, b.id))}
-                className={values.batch_ids.includes(b.id) ? "btn btn-primary" : "btn btn-ghost"}
-              >
-                {b.name}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-5">
-          <Label>Skills wanted (match only, never rejects)</Label>
-          <div className="flex flex-wrap gap-2">
-            {skills.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => set("skill_ids", toggle(values.skill_ids, s.id))}
-                className={values.skill_ids.includes(s.id) ? "btn btn-primary" : "btn btn-ghost"}
-              >
-                {s.name}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
+      {/* reason card, published drives only */}
       {isEdit && published && (
-        <div className="card" style={{ borderColor: "var(--warning)" }}>
-          <Label>Reason for eligibility change (needed on published drives)</Label>
-          <input
-            className="input"
-            value={values.reason}
-            onChange={(e) => set("reason", e.target.value)}
-            placeholder="e.g. Company raised the CGPA bar"
-          />
-          <p className="mt-2 text-sm text-muted">
-            Students who no longer qualify get flagged, never auto-rejected.
+        <section className="p-6 lg:p-7" style={clay(C.butterTint, 32)}>
+          <h2 className="text-[19px] font-semibold" style={{ fontFamily: fredoka, color: "#6B4E00" }}>
+            ⚠ Reason required
+          </h2>
+          <p className="mt-1 text-[13.5px]" style={{ color: "#6B4E00" }}>
+            Eligibility changed on a published drive. Add a reason before saving — it goes to the audit log.
           </p>
-        </div>
+          <div className="mt-4">
+            {field(
+              "Reason for change *",
+              <input
+                className={`${inputCls} ${values.reason ? "" : "!border-[#B3261E]"}`}
+                value={values.reason}
+                onChange={(e) => set("reason", e.target.value)}
+                placeholder="e.g. Company raised the CGPA bar"
+              />,
+              <p className="mt-1.5 text-[12.5px] font-semibold text-[#B3261E]">
+                {values.reason
+                  ? "Students who no longer qualify get flagged, never auto-rejected."
+                  : "Required before Save unlocks. No silent save."}
+              </p>,
+            )}
+          </div>
+        </section>
       )}
     </div>
   );
 }
+
