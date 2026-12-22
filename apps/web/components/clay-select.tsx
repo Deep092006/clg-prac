@@ -42,6 +42,8 @@ export function ClaySelect({
 }) {
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
+  // list flips up when the screen bottom is too close, height fits the space
+  const [drop, setDrop] = useState<{ up: boolean; maxHeight: number }>({ up: false, maxHeight: 320 });
   const rootRef = useRef<HTMLDivElement>(null);
   const listId = useId();
   const selected = options.find((o) => o.value === value);
@@ -66,6 +68,13 @@ export function ClaySelect({
   function openList() {
     const i = options.findIndex((o) => o.value === value);
     setHighlight(i >= 0 ? i : 0);
+    const rect = rootRef.current?.getBoundingClientRect();
+    if (rect) {
+      const below = window.innerHeight - rect.bottom - 16;
+      const above = rect.top - 16;
+      const up = below < 260 && above > below;
+      setDrop({ up, maxHeight: Math.max(160, Math.min(320, up ? above : below)) });
+    }
     setOpen(true);
   }
 
@@ -115,6 +124,7 @@ export function ClaySelect({
 
   return (
     <div ref={rootRef} style={{ position: "relative", width: width ?? "100%", maxWidth: "100%" }}>
+      <style>{`.clay-select-list::-webkit-scrollbar{width:5px}.clay-select-list::-webkit-scrollbar-thumb{background:#C9BDF2;border-radius:999px}.clay-select-list::-webkit-scrollbar-track{background:transparent}`}</style>
       {label && !isLabelHidden && (
         <span style={{ display: "block", fontSize: 13, fontWeight: 700, color: C.muted, marginBottom: 8 }}>
           {label}
@@ -153,19 +163,23 @@ export function ClaySelect({
           id={listId}
           role="listbox"
           aria-label={ariaLabel ?? label}
+          className="clay-select-list"
           style={{
             position: "absolute",
-            top: "calc(100% + 8px)",
+            ...(drop.up ? { bottom: "calc(100% + 8px)" } : { top: "calc(100% + 8px)" }),
             left: 0,
             right: 0,
-            zIndex: 60,
+            zIndex: 90,
             margin: 0,
             padding: 8,
             listStyle: "none",
             background: C.white,
             borderRadius: 24,
-            maxHeight: 320,
+            maxHeight: drop.maxHeight,
             overflowY: "auto",
+            overscrollBehavior: "contain",
+            scrollbarWidth: "thin",
+            scrollbarColor: "#C9BDF2 transparent",
             boxShadow:
               "inset 6px 6px 12px rgba(255,255,255,0.7), inset -6px -6px 12px rgba(43,33,69,0.06), 12px 20px 32px rgba(90,70,180,0.28)",
           }}

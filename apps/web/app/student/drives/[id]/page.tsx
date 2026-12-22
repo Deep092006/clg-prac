@@ -9,10 +9,6 @@ import { ApplicationSummary, DriveSummary, packageText } from "@/lib/types";
 import { ErrorState, Loading, StatusBadge } from "@/components/astryx-ui";
 import { Celebration, CompanyTile } from "@/components/vibe";
 import { useToast } from "@/components/toast";
-import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
-import { Dialog } from "@astryxdesign/core/Dialog";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Text } from "@astryxdesign/core/Text";
 
 // clay palette
 const C = {
@@ -1109,77 +1105,151 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
 
       </div>
 
-      {/* consent modal */}
-      <Dialog
-        isOpen={showConsent}
-        onOpenChange={(open) => {
-          if (!open) setShowConsent(false);
-        }}
-        purpose="form"
-        padding={5}
-      >
-        <Heading level={2}>Share your profile?</Heading>
-        <Text type="supporting" color="secondary" display="block">
-          {drive.company.name} will see your profile snapshot and resume for
-          this drive. Your details stay frozen as they are right now, even
-          if you edit your profile later.
-        </Text>
-
-        <div className="mt-4">
-          <CheckboxInput
-            label={`I agree to share my profile with ${drive.company.name} for this drive`}
-            value={agreed}
-            onChange={(checked) => setAgreed(checked)}
-          />
-        </div>
-
-        <div className="mt-6 flex gap-2">
-          <button
-            type="button"
-            className="clay-btn"
-            onClick={() => setShowConsent(false)}
+      {/* consent modal: own clay dialog, astryx one rendered unstyled */}
+      {showConsent && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center"
+          style={{ background: "rgba(43,33,69,0.45)", padding: 20 }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Share your profile"
+          onClick={() => !busy && setShowConsent(false)}
+        >
+          <div
             style={{
-              ...clay(C.white, 999),
-              display: "inline-flex",
-              alignItems: "center",
-              minHeight: 48,
-              padding: "12px 26px",
-              border: "none",
-              fontFamily: fredoka,
-              fontWeight: 600,
-              fontSize: 16,
-              color: C.ink,
-              cursor: "pointer",
+              ...clay(C.white, 32, true),
+              width: "100%",
+              maxWidth: 460,
+              padding: 24,
+              maxHeight: "calc(100dvh - 40px)",
+              overflowY: "auto",
             }}
+            onClick={(e) => e.stopPropagation()}
           >
-            Cancel
-          </button>
-          {/* plain clay pill: the astryx primary button renders invisible in
-              this dialog (transparent bg, white label), same fix as ErrorState */}
-          <button
-            type="button"
-            onClick={apply}
-            disabled={!agreed || busy}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              minHeight: 48,
-              padding: "12px 26px",
-              borderRadius: 999,
-              border: "none",
-              background: agreed ? "#6A45E8" : "#E4DEF7",
-              color: agreed ? "#FFFFFF" : "#6B5CA5",
-              fontFamily: fredoka,
-              fontWeight: 600,
-              fontSize: 16,
-              cursor: agreed && !busy ? "pointer" : "not-allowed",
-              boxShadow: agreed ? "0 8px 18px rgba(106,69,232,0.35)" : "none",
-            }}
-          >
-            {busy ? "Applying…" : "Apply"}
-          </button>
+            <h2
+              style={{
+                fontFamily: fredoka,
+                fontWeight: 600,
+                fontSize: 24,
+                lineHeight: 1.2,
+                color: C.ink,
+                margin: 0,
+              }}
+            >
+              Share your profile?
+            </h2>
+            <p
+              style={{
+                fontSize: 15,
+                lineHeight: 1.55,
+                color: C.muted,
+                marginTop: 10,
+              }}
+            >
+              {drive.company.name} will see your profile + resume for this
+              drive. Snapshot stays frozen.
+            </p>
+
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={agreed}
+              onClick={() => setAgreed(!agreed)}
+              style={{
+                display: "flex",
+                alignItems: "flex-start",
+                gap: 12,
+                width: "100%",
+                textAlign: "left",
+                marginTop: 20,
+                padding: 16,
+                borderRadius: 20,
+                border: "none",
+                background: agreed ? C.lavenderPale : "#F7F4FF",
+                cursor: "pointer",
+              }}
+            >
+              <span
+                style={{
+                  flexShrink: 0,
+                  width: 28,
+                  height: 28,
+                  borderRadius: 9,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  background: agreed ? C.violet : C.white,
+                  boxShadow: agreed
+                    ? "0 6px 14px rgba(106,69,232,0.35)"
+                    : "inset 0 0 0 2px #C9BDF2",
+                  color: "#FFFFFF",
+                  fontSize: 16,
+                  fontWeight: 700,
+                  lineHeight: 1,
+                }}
+              >
+                {agreed ? "✓" : ""}
+              </span>
+              <span
+                style={{
+                  fontSize: 15,
+                  lineHeight: 1.45,
+                  fontWeight: 600,
+                  color: C.ink,
+                  paddingTop: 3,
+                }}
+              >
+                I agree to share with {drive.company.name}
+              </span>
+            </button>
+
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                onClick={() => setShowConsent(false)}
+                disabled={busy}
+                style={{
+                  ...clay(C.white, 999),
+                  flex: 1,
+                  minHeight: 52,
+                  padding: "12px 20px",
+                  border: "none",
+                  fontFamily: fredoka,
+                  fontWeight: 600,
+                  fontSize: 16,
+                  color: C.ink,
+                  cursor: busy ? "not-allowed" : "pointer",
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={apply}
+                disabled={!agreed || busy}
+                style={{
+                  flex: 1,
+                  minHeight: 52,
+                  padding: "12px 20px",
+                  borderRadius: 999,
+                  border: "none",
+                  background: agreed ? C.violet : "#E4DEF7",
+                  color: agreed ? "#FFFFFF" : "#6B5CA5",
+                  fontFamily: fredoka,
+                  fontWeight: 600,
+                  fontSize: 16,
+                  cursor: agreed && !busy ? "pointer" : "not-allowed",
+                  boxShadow: agreed
+                    ? "0 8px 18px rgba(106,69,232,0.35)"
+                    : "none",
+                }}
+              >
+                {busy ? "Applying…" : "Apply"}
+              </button>
+            </div>
+          </div>
         </div>
-      </Dialog>
+      )}
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { ApplicationSummary, DriveSummary, Offer } from "@/lib/types";
 import { ErrorState, Loading, StatusBadge } from "@/components/astryx-ui";
 import { Celebration, CompanyTile } from "@/components/vibe";
 import { useToast } from "@/components/toast";
+import { ClayDialog } from "@/components/clay-dialog";
 
 // clay palette
 const C = {
@@ -306,6 +307,7 @@ export default function OffersPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState("");
   const [justAccepted, setJustAccepted] = useState("");
+  const [ask, setAsk] = useState<{ offer: Offer; action: "accept" | "decline" } | null>(null);
 
   function load() {
     setLoadError(null);
@@ -324,12 +326,12 @@ export default function OffersPage() {
 
   useEffect(load, []);
 
-  async function act(offer: Offer, action: "accept" | "decline") {
-    const message =
-      action === "accept"
-        ? `Accept ${offer.drive.company}'s offer? Your other active applications will be withdrawn.`
-        : `Decline ${offer.drive.company}'s offer?`;
-    if (!confirm(message)) return;
+  function act(offer: Offer, action: "accept" | "decline") {
+    setAsk({ offer, action });
+  }
+
+  async function doAct(offer: Offer, action: "accept" | "decline") {
+    setAsk(null);
 
     setBusy(offer.id);
     try {
@@ -1253,6 +1255,22 @@ export default function OffersPage() {
         </div>
       )}
       </div>
+
+      {ask && (
+        <ClayDialog
+          title={ask.action === "accept" ? "Accept this offer?" : "Decline this offer?"}
+          cancelLabel="Not yet"
+          confirmLabel={ask.action === "accept" ? "Accept offer" : "Decline"}
+          danger={ask.action === "decline"}
+          busy={busy === ask.offer.id}
+          onCancel={() => setAsk(null)}
+          onConfirm={() => doAct(ask.offer, ask.action)}
+        >
+          {ask.action === "accept"
+            ? `Your other active applications will be withdrawn.`
+            : `This cannot be undone.`}
+        </ClayDialog>
+      )}
     </div>
   );
 }

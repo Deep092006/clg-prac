@@ -8,7 +8,7 @@ import { ErrorState, Loading } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
 import { ClaySelect } from "@/components/clay-select";
 import { Check, ChevronRight, Send, Sparkles, Target, Trophy } from "lucide-react";
-import { TextInput } from "@astryxdesign/core/TextInput";
+import { ClayInput } from "@/components/clay-input";
 
 interface Profile {
   full_name: string;
@@ -332,12 +332,6 @@ export default function ProfilePage() {
   return (
     <div className="profile-scope" style={{ color: C.ink }}>
       <style>{`
-        /* Deep lock: input text and chevrons sit 14px from the edge */
-        .profile-scope .astryx-text-input,
-        .profile-scope .astryx-selector {
-          padding-left: 14px !important;
-          padding-right: 14px !important;
-        }
         .clay-pop { animation: clayPop .6s ${SPRING} both; }
         .clay-pop-1 { animation-delay: .06s; }
         .clay-pop-2 { animation-delay: .12s; }
@@ -601,15 +595,15 @@ export default function ProfilePage() {
       <section id="profile-personal" className={`profile-section clay-pop clay-pop-1 ${openSection === "personal" ? "open" : ""}`} style={{ ...clay(C.white, 32), padding: "26px 28px", marginBottom: 20, position: "relative", zIndex: 40 }}>
         <SectionTitle blob={C.lavender}>Basic details</SectionTitle>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
-          <TextInput label="Full name" value={profile.full_name} isDisabled />
-          <TextInput label="Email" value={profile.email} isDisabled />
-          <TextInput
+          <ClayInput label="Full name" value={profile.full_name} isDisabled />
+          <ClayInput label="Email" value={profile.email} isDisabled />
+          <ClayInput
             label="Roll number"
             value={form.roll_number}
             onChange={(v) => set("roll_number", v)}
             placeholder="e.g. 21CSE045"
           />
-          <TextInput
+          <ClayInput
             label="Phone"
             type="tel"
             value={form.phone}
@@ -633,7 +627,7 @@ export default function ProfilePage() {
             onChange={(v) => set("batch_id", v)}
             options={batches.map((b) => ({ value: b.id, label: b.name }))}
           />
-          <TextInput
+          <ClayInput
             label="Section"
             value={form.section}
             onChange={(v) => set("section", v)}
@@ -650,7 +644,7 @@ export default function ProfilePage() {
               { value: "OTHER", label: "Other" },
             ]}
           />
-          <TextInput
+          <ClayInput
             label="Current semester"
             inputMode="numeric"
             value={form.current_semester}
@@ -665,42 +659,42 @@ export default function ProfilePage() {
           Academics
         </SectionTitle>
         <div className="mt-5 grid gap-4 md:grid-cols-3">
-          <TextInput
+          <ClayInput
             label="CGPA"
             inputMode="decimal"
             value={form.cgpa}
             onChange={(v) => set("cgpa", v)}
             placeholder="8.40"
           />
-          <TextInput
+          <ClayInput
             label="Active backlogs"
             inputMode="numeric"
             value={form.active_backlogs}
             onChange={(v) => set("active_backlogs", v)}
             placeholder="0"
           />
-          <TextInput
+          <ClayInput
             label="Gap years"
             inputMode="numeric"
             value={form.gap_years}
             onChange={(v) => set("gap_years", v)}
             placeholder="0"
           />
-          <TextInput
+          <ClayInput
             label="10th percent"
             inputMode="decimal"
             value={form.tenth_percent}
             onChange={(v) => set("tenth_percent", v)}
             placeholder="90"
           />
-          <TextInput
+          <ClayInput
             label="12th percent"
             inputMode="decimal"
             value={form.twelfth_percent}
             onChange={(v) => set("twelfth_percent", v)}
             placeholder="85"
           />
-          <TextInput
+          <ClayInput
             label="Diploma percent (lateral entry)"
             inputMode="decimal"
             value={form.diploma_percent}
@@ -748,21 +742,21 @@ export default function ProfilePage() {
       <section id="profile-links" className={`profile-section clay-pop clay-pop-3 ${openSection === "links" ? "open" : ""}`} style={{ ...clay(C.skyTint, 32), padding: "26px 28px" }}>
         <SectionTitle blob={C.skyTint}>Links</SectionTitle>
         <div className="mt-5 grid gap-4 md:grid-cols-3">
-          <TextInput
+          <ClayInput
             label="GitHub"
             type="url"
             value={form.github_url}
             onChange={(v) => set("github_url", v)}
             placeholder="https://github.com/you"
           />
-          <TextInput
+          <ClayInput
             label="LinkedIn"
             type="url"
             value={form.linkedin_url}
             onChange={(v) => set("linkedin_url", v)}
             placeholder="https://linkedin.com/in/you"
           />
-          <TextInput
+          <ClayInput
             label="Portfolio"
             type="url"
             value={form.portfolio_url}

@@ -8,6 +8,7 @@ import { ApplicationSummary } from "@/lib/types";
 import { ErrorState, Loading } from "@/components/astryx-ui";
 import { CompanyTile } from "@/components/vibe";
 import { useToast } from "@/components/toast";
+import { ClayDialog } from "@/components/clay-dialog";
 
 // clay palette
 const C = {
@@ -324,6 +325,7 @@ export default function ApplicationDetail({ params }: { params: Promise<{ id: st
   const [notFound, setNotFound] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [withdrawAsk, setWithdrawAsk] = useState<string | null>(null);
   const [prep, setPrep] = useState<PrepRow[]>([]);
   const [counts, setCounts] = useState<{ total: number; inRounds: number; offers: number } | null>(null);
 
@@ -369,8 +371,12 @@ export default function ApplicationDetail({ params }: { params: Promise<{ id: st
       .catch(() => setPrep([]));
   }, [app]);
 
-  async function withdraw(message = "Withdraw this application? The company will lose access to your profile.") {
-    if (!confirm(message)) return;
+  function withdraw(message = "The company will lose access to your profile.") {
+    setWithdrawAsk(message);
+  }
+
+  async function doWithdraw() {
+    setWithdrawAsk(null);
     setBusy(true);
     try {
       await post(`/student/applications/${id}/withdraw`);
@@ -542,7 +548,7 @@ export default function ApplicationDetail({ params }: { params: Promise<{ id: st
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => withdraw("Can't make it? Withdrawing tells the placement cell and removes the company's access to your profile.")}
+                  onClick={() => withdraw("Placement cell will be told. Company access ends.")}
                   style={{ minWidth: 220, minHeight: 48, marginTop: 12, padding: "12px 0", border: "none", background: "transparent", color: C.violetDeep, fontSize: 14, fontWeight: 600, textAlign: "left", cursor: busy ? "wait" : "pointer" }}
                 >
                   {busy ? "Withdrawing…" : "Can't make it?"}
@@ -743,7 +749,7 @@ export default function ApplicationDetail({ params }: { params: Promise<{ id: st
                     width={252}
                     disabled={busy}
                     onClick={() =>
-                      withdraw("Can't make it? Withdrawing tells the placement cell and removes the company's access to your profile.")
+                      withdraw("Placement cell will be told. Company access ends.")
                     }
                   >
                     {busy ? "Withdrawing…" : "Can't make it? Tell the cell"}
@@ -899,6 +905,20 @@ export default function ApplicationDetail({ params }: { params: Promise<{ id: st
         </p>
       )}
       </div>
+
+      {withdrawAsk && (
+        <ClayDialog
+          title="Withdraw application?"
+          cancelLabel="Keep it"
+          confirmLabel="Withdraw"
+          danger
+          busy={busy}
+          onCancel={() => setWithdrawAsk(null)}
+          onConfirm={doWithdraw}
+        >
+          {withdrawAsk}
+        </ClayDialog>
+      )}
     </div>
   );
 }

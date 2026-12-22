@@ -237,6 +237,7 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 [role="combobox"]:focus-visible {
-  outline: 2px solid var(--color-accent, #6a45e8);
-  outline-offset: 2px;
+  /* rounded ring that follows the field radius — never a square outline */
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(106, 69, 232, 0.25);
 }
