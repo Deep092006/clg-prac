@@ -15,9 +15,40 @@ let accessToken: string | null = null;
 
 export function setAccessToken(token: string | null) {
   accessToken = token;
+  if (!token) clearGetCache();
+}
+
+// stale-while-revalidate for read-heavy student screens: repeat visits
+// paint instantly from cache, fresh data loads behind and updates it.
+// sessionStorage only, cleared on logout and after any mutation.
+const CACHEABLE = ["/student/home", "/student/drives", "/student/prepare/resources", "/student/applications", "/student/offers", "/student/notifications"];
+const CACHE_TTL = 60_000;
+const memCache = new Map<string, { at: number; data: unknown }>();
+
+function cacheKey(url: string) { return `pp-cache:${url}`; }
+function readCache(url: string) {
+  const hit = memCache.get(url);
+  if (hit) return hit;
+  try {
+    const raw = sessionStorage.getItem(cacheKey(url));
+    if (raw) { const parsed = JSON.parse(raw); memCache.set(url, parsed); return parsed; }
+  } catch {}
+  return null;
+}
+function writeCache(url: string, data: unknown) {
+  const entry = { at: Date.now(), data };
+  memCache.set(url, entry);
+  try { sessionStorage.setItem(cacheKey(url), JSON.stringify(entry)); } catch {}
+}
+export function clearGetCache() {
+  memCache.clear();
+  try {
+    Object.keys(sessionStorage).filter((k) => k.startsWith("pp-cache:")).forEach((k) => sessionStorage.removeItem(k));
+  } catch {}
 }
 
 api.interceptors.request.use((config) => {
+  if (config.method && config.method !== "get") clearGetCache();
   if (accessToken) {
     config.headers.Authorization = `Bearer ${accessToken}`;
   }
@@ -121,7 +152,17 @@ export function apiError(err: unknown): string {
 
 // unwrap { data } responses
 export async function get<T>(url: string): Promise<T> {
+  const cacheable = CACHEABLE.some((c) => url === c);
+  if (cacheable && typeof window !== "undefined") {
+    const hit = readCache(url);
+    if (hit && Date.now() - hit.at < CACHE_TTL) {
+      // serve stale instantly, refresh behind for the next visit
+      api.get(url).then((res) => writeCache(url, res.data.data)).catch(() => {});
+      return hit.data as T;
+    }
+  }
   const res = await api.get(url);
+  if (cacheable) writeCache(url, res.data.data);
   return res.data.data as T;
 }
 

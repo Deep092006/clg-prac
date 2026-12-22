@@ -8,6 +8,7 @@ import {
   timestamp,
   uniqueIndex,
   check,
+  index,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
@@ -46,6 +47,10 @@ export const prepResources = pgTable(
   },
   (t) => [
     uniqueIndex("prep_resources_college_title_unique").on(t.collegeId, t.title),
+    // library list: active resources by category in display order
+    index("prep_resources_college_active_category_idx").on(t.collegeId, t.isActive, t.category, t.sortOrder),
+    index("prep_resources_skill_idx").on(t.skillId),
+    index("prep_resources_company_idx").on(t.companyId),
     check(
       "prep_resources_category_check",
       sql`${t.category} in ('DSA','APTITUDE','CORE_CS','SQL','WEB','SYSTEM_DESIGN','HR','COMPANY')`,

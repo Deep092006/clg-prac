@@ -89,13 +89,10 @@ function PuffyChip({ bg, color, children }: { bg: string; color: string; childre
 
 // days-left chip colours follow the urgency rule
 function daysChip(d: DriveSummary) {
-  const hours = hoursLeft(d.time_left);
-  const urgent = hours !== null && hours < 48;
-  const soon = hours !== null && hours <= 24 * 7;
   return (
     <span
       style={{
-        ...claySmall(urgent ? C.peach : soon ? C.butter : C.skyTint),
+        ...claySmall(C.skyTint),
         display: "inline-flex",
         alignItems: "center",
         minHeight: 40,
@@ -103,7 +100,7 @@ function daysChip(d: DriveSummary) {
         fontFamily: mono,
         fontSize: 12.5,
         fontWeight: 700,
-        color: urgent ? "#7A2E14" : soon ? "#6B4E00" : "#1D4E79",
+        color: "#1D4E79",
         whiteSpace: "nowrap",
       }}
     >
@@ -113,7 +110,7 @@ function daysChip(d: DriveSummary) {
 }
 
 // one drive card, whole card tappable; check-profile stays its own tap
-function MobileDriveCard({ d, closingSoon = false }: { d: DriveSummary; closingSoon?: boolean }) {
+function MobileDriveCard({ d }: { d: DriveSummary }) {
   const failed = d.reasons.find((r) => !r.passed);
   const skillsLine = [
     "Skills & location",
@@ -128,7 +125,7 @@ function MobileDriveCard({ d, closingSoon = false }: { d: DriveSummary; closingS
   return (
     <div
       className="relative"
-      style={{ ...clay(closingSoon ? C.peachTint : C.white, 32), padding: 16 }}
+      style={{ ...clay(C.white, 32), padding: 16 }}
     >
       <Link
         href={`/student/drives/${d.id}`}
@@ -136,19 +133,6 @@ function MobileDriveCard({ d, closingSoon = false }: { d: DriveSummary; closingS
         className="absolute inset-0"
         style={{ borderRadius: 32 }}
       />
-      {closingSoon && (
-        <p
-          style={{
-            fontSize: 11,
-            fontWeight: 800,
-            letterSpacing: "0.08em",
-            color: "#9A3F0E",
-            marginBottom: 10,
-          }}
-        >
-          CLOSING SOON
-        </p>
-      )}
 
       <div className="flex items-start" style={{ gap: 12 }}>
         <CompanyTile name={d.company.name} size={52} />
@@ -311,7 +295,6 @@ function DrivesClayMobile(p: DrivesViewProps) {
   const sorted = [...byMode].sort(
     (a, b) => (hoursLeft(a.time_left) ?? 1e9) - (hoursLeft(b.time_left) ?? 1e9),
   );
-  const closingIds = new Set(groups.closingSoon.map((d) => d.id));
   const firstEligible = sorted.find((d) => d.eligible);
 
   return (
@@ -473,7 +456,7 @@ function DrivesClayMobile(p: DrivesViewProps) {
       ) : (
         <div className="clay-pop clay-pop-2" style={{ display: "grid", gap: 16, marginTop: 14 }}>
           {sorted.map((d) => (
-            <MobileDriveCard key={d.id} d={d} closingSoon={closingIds.has(d.id)} />
+            <MobileDriveCard key={d.id} d={d} />
           ))}
         </div>
       )}
@@ -584,20 +567,15 @@ function DrivesClayMobile(p: DrivesViewProps) {
 export function DrivesClay(p: DrivesViewProps) {
   const { groups, visibleCount, eligibleCount, filter, setFilter, search, setSearch } = p;
 
-  function driveCard(d: DriveSummary, closingSoon = false) {
-    const hours = hoursLeft(d.time_left);
-    const urgent = hours !== null && hours < 48;
-    const closed = isClosed(d);
+  function driveCard(d: DriveSummary) {
+      const closed = isClosed(d);
 
     return (
       <Link key={d.id} href={`/student/drives/${d.id}`} className="clay-row block" style={{ textDecoration: "none", color: C.ink }}>
         <div
           style={{
-            ...clay(closingSoon ? C.peachTint : C.white, 32),
+            ...clay(C.white, 32),
             padding: "24px 26px",
-            ...(closingSoon
-              ? { boxShadow: "inset 6px 6px 12px rgba(255,255,255,0.7), inset -6px -6px 12px rgba(43,33,69,0.08), 12px 16px 28px rgba(255,150,110,0.35)" }
-              : {}),
           }}
         >
           <div className="flex items-start gap-4">
@@ -642,16 +620,16 @@ export function DrivesClay(p: DrivesViewProps) {
             {!closed && (
               <span
                 style={{
-                  ...claySmall(urgent ? C.peach : hours !== null && hours <= 24 * 7 ? C.butter : C.skyTint),
+                  ...claySmall(C.skyTint),
                   fontFamily: mono,
                   fontSize: 12.5,
                   fontWeight: 700,
-                  color: urgent ? "#7A2E14" : hours !== null && hours <= 24 * 7 ? "#6B4E00" : "#1D4E79",
+                  color: "#1D4E79",
                   padding: "8px 14px",
                   whiteSpace: "nowrap",
                 }}
               >
-                {urgent ? `${d.time_left} — don't wait` : d.time_left}
+                {d.time_left}
               </span>
             )}
           </div>
@@ -693,7 +671,7 @@ export function DrivesClay(p: DrivesViewProps) {
         <h1 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 34, lineHeight: 1.15 }}>Company drives</h1>
         <p style={{ fontSize: 15, color: C.muted, marginTop: 6, maxWidth: 560, lineHeight: 1.55 }}>
           {eligibleCount > 0
-            ? `${eligibleCount} drive${eligibleCount > 1 ? "s" : ""} match your profile right now. Start with the ones closing soonest.`
+            ? `${eligibleCount} drive${eligibleCount > 1 ? "s" : ""} match your profile right now. Sorted by deadline.`
             : "Companies hiring from your college. Complete your profile to unlock matches."}
         </p>
       </div>
@@ -777,25 +755,11 @@ export function DrivesClay(p: DrivesViewProps) {
         </div>
       ) : (
         <div className="space-y-8">
-          {groups.closingSoon.length > 0 && (
-            <section className="clay-pop clay-pop-2" style={{ ...clay(C.peachTint, 36), padding: "26px 28px" }}>
-              <div className="flex flex-wrap items-baseline gap-3">
-                <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 24 }}>Closing soon</h2>
-                <p style={{ fontSize: 14, color: "#9A3F0E", fontWeight: 600 }}>
-                  These won&apos;t wait. Apply today, polish tomorrow.
-                </p>
-              </div>
-              <div className="grid gap-5 lg:grid-cols-2" style={{ marginTop: 18 }}>
-                {groups.closingSoon.map((d) => driveCard(d, true))}
-              </div>
-            </section>
-          )}
-
-          {groups.open.length > 0 && (
+          {groups.closingSoon.length + groups.open.length > 0 && (
             <section className="clay-pop clay-pop-3">
               <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 24 }}>Open for you</h2>
               <div className="grid gap-5 lg:grid-cols-2" style={{ marginTop: 18 }}>
-                {groups.open.map((d) => driveCard(d))}
+                {[...groups.closingSoon, ...groups.open].map((d) => driveCard(d))}
               </div>
             </section>
           )}

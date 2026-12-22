@@ -10,6 +10,7 @@ import {
   jsonb,
   check,
   uniqueIndex,
+  index,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
@@ -87,6 +88,10 @@ export const applications = pgTable(
   },
   (t) => [
     uniqueIndex("applications_drive_student_unique").on(t.driveId, t.studentId),
+    // my applications + home counts, newest first
+    index("applications_student_applied_idx").on(t.studentId, t.appliedAt),
+    // drive applicants by stage for dept/company
+    index("applications_drive_status_idx").on(t.driveId, t.status),
     check(
       "applications_status_check",
       sql`${t.status} in ('APPLIED','SHORTLISTED','REJECTED','IN_ROUNDS','OFFERED','ACCEPTED','DECLINED','WITHDRAWN')`,
@@ -109,7 +114,9 @@ export const applicationEvents = pgTable("application_events", {
 });
 
 // in-app notifications
-export const notifications = pgTable("notifications", {
+export const notifications = pgTable(
+  "notifications",
+  {
   id: uuid("id").primaryKey().$defaultFn(() => uuidv7()),
   userId: uuid("user_id")
     .notNull()
@@ -118,7 +125,12 @@ export const notifications = pgTable("notifications", {
   title: varchar("title", { length: 200 }).notNull(),
   body: varchar("body", { length: 500 }),
   isRead: boolean("is_read").notNull().default(false),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .defaultNow()
-    .notNull(),
-});
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    // bell list + unread count
+    index("notifications_user_read_created_idx").on(t.userId, t.isRead, t.createdAt),
+  ],
+);

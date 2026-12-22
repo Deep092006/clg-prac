@@ -11,6 +11,7 @@ import {
   timestamp,
   check,
   primaryKey,
+  index,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
@@ -60,6 +61,9 @@ export const drives = pgTable(
       .notNull(),
   },
   (t) => [
+    // student/dept drive lists: one college, published, by deadline
+    index("drives_college_status_deadline_idx").on(t.collegeId, t.status, t.applyDeadline),
+    index("drives_company_status_idx").on(t.companyId, t.status),
     check(
       "drives_work_mode_check",
       sql`${t.workMode} in ('ONSITE','REMOTE','HYBRID')`,

@@ -10,6 +10,7 @@ import {
   jsonb,
   check,
   uniqueIndex,
+  index,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { uuidv7 } from "uuidv7";
@@ -100,6 +101,8 @@ export const offers = pgTable(
       .notNull(),
   },
   (t) => [
+    // my offers, newest first
+    index("offers_student_created_idx").on(t.studentId, t.createdAt),
     check(
       "offers_status_check",
       sql`${t.status} in ('ISSUED','ACCEPTED','DECLINED','REVOKED','EXPIRED')`,

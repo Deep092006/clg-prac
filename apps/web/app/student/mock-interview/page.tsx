@@ -9,6 +9,7 @@ import { api, get, apiError, isNotFound } from "@/lib/api";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/draft";
 import { ErrorState, Loading } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
+import { ClaySelect } from "@/components/clay-select";
 import { ApplicationSummary, DriveSummary } from "@/lib/types";
 
 interface Interview {
@@ -587,7 +588,7 @@ export default function MockInterviewPage() {
       <p className="mock-m-only mock-see-more">See more</p>
 
       {/* setup strip: always visible, locks while an interview runs */}
-      <section className="clay-pop mock-setup" style={{ ...clay(C.white, 32), padding: "24px 32px" }}>
+      <section className="clay-pop mock-setup" style={{ ...clay(C.white, 32), padding: "24px 32px", position: "relative", zIndex: 40 }}>
         <div className="flex flex-wrap items-center" style={{ gap: "12px 16px" }}>
           <div style={{ minWidth: 200 }}>
             <ClayHeading size={17}>Set up your mock</ClayHeading>
@@ -598,30 +599,17 @@ export default function MockInterviewPage() {
             ) : (
               <div className="flex items-center" style={{ gap: 8, marginTop: 6 }}>
                 <span style={{ fontSize: 13.5, color: C.muted }}>Target:</span>
-                <select
-                  className="mock-select"
-                  aria-label="Target drive"
+                <ClaySelect
+                  pill
+                  width={280}
+                  ariaLabel="Target drive"
                   value={driveId}
-                  onChange={(e) => setDriveId(e.target.value)}
-                  style={{
-                    ...claySmall(C.lavenderPale),
-                    height: 38,
-                    maxWidth: 260,
-                    padding: "0 12px",
-                    border: "none",
-                    fontSize: 13.5,
-                    fontWeight: 600,
-                    color: C.ink,
-                    cursor: "pointer",
-                  }}
-                >
-                  <option value="">General interview</option>
-                  {drives.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.company.name} — {d.role_title}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setDriveId}
+                  options={[
+                    { value: "", label: "General interview" },
+                    ...drives.map((d) => ({ value: d.id, label: `${d.company.name} — ${d.role_title}` })),
+                  ]}
+                />
               </div>
             )}
           </div>

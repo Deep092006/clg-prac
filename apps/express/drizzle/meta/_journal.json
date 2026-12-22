@@ -134,6 +134,13 @@
       "when": 1797856039833,
       "tag": "0018_offer_paperwork_deadline",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797930789710,
+      "tag": "0019_hot_path_indexes",
+      "breakpoints": true
     }
   ]
 }

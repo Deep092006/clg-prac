@@ -7,6 +7,7 @@ import NextLink from "next/link";
 import { api, get, apiError } from "@/lib/api";
 import { ErrorState, Loading } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
+import { ClaySelect } from "@/components/clay-select";
 import { DriveSummary } from "@/lib/types";
 
 interface Report {
@@ -595,7 +596,7 @@ export default function AtsCheckerPage() {
       {/* check bar: pick a role, run the check, or jump to the builder */}
       <section
         className={`clay-pop clay-pop-1 ats-checkbar${selected ? " has-report" : ""}`}
-        style={{ ...clay(C.white, 32), padding: "20px 32px 24px", marginBottom: 24 }}
+        style={{ ...clay(C.white, 32), padding: "20px 32px 24px", marginBottom: 24, position: "relative", zIndex: 40 }}
       >
         <label
           className="ats-check-label"
@@ -611,52 +612,17 @@ export default function AtsCheckerPage() {
         </label>
 
         <div className="ats-check-actions flex flex-wrap items-center gap-4">
-          {/* clay pill select with our own chevron */}
-          <div className="ats-select-wrap" style={{ position: "relative", width: 420, maxWidth: "100%" }}>
-            <select
-              id="ats-role"
-              className="ats-select"
+          <div className="ats-select-wrap" style={{ width: 420, maxWidth: "100%" }}>
+            <ClaySelect
+              pill
+              ariaLabel="Role to check against"
               value={driveId}
-              onChange={(e) => setDriveId(e.target.value)}
-              style={{
-                width: "100%",
-                height: 46,
-                borderRadius: 999,
-                background: C.white,
-                border: "1.5px solid #7E6CC4",
-                boxShadow:
-                  "inset 3px 3px 6px rgba(255,255,255,0.7), inset -3px -3px 6px rgba(43,33,69,0.08), 4px 6px 10px rgba(90,70,180,0.16)",
-                padding: "0 44px 0 20px",
-                fontFamily: fredoka,
-                fontWeight: 600,
-                fontSize: 15,
-                color: C.ink,
-                appearance: "none",
-                WebkitAppearance: "none",
-                cursor: "pointer",
-              }}
-            >
-              <option value="">General fresher role</option>
-              {drives.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.company.name} — {d.role_title}
-                </option>
-              ))}
-            </select>
-            <span
-              aria-hidden
-              style={{
-                position: "absolute",
-                right: 18,
-                top: "50%",
-                transform: "translateY(-50%)",
-                color: C.violetDeep,
-                fontSize: 18,
-                pointerEvents: "none",
-              }}
-            >
-              ⌄
-            </span>
+              onChange={setDriveId}
+              options={[
+                { value: "", label: "General fresher role" },
+                ...drives.map((d) => ({ value: d.id, label: `${d.company.name} — ${d.role_title}` })),
+              ]}
+            />
           </div>
 
           <span className="ats-run-wrap">

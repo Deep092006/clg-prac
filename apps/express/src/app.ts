@@ -25,6 +25,15 @@ import { errorHandler } from "./middleware/error.js";
 const app = express();
 
 app.use(express.json());
+
+// read-heavy student GETs: private short cache, browser revalidates behind
+app.use((req, res, next) => {
+  const cacheable = ["/api/v1/student/home", "/api/v1/student/drives", "/api/v1/student/prepare/resources"];
+  if (req.method === "GET" && cacheable.includes(req.path)) {
+    res.set("Cache-Control", "private, max-age=30, stale-while-revalidate=60");
+  }
+  next();
+});
 app.use(cookieParser());
 
 // frontend runs on another origin, cookies need credentials allowed

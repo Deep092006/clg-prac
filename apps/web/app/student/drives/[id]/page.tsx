@@ -22,6 +22,7 @@ const C = {
   violetDeep: "#5F3FE0",
   lavender: "#EAE4FF",
   lavenderPale: "#F1EDFF",
+  skyTint: "#EAF5FF",
   mint: "#9BE8C8",
   mintTint: "#E4FAF0",
   mintText: "#14532D",
@@ -281,9 +282,7 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
 
   if (!drive) return <Loading />;
 
-  const hours = hoursLeft(drive.time_left);
   const closed = drive.status === "CLOSED" || drive.time_left === "Deadline passed";
-  const urgent = hours !== null && hours < 48;
   const firstFailedReason = drive.reasons.find((r) => !r.passed)?.message;
   const closedLabel =
     drive.status !== "PUBLISHED" ? "This drive is closed" : drive.time_left === "Deadline passed" ? "Deadline passed" : null;
@@ -380,7 +379,7 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
                 {drive.status === "CLOSED" ? "Closed" : "Deadline passed"}
               </PuffyChip>
             ) : (
-              <PuffyChip bg={urgent ? C.peachTint : C.butter} color={urgent ? C.peachText : C.butterText}>
+              <PuffyChip bg={C.skyTint} color="#1D4E79">
                 {drive.time_left}
               </PuffyChip>
             )}
@@ -783,8 +782,8 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
                   {drive.status === "CLOSED" ? "Closed" : "Deadline passed"}
                 </PuffyChip>
               ) : (
-                <PuffyChip bg={urgent ? C.peachTint : C.butter} color={urgent ? C.peachText : C.butterText}>
-                  {urgent ? `${drive.time_left} — apply today` : drive.time_left}
+                <PuffyChip bg={C.skyTint} color="#1D4E79">
+                  {drive.time_left}
                 </PuffyChip>
               )}
               {drive.package_min_lpa !== null && (
@@ -1078,9 +1077,7 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
               <p style={{ fontSize: 13.5, color: C.muted, marginTop: 3 }}>
                 {applied
                   ? "You're in. Track rounds and results from My applications."
-                  : urgent
-                    ? `${drive.time_left} — this is the last stretch.`
-                    : "Next step: confirm sharing your profile snapshot — nothing is sent before that."}
+                  : "Next step: confirm sharing your profile snapshot — nothing is sent before that."}
               </p>
             </div>
 

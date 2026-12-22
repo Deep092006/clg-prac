@@ -13,7 +13,7 @@ import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { DateInput } from "@astryxdesign/core/DateInput";
 import { Link } from "@astryxdesign/core/Link";
 import { NumberInput } from "@astryxdesign/core/NumberInput";
-import { Selector } from "@astryxdesign/core/Selector";
+import { ClaySelect } from "@/components/clay-select";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 
@@ -304,21 +304,21 @@ export default function StudyPlanPage() {
       </header>
 
       {/* generate form on a white clay panel */}
-      <section className="clay-pop clay-pop-1 pp-generate" style={{ ...clay(C.white, 32), padding: "26px 28px", marginBottom: 24 }}>
+      <section className="clay-pop clay-pop-1 pp-generate" style={{ ...clay(C.white, 32), padding: "26px 28px", marginBottom: 24, position: "relative", zIndex: 40 }}>
         <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 21 }}>
           {view ? "Naya plan banao (purana archive ho jayega)" : "Apna plan banao"}
         </h2>
 
         <div className="pp-generate-form mt-4 flex flex-wrap items-end gap-3">
-          <Selector
+          <ClaySelect
             label="Target"
             placeholder="General placement prep"
             value={driveId || undefined}
-            onChange={(v) => setDriveId(v ?? "")}
-            options={drives.map((d) => ({
+            onChange={setDriveId}
+            options={[{ value: "", label: "General placement prep" }, ...drives.map((d) => ({
               value: d.id,
               label: `${d.company.name} — ${d.role_title}`,
-            }))}
+            }))]}
           />
 
           <NumberInput

@@ -5,6 +5,7 @@ import { AuthProvider } from "@/lib/auth";
 import { ToastProvider } from "@/components/toast";
 import { AstryxProvider } from "@/components/astryx-provider";
 import { StyleProvider } from "@/components/style-context";
+import { ScrollToTop } from "@/components/scroll-to-top";
 
 const inter = Inter({ subsets: ["latin"] });
 const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces" });
@@ -38,7 +39,7 @@ export default function RootLayout({
         <StyleProvider>
           <AstryxProvider>
             <AuthProvider>
-              <ToastProvider>{children}</ToastProvider>
+              <ToastProvider><ScrollToTop />{children}</ToastProvider>
             </AuthProvider>
           </AstryxProvider>
         </StyleProvider>

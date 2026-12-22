@@ -6,7 +6,7 @@ import { get, patch, put, apiError } from "@/lib/api";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/draft";
 import { ErrorState, Loading } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
-import { Selector } from "@astryxdesign/core/Selector";
+import { ClaySelect } from "@/components/clay-select";
 import { Check, ChevronRight, Send, Sparkles, Target, Trophy } from "lucide-react";
 import { TextInput } from "@astryxdesign/core/TextInput";
 
@@ -598,7 +598,7 @@ export default function ProfilePage() {
       )}
 
       {/* basic details on a white clay panel */}
-      <section id="profile-personal" className={`profile-section clay-pop clay-pop-1 ${openSection === "personal" ? "open" : ""}`} style={{ ...clay(C.white, 32), padding: "26px 28px", marginBottom: 20 }}>
+      <section id="profile-personal" className={`profile-section clay-pop clay-pop-1 ${openSection === "personal" ? "open" : ""}`} style={{ ...clay(C.white, 32), padding: "26px 28px", marginBottom: 20, position: "relative", zIndex: 40 }}>
         <SectionTitle blob={C.lavender}>Basic details</SectionTitle>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           <TextInput label="Full name" value={profile.full_name} isDisabled />
@@ -616,21 +616,21 @@ export default function ProfilePage() {
             onChange={(v) => set("phone", v)}
             placeholder="9876543210"
           />
-          <Selector
+          <ClaySelect
             label="Department"
             placeholder="Select department"
             value={form.department_id || undefined}
-            onChange={(v) => set("department_id", v ?? "")}
+            onChange={(v) => set("department_id", v)}
             options={departments.map((d) => ({
               value: d.id,
               label: `${d.code} — ${d.name}`,
             }))}
           />
-          <Selector
+          <ClaySelect
             label="Batch"
             placeholder="Select batch"
             value={form.batch_id || undefined}
-            onChange={(v) => set("batch_id", v ?? "")}
+            onChange={(v) => set("batch_id", v)}
             options={batches.map((b) => ({ value: b.id, label: b.name }))}
           />
           <TextInput
@@ -639,11 +639,11 @@ export default function ProfilePage() {
             onChange={(v) => set("section", v)}
             placeholder="A"
           />
-          <Selector
+          <ClaySelect
             label="Gender"
             placeholder="Select"
             value={form.gender || undefined}
-            onChange={(v) => set("gender", v ?? "")}
+            onChange={(v) => set("gender", v)}
             options={[
               { value: "MALE", label: "Male" },
               { value: "FEMALE", label: "Female" },
