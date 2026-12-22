@@ -307,6 +307,61 @@ export async function seed() {
     }
   }
 
+  // demo company user, linked to TechNova, so every role has one demo login
+  const techNovaRows = await db
+    .select()
+    .from(companies)
+    .where(and(eq(companies.collegeId, college.id), eq(companies.name, "TechNova")));
+
+  let companyUserRows = await db
+    .select()
+    .from(users)
+    .where(eq(users.email, "hr@technova.demo"));
+
+  if (companyUserRows.length === 0 && techNovaRows.length > 0) {
+    companyUserRows = await db
+      .insert(users)
+      .values({
+        collegeId: college.id,
+        companyId: techNovaRows[0].id,
+        email: "hr@technova.demo",
+        passwordHash: await bcrypt.hash("Company@1234", 10),
+        fullName: "TechNova HR",
+        role: "COMPANY",
+        status: "ACTIVE",
+        emailVerifiedAt: new Date(),
+      })
+      .returning();
+  }
+
+  // company user also needs consent rows to pass the terms gate
+  if (companyUserRows.length > 0) {
+    const companyConsents = await db
+      .select()
+      .from(consents)
+      .where(eq(consents.userId, companyUserRows[0].id));
+
+    if (companyConsents.length === 0) {
+      const texts = await db
+        .select()
+        .from(consentTexts)
+        .where(eq(consentTexts.collegeId, college.id));
+
+      for (const text of texts) {
+        if (text.type === "DRIVE_SHARE") {
+          continue;
+        }
+        await db.insert(consents).values({
+          collegeId: college.id,
+          userId: companyUserRows[0].id,
+          consentTextId: text.id,
+          type: text.type,
+          status: "GIVEN",
+        });
+      }
+    }
+  }
+
   console.log("Seed done: college, users, consent texts, masters, demo student, companies");
 }
 

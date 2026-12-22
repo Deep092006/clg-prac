@@ -63,7 +63,7 @@ export default function CompaniesPage() {
     if (!inviteEmail || !inviteCompany) return toast("Pick a company and enter an email", "error");
     setBusy(true);
     try {
-      await post("/auth/invite", {
+      await post("/auth/invitations", {
         email: inviteEmail,
         role: "COMPANY",
         company_id: inviteCompany,

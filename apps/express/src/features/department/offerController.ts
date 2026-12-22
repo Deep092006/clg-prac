@@ -1,4 +1,4 @@
-// offers: department issues, student accepts or declines
+// offers: dept/company/admin issue for a drive, student accepts or declines
 import { Response } from "express";
 import { eq, and, ne, desc } from "drizzle-orm";
 import db from "../../db/index.js";
@@ -14,6 +14,7 @@ import { audit } from "../../lib/audit.js";
 import { notify } from "../../lib/notify.js";
 import { addEvent } from "../../lib/applicationFlow.js";
 import { formatIst, timeLeft } from "../../lib/time.js";
+import { assertOwnDrive, assertCanSeeApplication } from "../../lib/scope.js";
 
 // is this string shaped like a uuid? bad shape means not found
 function looksLikeUuid(value: string) {
@@ -79,6 +80,8 @@ export async function issueOffer(req: AuthRequest, res: Response) {
     throw new AppError(404, "DRIVE_NOT_FOUND", "Drive not found");
   }
 
+  assertOwnDrive(req, driveRows[0]);
+
   const appRows = await db
     .select()
     .from(applications)
@@ -94,6 +97,7 @@ export async function issueOffer(req: AuthRequest, res: Response) {
   }
 
   const app = appRows[0];
+  await assertCanSeeApplication(req, app);
 
   if (app.status !== "SHORTLISTED" && app.status !== "IN_ROUNDS") {
     throw new AppError(
@@ -140,7 +144,7 @@ export async function issueOffer(req: AuthRequest, res: Response) {
   res.status(201).json({ data: await buildOffer(offerRows[0]) });
 }
 
-// offer of my college or 404 (department side)
+// offer in scope or 404 (company: own drive offers only)
 async function deptOffer(req: AuthRequest, offerId: string) {
 
   if (!looksLikeUuid(offerId)) {
@@ -156,6 +160,13 @@ async function deptOffer(req: AuthRequest, offerId: string) {
     );
 
   if (rows.length === 0) {
+    throw new AppError(404, "OFFER_NOT_FOUND", "Offer not found");
+  }
+
+  if (
+    req.user!.role === "COMPANY" &&
+    rows[0].drives.companyId !== req.user!.company_id
+  ) {
     throw new AppError(404, "OFFER_NOT_FOUND", "Offer not found");
   }
 

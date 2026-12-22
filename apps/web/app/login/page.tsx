@@ -27,11 +27,26 @@ function LoginForm() {
     formState: { errors, isSubmitting },
   } = useForm<SigninInput>({ resolver: zodResolver(signinSchema) });
 
+  const [demoBusy, setDemoBusy] = useState("");
+
   // demo rows fill the form on tap, so trying a scenario is one click
   function fillDemo(email: string, password: string) {
     setValue("email", email, { shouldValidate: true });
     setValue("password", password, { shouldValidate: true });
     setError("");
+  }
+
+  // one tap demo login, one account per role
+  async function demoLogin(role: string, email: string, password: string) {
+    fillDemo(email, password);
+    setDemoBusy(role);
+    try {
+      const user = await login(email, password);
+      router.push(roleHome(user.role));
+    } catch (err) {
+      setError(apiError(err));
+      setDemoBusy("");
+    }
   }
 
   async function onSubmit(data: SigninInput) {
@@ -151,6 +166,54 @@ function LoginForm() {
             color: "#2B2145",
           }}
         >
+          Try a demo account
+        </p>
+        <div
+          style={{
+            marginTop: 10,
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: 8,
+          }}
+        >
+          {[
+            ["Student", "student@demo.edu", "Student@1234"],
+            ["Department", "dept@demo.edu", "Dept@1234"],
+            ["Company", "hr@technova.demo", "Company@1234"],
+            ["Admin", "admin@placepath.local", "Admin@1234"],
+          ].map(([role, email, password]) => (
+            <button
+              key={role}
+              type="button"
+              disabled={demoBusy !== ""}
+              onClick={() => demoLogin(role, email, password)}
+              style={{
+                minHeight: 44,
+                padding: "8px 12px",
+                borderRadius: 999,
+                background: "#FFFFFF",
+                border: "none",
+                cursor: demoBusy ? "wait" : "pointer",
+                fontSize: 13.5,
+                fontWeight: 700,
+                color: "#2B2145",
+                boxShadow:
+                  "inset 3px 3px 6px rgba(255,255,255,0.7), inset -3px -3px 6px rgba(43,33,69,0.08), 4px 6px 10px rgba(90,70,180,0.16)",
+              }}
+            >
+              {demoBusy === role ? "Logging in…" : role}
+            </button>
+          ))}
+        </div>
+        <p
+          style={{
+            marginTop: 16,
+            fontFamily: "var(--font-fredoka), sans-serif",
+            fontWeight: 600,
+            fontSize: 14.5,
+            color: "#2B2145",
+          }}
+        >
           Demo students — password Student@1234
         </p>
         <div style={{ marginTop: 10, display: "grid", gap: 4 }}>
@@ -181,24 +244,6 @@ function LoginForm() {
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          onClick={() => fillDemo("dept@demo.edu", "Dept@1234")}
-          className="text-left hover:underline"
-          style={{
-            marginTop: 6,
-            minHeight: 44,
-            padding: "8px 8px",
-            borderRadius: 12,
-            background: "none",
-            border: "none",
-            cursor: "pointer",
-            fontSize: 13,
-            color: "#655691",
-          }}
-        >
-          Department: <span style={{ fontWeight: 700, color: "#2B2145" }}>dept@demo.edu</span> / Dept@1234
-        </button>
       </div>
     </AuthCard>
   );

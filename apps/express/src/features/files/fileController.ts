@@ -6,9 +6,10 @@ import { files, applications, drives } from "../../db/schema/index.js";
 import { AppError } from "../../middleware/error.js";
 import { AuthRequest } from "../../middleware/auth.js";
 import { readFile } from "../../lib/storage.js";
+import { hasDriveShareConsent } from "../../lib/consents.js";
 
 // who can download: owner, own-college department,
-// company only when the student applied to its drive
+// company only the snapshot resume of a consented application
 export async function downloadFile(req: AuthRequest, res: Response) {
 
   const id = req.params.id as string;
@@ -42,6 +43,11 @@ export async function downloadFile(req: AuthRequest, res: Response) {
     allowed = true;
   }
 
+  // admin can do everything dept can (single-college product)
+  if (user.role === "SUPER_ADMIN") {
+    allowed = true;
+  }
+
   if (user.role === "COMPANY" && user.company_id) {
     const appRows = await db
       .select()
@@ -56,8 +62,25 @@ export async function downloadFile(req: AuthRequest, res: Response) {
         ),
       );
 
-    if (appRows.length > 0) {
-      allowed = true;
+    // only the resume frozen for that application, never any other file
+    // and only while the student still consents to sharing
+    for (const row of appRows) {
+      const app = row.applications;
+      const snapshotFileId = app.frozenResumeFileId ?? app.resumeFileId;
+
+      if (snapshotFileId !== file.id) {
+        continue;
+      }
+
+      const consented = await hasDriveShareConsent(
+        app.studentId,
+        app.driveId,
+        app.collegeId,
+      );
+
+      if (consented) {
+        allowed = true;
+      }
     }
   }
 

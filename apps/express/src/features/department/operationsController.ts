@@ -1,4 +1,4 @@
-// department operations: applicants, shortlist, reject, rounds
+// operations: applicants, shortlist, reject, rounds (company = own drive + consent)
 import { Response } from "express";
 import { eq, and, desc } from "drizzle-orm";
 import db from "../../db/index.js";
@@ -16,6 +16,8 @@ import { AppError } from "../../middleware/error.js";
 import { AuthRequest } from "../../middleware/auth.js";
 import { audit } from "../../lib/audit.js";
 import { notify } from "../../lib/notify.js";
+import { assertOwnDrive, assertCanSeeApplication } from "../../lib/scope.js";
+import { consentedStudentIds } from "../../lib/consents.js";
 import {
   addEvent,
   shortlistApplication,
@@ -30,7 +32,7 @@ function looksLikeUuid(value: string) {
   );
 }
 
-// drive of my college or 404
+// drive in scope or 404 (company: own drives only)
 async function myDrive(req: AuthRequest, driveId: string) {
 
   if (!looksLikeUuid(driveId)) {
@@ -48,6 +50,7 @@ async function myDrive(req: AuthRequest, driveId: string) {
     throw new AppError(404, "DRIVE_NOT_FOUND", "Drive not found");
   }
 
+  assertOwnDrive(req, rows[0]);
   return rows[0];
 }
 
@@ -70,8 +73,20 @@ export async function listApplicants(req: AuthRequest, res: Response) {
     .where(eq(applications.driveId, drive.id))
     .orderBy(desc(applications.appliedAt));
 
+  // company sees only students who still consent to sharing
+  let visible = rows;
+
+  if (req.user!.role === "COMPANY") {
+    const consented = await consentedStudentIds(drive.id, drive.collegeId);
+    visible = rows.filter(
+      (r) =>
+        r.applications.status !== "WITHDRAWN" &&
+        (consented === null || consented.has(r.applications.studentId)),
+    );
+  }
+
   res.json({
-    data: rows.map((r) => {
+    data: visible.map((r) => {
       const snapshot = r.applications.profileSnapshot as {
         cgpa: number | null;
         department: { code: string } | null;
@@ -98,6 +113,7 @@ export async function listApplicants(req: AuthRequest, res: Response) {
           driveSkillNames.length === 0
             ? "No skills listed for this drive"
             : `${matched} of ${driveSkillNames.length} listed skills`,
+        snapshot: r.applications.profileSnapshot,
         resume_file_id:
           r.applications.frozenResumeFileId ?? r.applications.resumeFileId,
         applied_at: r.applications.appliedAt,
@@ -130,6 +146,23 @@ export async function getApplicationDept(req: AuthRequest, res: Response) {
   }
 
   const app = rows[0];
+
+  // company: only applications on its own drive, only with consent
+  if (req.user!.role === "COMPANY") {
+    const driveRows = await db
+      .select()
+      .from(drives)
+      .where(eq(drives.id, app.driveId));
+
+    if (
+      driveRows.length === 0 ||
+      driveRows[0].companyId !== req.user!.company_id
+    ) {
+      throw new AppError(404, "APPLICATION_NOT_FOUND", "Application not found");
+    }
+
+    await assertCanSeeApplication(req, app);
+  }
 
   const events = await db
     .select()
@@ -176,6 +209,14 @@ export async function shortlistApplications(req: AuthRequest, res: Response) {
       continue;
     }
 
+    // company cannot act on a student who took consent back
+    try {
+      await assertCanSeeApplication(req, rows[0]);
+    } catch {
+      skipped++;
+      continue;
+    }
+
     await shortlistApplication(rows[0], req.user!.sub);
     shortlisted++;
   }
@@ -216,6 +257,13 @@ export async function rejectApplications(req: AuthRequest, res: Response) {
       rows.length === 0 ||
       (status !== "APPLIED" && status !== "SHORTLISTED" && status !== "IN_ROUNDS")
     ) {
+      skipped++;
+      continue;
+    }
+
+    try {
+      await assertCanSeeApplication(req, rows[0]);
+    } catch {
       skipped++;
       continue;
     }
@@ -321,6 +369,7 @@ export async function markRoundResult(req: AuthRequest, res: Response) {
   }
 
   const round = roundRows[0].rounds;
+  assertOwnDrive(req, roundRows[0].drives);
 
   const appRows = await db
     .select()
@@ -337,6 +386,7 @@ export async function markRoundResult(req: AuthRequest, res: Response) {
   }
 
   const app = appRows[0];
+  await assertCanSeeApplication(req, app);
 
   if (app.status !== "SHORTLISTED" && app.status !== "IN_ROUNDS") {
     throw new AppError(

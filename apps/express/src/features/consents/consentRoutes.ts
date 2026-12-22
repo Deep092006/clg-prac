@@ -7,6 +7,7 @@ import {
 import { validate } from "../../middleware/validate.js";
 import { protect, optionalProtect, requireRole } from "../../middleware/auth.js";
 import { asyncHandler } from "../../middleware/error.js";
+import { withScope } from "../../lib/scope.js";
 import {
   getCurrentTexts,
   acceptConsents,
@@ -27,7 +28,8 @@ router.get("/consents", protect, asyncHandler(myConsents));
 router.post(
   "/dept/consent-texts",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"),
+  withScope,
   validate(publishConsentTextSchema),
   asyncHandler(publishConsentText),
 );

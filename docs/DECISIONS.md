@@ -97,6 +97,7 @@ flowchart TD
 | 22 | GitHub App push, never token paste | 20 Dec 2026 | Deep lock | ✅ Active |
 | 23 | Screenshot gate | 19 Dec 2026 | Deep lock | ✅ Active |
 | 24 | GROW research choices | 22 Dec 2026 | Mixed | ⚠️ Planned / parked |
+| 25 | Company self-serve drives + admin full power | 22 Dec 2026 | Deep lock | ✅ Active |
 
 ---
 
@@ -146,6 +147,27 @@ flowchart TD
 - Dept invites company only.
 - Public signup is student-only.
 - **Why:** rationale not recorded beyond the matrix itself.
+
+### 4.4b Company self-serve drives + admin full power
+
+- **Date / who / status:** 22 Dec 2026 · Deep lock · ✅ Active
+- **Deep's words:** "company can add their drive rounds shortlist
+  and all and admin can do all things of dept and company".
+- **Chosen:**
+  - Company creates/edits/closes its own drives, rounds,
+    shortlist/reject, results import and offers — same logic
+    as dept, scoped to its own company, consent-gated.
+  - Admin gets every dept + company power.
+  - **Single-college assumption:** only 1 college exists, so no
+    college picker and no company picker. Admin scope resolves
+    to that college server-side; company view lists all companies.
+- **Why:** company HR should not wait on the placement cell for
+  its own hiring; admin is the platform owner and needs a
+  break-glass path into both views. A picker for one college
+  is pure friction.
+- **Guardrails:** other company's drive = 404, body `company_id`
+  cannot hijack drive creation, consent rules unchanged,
+  audit actor stays the real user (admin included).
 
 ### 4.5 Tenancy absolute, cross-tenant = 404
 

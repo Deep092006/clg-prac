@@ -19,6 +19,8 @@ import { AuthRequest } from "../../middleware/auth.js";
 import { audit } from "../../lib/audit.js";
 import { readFile } from "../../lib/storage.js";
 import { formatIst } from "../../lib/time.js";
+import { consentedStudentIds } from "../../lib/consents.js";
+import { assertOwnDrive } from "../../lib/scope.js";
 
 // is this string shaped like a uuid? bad shape means not found
 function looksLikeUuid(value: string) {
@@ -45,6 +47,7 @@ async function myDrive(req: AuthRequest, driveId: string) {
     throw new AppError(404, "DRIVE_NOT_FOUND", "Drive not found");
   }
 
+  assertOwnDrive(req, rows[0]);
   return rows[0];
 }
 
@@ -60,7 +63,14 @@ export async function exportApplicants(req: AuthRequest, res: Response) {
     .where(eq(applications.driveId, drive.id))
     .orderBy(applications.appliedAt);
 
-  const visible = rows.filter((r) => r.applications.status !== "WITHDRAWN");
+  // exports leave the college, so consent gates them like company views
+  const consented = await consentedStudentIds(drive.id, drive.collegeId);
+
+  const visible = rows.filter(
+    (r) =>
+      r.applications.status !== "WITHDRAWN" &&
+      (consented === null || consented.has(r.applications.studentId)),
+  );
 
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet("Applicants");
@@ -136,7 +146,14 @@ export async function exportResumes(req: AuthRequest, res: Response) {
     .innerJoin(users, eq(applications.studentId, users.id))
     .where(eq(applications.driveId, drive.id));
 
-  const visible = rows.filter((r) => r.applications.status !== "WITHDRAWN");
+  // exports leave the college, so consent gates them like company views
+  const consented = await consentedStudentIds(drive.id, drive.collegeId);
+
+  const visible = rows.filter(
+    (r) =>
+      r.applications.status !== "WITHDRAWN" &&
+      (consented === null || consented.has(r.applications.studentId)),
+  );
 
   await audit(req.user!.college_id!, req.user!.sub, "EXPORT_RESUMES", "DRIVE", drive.id, {
     rows: visible.length,

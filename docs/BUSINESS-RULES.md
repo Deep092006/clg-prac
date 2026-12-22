@@ -391,6 +391,26 @@ What confirm creates:
 - Note: `RULES.md` rule 13 ("every sensitive action") is stronger than the code.
 - Wider coverage: [ROADMAP.md](./ROADMAP.md).
 
+## 👥 Who can do what (22 Dec 2026)
+
+- **Company runs its own drives end to end:**
+  create, edit, publish, close, cancel, clone, rounds,
+  shortlist/reject, round results (manual + import), offers,
+  applicants and exports — only for its own drives.
+- Another company's drive is `404`, exactly like a missing drive.
+- Creating a drive always uses the signed-in company;
+  a `company_id` in the body cannot change that.
+- Consent still gates company views and actions:
+  withdrawn or consent-taken-back students are invisible and
+  cannot be shortlisted, scored, offered or exported by company.
+- **Admin can do everything dept and company can.**
+  - Single-college product: no college picker, no company picker.
+  - Admin scope auto-resolves to the one college server-side.
+  - Company view shows every company of the college.
+  - Audit rows keep the admin as actor.
+- Student powers are unchanged; dept/company/admin routes stay 403.
+- Invite matrix is unchanged (see ARCHITECTURE.md).
+
 ## 🏫 Tenancy and security posture
 
 ### Tenancy

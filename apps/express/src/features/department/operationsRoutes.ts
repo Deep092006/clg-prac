@@ -1,4 +1,4 @@
-// department operations routes
+// operations routes: dept all, company own-drive only, admin any college
 import { Router } from "express";
 import multer from "multer";
 import {
@@ -11,6 +11,7 @@ import {
 import { protect, requireRole } from "../../middleware/auth.js";
 import { validate } from "../../middleware/validate.js";
 import { asyncHandler } from "../../middleware/error.js";
+import { withScope } from "../../lib/scope.js";
 import {
   listApplicants,
   getApplicationDept,
@@ -46,46 +47,53 @@ const router = Router();
 router.get(
   "/dept/drives/:id/applicants",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
+  withScope,
   asyncHandler(listApplicants),
 );
 router.get(
   "/dept/applications/:id",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
+  withScope,
   asyncHandler(getApplicationDept),
 );
 router.post(
   "/dept/drives/:id/shortlist",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
+  withScope,
   validate(bulkApplicationsSchema),
   asyncHandler(shortlistApplications),
 );
 router.post(
   "/dept/drives/:id/reject",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
+  withScope,
   validate(bulkApplicationsSchema),
   asyncHandler(rejectApplications),
 );
 router.post(
   "/dept/drives/:id/rounds",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
+  withScope,
   validate(createRoundSchema),
   asyncHandler(createRound),
 );
 router.get(
   "/dept/drives/:id/rounds",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
+  withScope,
   asyncHandler(listRounds),
 );
 router.post(
   "/dept/rounds/:id/results",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
+  withScope,
   validate(roundResultSchema),
   asyncHandler(markRoundResult),
 );
@@ -93,46 +101,53 @@ router.post(
 router.post(
   "/dept/drives/:id/offers",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
+  withScope,
   validate(issueOfferSchema),
   asyncHandler(issueOffer),
 );
 router.post(
   "/dept/offers/:id/extend",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
+  withScope,
   validate(extendOfferSchema),
   asyncHandler(extendOffer),
 );
 router.post(
   "/dept/offers/:id/revoke",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
+  withScope,
   asyncHandler(revokeOffer),
 );
 
 router.get(
   "/dept/drives/:id/export/applicants.xlsx",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
+  withScope,
   asyncHandler(exportApplicants),
 );
 router.get(
   "/dept/drives/:id/export/resumes.zip",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
+  withScope,
   asyncHandler(exportResumes),
 );
 router.get(
   "/dept/dashboard",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"),
+  withScope,
   asyncHandler(deptDashboard),
 );
 router.get(
   "/dept/audit-logs",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"),
+  withScope,
   asyncHandler(listAuditLogs),
 );
 
@@ -145,47 +160,54 @@ const upload = multer({
 router.post(
   "/dept/imports/students/parse",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"),
+  withScope,
   upload.single("file"),
   asyncHandler(parseStudentsFile),
 );
 router.post(
   "/dept/imports/students/preview",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"),
+  withScope,
   upload.single("file"),
   asyncHandler(previewStudentsImport),
 );
 router.get(
   "/dept/imports/:id",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
+  withScope,
   asyncHandler(getImportJob),
 );
 router.post(
   "/dept/imports/rounds/:roundId/parse",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
+  withScope,
   upload.single("file"),
   asyncHandler(parseRoundResultsFile),
 );
 router.post(
   "/dept/imports/rounds/:roundId/preview",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
+  withScope,
   upload.single("file"),
   asyncHandler(previewRoundResults),
 );
 router.post(
   "/dept/imports/:id/confirm",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
+  withScope,
   asyncHandler(confirmStudentsImport),
 );
 router.get(
   "/dept/imports/:id/credentials",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"),
+  withScope,
   asyncHandler(downloadCredentials),
 );
 

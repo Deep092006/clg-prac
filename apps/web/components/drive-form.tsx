@@ -121,11 +121,14 @@ export function DriveForm({
   onChange,
   isEdit,
   published,
+  hideCompany,
 }: {
   values: DriveFormValues;
   onChange: (v: DriveFormValues) => void;
   isEdit: boolean;
   published?: boolean;
+  // company users create only for their own company, no picker
+  hideCompany?: boolean;
 }) {
   const [companies, setCompanies] = useState<Master[]>([]);
   const [departments, setDepartments] = useState<Master[]>([]);
@@ -133,11 +136,13 @@ export function DriveForm({
   const [skills, setSkills] = useState<Master[]>([]);
 
   useEffect(() => {
-    get<Master[]>("/dept/companies").then(setCompanies).catch(() => {});
+    if (!hideCompany) {
+      get<Master[]>("/dept/companies").then(setCompanies).catch(() => {});
+    }
     get<Master[]>("/masters/departments").then(setDepartments).catch(() => {});
     get<Master[]>("/masters/batches").then(setBatches).catch(() => {});
     get<Master[]>("/masters/skills").then(setSkills).catch(() => {});
-  }, []);
+  }, [hideCompany]);
 
   function set<K extends keyof DriveFormValues>(key: K, value: DriveFormValues[K]) {
     onChange({ ...values, [key]: value });
@@ -152,7 +157,7 @@ export function DriveForm({
       <div className="card">
         <h2 className="text-lg font-bold">Drive details</h2>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
-          {!isEdit && (
+          {!isEdit && !hideCompany && (
             <div>
               <Label>Company</Label>
               <select className="input" value={values.company_id} onChange={(e) => set("company_id", e.target.value)}>

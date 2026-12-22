@@ -97,6 +97,7 @@ export interface Applicant {
   department: string | null;
   batch: string | null;
   match: string;
+  snapshot?: { skills: string[] };
   resume_file_id: string | null;
   applied_at: string;
 }

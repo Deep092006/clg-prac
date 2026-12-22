@@ -7,6 +7,7 @@ import {
 import { validate } from "../../middleware/validate.js";
 import { protect, requireRole } from "../../middleware/auth.js";
 import { asyncHandler } from "../../middleware/error.js";
+import { withScope } from "../../lib/scope.js";
 import {
   createCompany,
   listCompanies,
@@ -18,20 +19,23 @@ const router = Router();
 router.post(
   "/dept/companies",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"),
+  withScope,
   validate(createCompanySchema),
   asyncHandler(createCompany),
 );
 router.get(
   "/dept/companies",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"),
+  withScope,
   asyncHandler(listCompanies),
 );
 router.patch(
   "/dept/companies/:id",
   protect,
-  requireRole("COLLEGE_DEPARTMENT"),
+  requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"),
+  withScope,
   validate(updateCompanySchema),
   asyncHandler(updateCompany),
 );

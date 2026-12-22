@@ -24,7 +24,7 @@ export default function CompanyDashboard() {
 
   return (
     <div>
-      <PageHeader title="Company Dashboard" subtitle="Your hiring at this college" />
+      <PageHeader title="Company Dashboard" subtitle="Your hiring at this college — drives, rounds, shortlists and offers are yours to run" />
 
       <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-5">
         <div className="card text-center">
@@ -49,9 +49,14 @@ export default function CompanyDashboard() {
         </div>
       </div>
 
-      <Link href="/company/drives" className="btn btn-primary">
-        View my drives
-      </Link>
+      <div className="flex flex-wrap gap-2">
+        <Link href="/company/drives/new" className="btn btn-primary">
+          Create drive
+        </Link>
+        <Link href="/company/drives" className="btn btn-ghost">
+          View my drives
+        </Link>
+      </div>
     </div>
   );
 }

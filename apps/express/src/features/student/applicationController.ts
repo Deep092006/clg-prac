@@ -591,6 +591,19 @@ export async function withdrawApplication(req: AuthRequest, res: Response) {
     .where(eq(applications.id, id))
     .returning();
 
+  // withdrawing also takes back the drive-share consent
+  await db
+    .update(consents)
+    .set({ status: "WITHDRAWN", withdrawnAt: new Date() })
+    .where(
+      and(
+        eq(consents.userId, req.user!.sub),
+        eq(consents.driveId, app.driveId),
+        eq(consents.type, "DRIVE_SHARE"),
+        eq(consents.status, "GIVEN"),
+      ),
+    );
+
   await addEvent(id, "WITHDRAWN", null, req.user!.sub);
 
   res.json({ data: await buildApplication(updated[0]) });

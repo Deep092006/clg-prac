@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
-import { useAuth, User } from "@/lib/auth";
+import { useAuth, User, roleHome } from "@/lib/auth";
 import { get } from "@/lib/api";
 import { Logo } from "./logo";
 import { AppShell } from "@astryxdesign/core/AppShell";
@@ -88,6 +88,13 @@ const deptNav: NavItem[] = [
 const companyNav: NavItem[] = [
   { href: "/company", label: "Dashboard" },
   { href: "/company/drives", label: "My Drives" },
+];
+
+// admin can do everything dept and company can (single college, no picker)
+const adminNav: NavItem[] = [
+  { href: "/admin", label: "Admin" },
+  ...deptNav.map((item) => ({ ...item, label: `Dept · ${item.label}` })),
+  ...companyNav.map((item) => ({ ...item, label: `Company · ${item.label}` })),
 ];
 
 function navFor(role: User["role"]) {
@@ -872,13 +879,18 @@ export function Shell({
   const designStyle = useDesignStyle();
   const [unread, setUnread] = useState(0);
 
-  // wrong role or logged out: send away
+  // wrong role or logged out: send to your own dashboard, nothing extra
   useEffect(() => {
     if (loading) return;
     if (!user) {
       router.push("/login");
-    } else if (user.role !== role && user.role !== "SUPER_ADMIN") {
-      router.push("/login");
+    } else if (user.role !== role) {
+      // admin enters dept and company shells too, never the student shell
+      const adminOk =
+        user.role === "SUPER_ADMIN" && role !== "STUDENT";
+      if (!adminOk) {
+        router.push(roleHome(user.role));
+      }
     }
   }, [user, loading, role, router]);
 
@@ -898,7 +910,7 @@ export function Shell({
     );
   }
 
-  const nav = navFor(role);
+  const nav = user.role === "SUPER_ADMIN" ? adminNav : navFor(role);
 
   // clay (the live design): floating sidebar from the figma home frame
   if (role === "STUDENT" && designStyle === "clay") {
@@ -1084,6 +1096,13 @@ export function Shell({
             {user.full_name}
           </p>
           <p className="truncate text-xs opacity-70">{user.email}</p>
+          <p className="mt-1 text-xs font-semibold uppercase tracking-wide opacity-70">
+            {user.role === "SUPER_ADMIN"
+              ? "Super Admin"
+              : user.role === "COLLEGE_DEPARTMENT"
+                ? "Department"
+                : "Company"}
+          </p>
           <button
             onClick={logout}
             className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-white/80 hover:text-white"

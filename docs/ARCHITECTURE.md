@@ -204,6 +204,31 @@ flowchart TD
 | `SUPER_ADMIN` | Seed-only. Exactly one, no college |
 | `SUPER_ADMIN` | Nobody can create another via API |
 
+### Role powers (22 Dec 2026)
+
+Single-college product: there is one college, so no college picker
+anywhere. Admin scope auto-resolves to that college server-side
+(first college if more ever exist).
+
+| Power | Student | Dept | Company | Admin |
+|---|---|---|---|---|
+| Apply, offers accept/decline, AI tools | ✅ own | — | — | — |
+| Create/edit/publish/close drives | — | ✅ all | ✅ own only | ✅ all |
+| Rounds, shortlist, reject, results import | — | ✅ all | ✅ own drive | ✅ all |
+| Issue/extend/revoke offers | — | ✅ all | ✅ own drive | ✅ all |
+| Applicants view + exports | — | ✅ college | ✅ own drive, consent-gated | ✅ college |
+| Companies, masters, imports, prepare, audit | — | ✅ | — | ✅ |
+| Invite dept/company users | — | company only | — | ✅ both |
+| Company portal (dashboard/candidates) | — | — | ✅ own | ✅ every company |
+
+- Company drive create forces its own `company_id`; the body cannot
+  create a drive for another company. Another company's drive = 404.
+- Consent still gates every company view/action on a student.
+- Admin mutations are scoped to the resolved college; audit actor is
+  the admin. `?company_id=` can narrow admin to one company, but the
+  UI never asks — the company view lists all companies.
+- Scope lives in `apps/express/src/lib/scope.ts` (`withScope`).
+
 | Inviter | Can invite | College | Extra |
 |---|---|---|---|
 | SUPER_ADMIN | COLLEGE_DEPARTMENT | from `college_code` | — |
@@ -300,8 +325,8 @@ flowchart TD
 | Student + clay | Clay floating sidebar |
 | Student + other styles | Astryx AppShell |
 | Dept / company / admin | Plain Tailwind sidebar |
-| Wrong role | → `/login` |
-| SUPER_ADMIN | Can enter any shell |
+| Wrong role | → own dashboard |
+| SUPER_ADMIN | Enters dept + company shells, never student |
 
 ### Styles
 

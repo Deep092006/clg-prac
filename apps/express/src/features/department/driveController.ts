@@ -1,4 +1,4 @@
-// drives: department creates drives and manages their lifecycle
+// drives: dept runs all drives, company only its own, admin the college
 import { Response } from "express";
 import { eq, and, inArray, desc } from "drizzle-orm";
 import db from "../../db/index.js";
@@ -16,6 +16,7 @@ import {
 import { AppError } from "../../middleware/error.js";
 import { reevaluateDrive } from "../../lib/reevaluate.js";
 import { AuthRequest } from "../../middleware/auth.js";
+import { assertOwnDrive } from "../../lib/scope.js";
 
 // is this string shaped like a uuid? bad shape means not found
 function looksLikeUuid(value: string) {
@@ -24,8 +25,10 @@ function looksLikeUuid(value: string) {
   );
 }
 
-// find a drive of my college, or 404
-async function findDrive(id: string, collegeId: string) {
+// find a drive in scope, or 404 (company: own drives only)
+async function findDrive(req: AuthRequest, id: string) {
+
+  const collegeId = req.user!.college_id!;
 
   if (!looksLikeUuid(id)) {
     throw new AppError(404, "DRIVE_NOT_FOUND", "Drive not found");
@@ -40,6 +43,7 @@ async function findDrive(id: string, collegeId: string) {
     throw new AppError(404, "DRIVE_NOT_FOUND", "Drive not found");
   }
 
+  assertOwnDrive(req, rows[0]);
   return rows[0];
 }
 
@@ -161,11 +165,15 @@ export async function createDrive(req: AuthRequest, res: Response) {
   const collegeId = req.user!.college_id!;
   const body = req.body;
 
+  // company users always create for their own company, body cannot change it
+  const companyId =
+    req.user!.role === "COMPANY" ? req.user!.company_id! : body.company_id;
+
   const companyRows = await db
     .select()
     .from(companies)
     .where(
-      and(eq(companies.id, body.company_id), eq(companies.collegeId, collegeId)),
+      and(eq(companies.id, companyId), eq(companies.collegeId, collegeId)),
     );
 
   if (companyRows.length === 0) {
@@ -180,7 +188,7 @@ export async function createDrive(req: AuthRequest, res: Response) {
     .insert(drives)
     .values({
       collegeId,
-      companyId: body.company_id,
+      companyId,
       title: body.title,
       roleTitle: body.role_title,
       description: body.description ?? null,
@@ -218,13 +226,20 @@ export async function createDrive(req: AuthRequest, res: Response) {
   res.status(201).json({ data: await buildDrive(drive.id) });
 }
 
-// list drives of my college
+// list drives in scope (company sees only its own)
 export async function listDrives(req: AuthRequest, res: Response) {
 
   const rows = await db
     .select()
     .from(drives)
-    .where(eq(drives.collegeId, req.user!.college_id!))
+    .where(
+      req.user!.role === "COMPANY"
+        ? and(
+            eq(drives.collegeId, req.user!.college_id!),
+            eq(drives.companyId, req.user!.company_id!),
+          )
+        : eq(drives.collegeId, req.user!.college_id!),
+    )
     .orderBy(desc(drives.createdAt));
 
   const list = [];
@@ -238,7 +253,7 @@ export async function listDrives(req: AuthRequest, res: Response) {
 // one drive in full
 export async function getDrive(req: AuthRequest, res: Response) {
 
-  const drive = await findDrive(req.params.id as string, req.user!.college_id!);
+  const drive = await findDrive(req, req.params.id as string);
   res.json({ data: await buildDrive(drive.id) });
 }
 
@@ -246,7 +261,7 @@ export async function getDrive(req: AuthRequest, res: Response) {
 export async function updateDrive(req: AuthRequest, res: Response) {
 
   const collegeId = req.user!.college_id!;
-  const drive = await findDrive(req.params.id as string, collegeId);
+  const drive = await findDrive(req, req.params.id as string);
   const body = req.body;
 
   if (drive.status === "CLOSED" || drive.status === "CANCELLED") {
@@ -394,7 +409,7 @@ export async function updateDrive(req: AuthRequest, res: Response) {
 // publish a draft drive
 export async function publishDrive(req: AuthRequest, res: Response) {
 
-  const drive = await findDrive(req.params.id as string, req.user!.college_id!);
+  const drive = await findDrive(req, req.params.id as string);
 
   if (drive.status !== "DRAFT") {
     throw new AppError(400, "INVALID_STATUS", "Only a draft drive can be published");
@@ -417,7 +432,7 @@ export async function publishDrive(req: AuthRequest, res: Response) {
 // close a published drive early
 export async function closeDrive(req: AuthRequest, res: Response) {
 
-  const drive = await findDrive(req.params.id as string, req.user!.college_id!);
+  const drive = await findDrive(req, req.params.id as string);
 
   if (drive.status !== "PUBLISHED") {
     throw new AppError(400, "INVALID_STATUS", "Only a published drive can be closed");
@@ -436,7 +451,7 @@ export async function closeDrive(req: AuthRequest, res: Response) {
 // cancel a drive with a reason
 export async function cancelDrive(req: AuthRequest, res: Response) {
 
-  const drive = await findDrive(req.params.id as string, req.user!.college_id!);
+  const drive = await findDrive(req, req.params.id as string);
 
   if (drive.status === "CANCELLED" || drive.status === "CLOSED") {
     throw new AppError(400, "INVALID_STATUS", "This drive is already finished");
@@ -456,7 +471,7 @@ export async function cancelDrive(req: AuthRequest, res: Response) {
 export async function cloneDrive(req: AuthRequest, res: Response) {
 
   const collegeId = req.user!.college_id!;
-  const drive = await findDrive(req.params.id as string, collegeId);
+  const drive = await findDrive(req, req.params.id as string);
 
   const rows = await db
     .insert(drives)

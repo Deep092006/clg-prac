@@ -32,6 +32,8 @@ import { applyRoundResult } from "../../lib/applicationFlow.js";
 import { audit } from "../../lib/audit.js";
 import { saveFile, readFile, deleteFile } from "../../lib/storage.js";
 import { sendWelcomeEmail } from "../../lib/mailer.js";
+import { assertOwnDrive, assertCanSeeApplication } from "../../lib/scope.js";
+import { consentedStudentIds } from "../../lib/consents.js";
 
 // is this string shaped like a uuid? bad shape means not found
 function looksLikeUuid(value: string) {
@@ -290,6 +292,7 @@ export async function getImportJob(req: AuthRequest, res: Response) {
   }
 
   const job = jobRows[0];
+  await assertCompanyJob(req, job);
 
   const rows = await db
     .select()
@@ -362,6 +365,7 @@ export async function confirmStudentsImport(req: AuthRequest, res: Response) {
 
   const collegeId = req.user!.college_id!;
   const job = await findJob(req.params.id as string, collegeId);
+  await assertCompanyJob(req, job);
 
   if (job.type === "ROUND_RESULTS") {
     return confirmRoundResults(req, res, job);
@@ -633,8 +637,10 @@ export async function parseStudentsFile(req: AuthRequest, res: Response) {
   });
 }
 
-// load a round of this college or 404
-async function findRound(roundId: string, collegeId: string) {
+// load a round in scope or 404 (company: own drives only)
+async function findRound(req: AuthRequest, roundId: string) {
+
+  const collegeId = req.user!.college_id!;
 
   if (!looksLikeUuid(roundId)) {
     throw new AppError(404, "ROUND_NOT_FOUND", "Round not found");
@@ -650,7 +656,25 @@ async function findRound(roundId: string, collegeId: string) {
     throw new AppError(404, "ROUND_NOT_FOUND", "Round not found");
   }
 
+  assertOwnDrive(req, roundRows[0].drives);
   return roundRows[0].rounds;
+}
+
+// company may only touch round-result jobs of its own drives
+async function assertCompanyJob(
+  req: AuthRequest,
+  job: typeof importJobs.$inferSelect,
+) {
+
+  if (req.user!.role !== "COMPANY") {
+    return;
+  }
+
+  if (job.type !== "ROUND_RESULTS" || !job.roundId) {
+    throw new AppError(404, "NOT_FOUND", "Import job not found");
+  }
+
+  await findRound(req, job.roundId);
 }
 
 // PASS / Passed / cleared -> PASS, FAIL / failed -> FAIL, ABSENT stays
@@ -665,7 +689,7 @@ function normaliseResult(value: string | undefined) {
 // read a round results file's headers for the mapping screen
 export async function parseRoundResultsFile(req: AuthRequest, res: Response) {
 
-  await findRound(req.params.roundId as string, req.user!.college_id!);
+  await findRound(req, req.params.roundId as string);
 
   if (!req.file) {
     throw new AppError(400, "VALIDATION_ERROR", "Upload a CSV or XLSX file");
@@ -699,7 +723,7 @@ export async function parseRoundResultsFile(req: AuthRequest, res: Response) {
 export async function previewRoundResults(req: AuthRequest, res: Response) {
 
   const collegeId = req.user!.college_id!;
-  const round = await findRound(req.params.roundId as string, collegeId);
+  const round = await findRound(req, req.params.roundId as string);
 
   if (!req.file) {
     throw new AppError(400, "VALIDATION_ERROR", "Upload a CSV or XLSX file");
@@ -766,8 +790,20 @@ export async function previewRoundResults(req: AuthRequest, res: Response) {
   for (const u of userRows) {
     emailToUser.set(u.email.toLowerCase(), u.id);
   }
+  // company import matches only consented, non-withdrawn applications
+  let matchableApps = appRows;
+
+  if (req.user!.role === "COMPANY") {
+    const consented = await consentedStudentIds(round.driveId, collegeId);
+    matchableApps = appRows.filter(
+      (a) =>
+        a.status !== "WITHDRAWN" &&
+        (consented === null || consented.has(a.studentId)),
+    );
+  }
+
   const appByStudent = new Map<string, (typeof appRows)[0]>();
-  for (const a of appRows) {
+  for (const a of matchableApps) {
     appByStudent.set(a.studentId, a);
   }
   const resultByApp = new Map<string, string>();
@@ -910,7 +946,7 @@ async function confirmRoundResults(
     throw new AppError(400, "ALREADY_CONFIRMED", "This import is already confirmed");
   }
 
-  const round = await findRound(job.roundId!, collegeId);
+  const round = await findRound(req, job.roundId!);
 
   const rows = await db
     .select()
@@ -937,6 +973,8 @@ async function confirmRoundResults(
       if (!app || (app.status !== "SHORTLISTED" && app.status !== "IN_ROUNDS")) {
         throw new Error("status changed");
       }
+
+      await assertCanSeeApplication(req, app);
 
       await applyRoundResult(
         round,

@@ -15,6 +15,7 @@ import atsRoutes from "./features/atsCheck/atsRoutes.js";
 import mockRoutes from "./features/mockInterview/mockRoutes.js";
 import companyPortalRoutes from "./features/company/companyRoutes.js";
 import resumeAgentRoutes from "./features/resumeAgent/resumeAgentRoutes.js";
+import adminRoutes from "./features/admin/adminRoutes.js";
 import { Router } from "express";
 import { protect } from "./middleware/auth.js";
 import { asyncHandler } from "./middleware/error.js";
@@ -53,7 +54,7 @@ app.use("/api/v1", driveRoutes);
 app.use("/api/v1", operationsRoutes);
 app.use("/api/v1", companyPortalRoutes);
 app.use("/api/v1", resumeAgentRoutes);
-app.use("/api/v1", companyRoutes);
+app.use("/api/v1", adminRoutes);
 
 const fileRouter = Router();
 fileRouter.get("/files/:id/download", protect, asyncHandler(downloadFile));

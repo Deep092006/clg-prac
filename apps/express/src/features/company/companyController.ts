@@ -1,9 +1,11 @@
 // company portal: my drives, candidates, shortlist, scoring
+// admin here sees every company of the college (company_id null)
 import { Response } from "express";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, inArray } from "drizzle-orm";
 import db from "../../db/index.js";
 import {
   users,
+  companies,
   drives,
   applications,
   rounds,
@@ -19,6 +21,10 @@ import {
   rejectApplication,
 } from "../../lib/applicationFlow.js";
 import { formatIst, timeLeft } from "../../lib/time.js";
+import {
+  hasDriveShareConsent,
+  consentedStudentIds,
+} from "../../lib/consents.js";
 
 // is this string shaped like a uuid? bad shape means not found
 function looksLikeUuid(value: string) {
@@ -38,7 +44,15 @@ async function myDrive(req: AuthRequest, driveId: string) {
     .select()
     .from(drives)
     .where(
-      and(eq(drives.id, driveId), eq(drives.companyId, req.user!.company_id!)),
+      req.user!.company_id
+        ? and(
+            eq(drives.id, driveId),
+            eq(drives.companyId, req.user!.company_id),
+          )
+        : and(
+            eq(drives.id, driveId),
+            eq(drives.collegeId, req.user!.college_id!),
+          ),
     );
 
   if (rows.length === 0) {
@@ -60,17 +74,36 @@ async function myApplication(req: AuthRequest, applicationId: string) {
     .from(applications)
     .innerJoin(drives, eq(applications.driveId, drives.id))
     .where(
-      and(
-        eq(applications.id, applicationId),
-        eq(drives.companyId, req.user!.company_id!),
-      ),
+      req.user!.company_id
+        ? and(
+            eq(applications.id, applicationId),
+            eq(drives.companyId, req.user!.company_id),
+          )
+        : and(
+            eq(applications.id, applicationId),
+            eq(drives.collegeId, req.user!.college_id!),
+          ),
     );
 
   if (rows.length === 0) {
     throw new AppError(404, "APPLICATION_NOT_FOUND", "Application not found");
   }
 
-  return rows[0].applications;
+  const app = rows[0].applications;
+
+  // withdrawn or consent taken back: the company sees nothing
+  // (admin has dept power too, so admin still sees it)
+  const consented = await hasDriveShareConsent(
+    app.studentId,
+    app.driveId,
+    app.collegeId,
+  );
+
+  if (req.user!.role === "COMPANY" && (app.status === "WITHDRAWN" || !consented)) {
+    throw new AppError(404, "APPLICATION_NOT_FOUND", "Application not found");
+  }
+
+  return app;
 }
 
 // company dashboard
@@ -79,25 +112,33 @@ export async function companyDashboard(req: AuthRequest, res: Response) {
   const driveRows = await db
     .select()
     .from(drives)
-    .where(eq(drives.companyId, req.user!.company_id!));
+    .where(
+      req.user!.company_id
+        ? eq(drives.companyId, req.user!.company_id)
+        : eq(drives.collegeId, req.user!.college_id!),
+    );
 
   let totalApplications = 0;
   let shortlisted = 0;
   let offered = 0;
   let accepted = 0;
 
-  for (const drive of driveRows) {
-    const appRows = await db
-      .select()
-      .from(applications)
-      .where(eq(applications.driveId, drive.id));
+  // one query for all my drives, not one query per drive
+  const driveIds = driveRows.map((d) => d.id);
 
-    for (const app of appRows) {
-      if (app.status !== "WITHDRAWN") totalApplications++;
-      if (app.status === "SHORTLISTED" || app.status === "IN_ROUNDS") shortlisted++;
-      if (app.status === "OFFERED") offered++;
-      if (app.status === "ACCEPTED") accepted++;
-    }
+  const appRows =
+    driveIds.length === 0
+      ? []
+      : await db
+          .select()
+          .from(applications)
+          .where(inArray(applications.driveId, driveIds));
+
+  for (const app of appRows) {
+    if (app.status !== "WITHDRAWN") totalApplications++;
+    if (app.status === "SHORTLISTED" || app.status === "IN_ROUNDS") shortlisted++;
+    if (app.status === "OFFERED") offered++;
+    if (app.status === "ACCEPTED") accepted++;
   }
 
   res.json({
@@ -117,17 +158,23 @@ export async function listCompanyDrives(req: AuthRequest, res: Response) {
   const rows = await db
     .select()
     .from(drives)
-    .where(eq(drives.companyId, req.user!.company_id!))
+    .innerJoin(companies, eq(drives.companyId, companies.id))
+    .where(
+      req.user!.company_id
+        ? eq(drives.companyId, req.user!.company_id)
+        : eq(drives.collegeId, req.user!.college_id!),
+    )
     .orderBy(desc(drives.createdAt));
 
   res.json({
-    data: rows.map((d) => ({
-      id: d.id,
-      title: d.title,
-      role_title: d.roleTitle,
-      status: d.status,
-      deadline_ist: formatIst(d.applyDeadline),
-      time_left: timeLeft(d.applyDeadline),
+    data: rows.map((r) => ({
+      id: r.drives.id,
+      title: r.drives.title,
+      role_title: r.drives.roleTitle,
+      status: r.drives.status,
+      company: { id: r.companies.id, name: r.companies.name },
+      deadline_ist: formatIst(r.drives.applyDeadline),
+      time_left: timeLeft(r.drives.applyDeadline),
     })),
   });
 }
@@ -144,7 +191,17 @@ export async function listCandidates(req: AuthRequest, res: Response) {
     .where(eq(applications.driveId, drive.id))
     .orderBy(desc(applications.appliedAt));
 
-  const visible = rows.filter((r) => r.applications.status !== "WITHDRAWN");
+  // only students who still consent to sharing with this company
+  const consented = await consentedStudentIds(drive.id, drive.collegeId);
+
+  const visible =
+    req.user!.role === "COMPANY"
+      ? rows.filter(
+          (r) =>
+            r.applications.status !== "WITHDRAWN" &&
+            (consented === null || consented.has(r.applications.studentId)),
+        )
+      : rows;
 
   res.json({
     data: visible.map((r) => ({
@@ -207,7 +264,12 @@ export async function companyRoundResult(req: AuthRequest, res: Response) {
     .from(rounds)
     .innerJoin(drives, eq(rounds.driveId, drives.id))
     .where(
-      and(eq(rounds.id, roundId), eq(drives.companyId, req.user!.company_id!)),
+      req.user!.company_id
+        ? and(eq(rounds.id, roundId), eq(drives.companyId, req.user!.company_id))
+        : and(
+            eq(rounds.id, roundId),
+            eq(drives.collegeId, req.user!.college_id!),
+          ),
     );
 
   if (roundRows.length === 0) {
