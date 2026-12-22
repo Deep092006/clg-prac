@@ -23,8 +23,16 @@ function LoginForm() {
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<SigninInput>({ resolver: zodResolver(signinSchema) });
+
+  // demo rows fill the form on tap, so trying a scenario is one click
+  function fillDemo(email: string, password: string) {
+    setValue("email", email, { shouldValidate: true });
+    setValue("password", password, { shouldValidate: true });
+    setError("");
+  }
 
   async function onSubmit(data: SigninInput) {
     setError("");
@@ -39,7 +47,19 @@ function LoginForm() {
   return (
     <AuthCard title="Welcome back" subtitle="Log in to your PlacePath account">
       {sessionExpired && (
-        <p role="status" className="mb-4 rounded-lg bg-surface2 px-3 py-2 text-sm text-muted">
+        <p
+          role="status"
+          style={{
+            marginBottom: 16,
+            borderRadius: 16,
+            background: "#EAF5FF",
+            color: "#1D4E79",
+            padding: "12px 16px",
+            fontSize: 13.5,
+            lineHeight: 1.5,
+            boxShadow: "inset 3px 3px 6px rgba(255,255,255,0.7), inset -3px -3px 6px rgba(43,33,69,0.08)",
+          }}
+        >
           Your session expired — log in again to continue
         </p>
       )}
@@ -74,7 +94,18 @@ function LoginForm() {
         </div>
 
         {error && (
-          <p role="alert" className="rounded-lg bg-dangersoft px-3 py-2 text-sm text-danger">
+          <p
+            role="alert"
+            style={{
+              borderRadius: 16,
+              background: "#FFE9E1",
+              color: "#7A2E14",
+              padding: "12px 16px",
+              fontSize: 13.5,
+              lineHeight: 1.5,
+              boxShadow: "inset 3px 3px 6px rgba(255,255,255,0.7), inset -3px -3px 6px rgba(43,33,69,0.08)",
+            }}
+          >
             {error}
           </p>
         )}
@@ -83,25 +114,91 @@ function LoginForm() {
           {isSubmitting ? "Logging in…" : "Log in"}
         </button>
 
-        <div className="flex justify-between text-sm">
-          <Link href="/forgot-password" className="inline-block py-2 text-accent hover:underline">
+        <div className="flex justify-between" style={{ fontSize: 14 }}>
+          <Link
+            href="/forgot-password"
+            className="inline-flex items-center hover:underline"
+            style={{ minHeight: 44, color: "#5F3FE0", fontWeight: 700 }}
+          >
             Forgot password?
           </Link>
-          <Link href="/signup" className="inline-block py-2 text-accent hover:underline">
+          <Link
+            href="/signup"
+            className="inline-flex items-center hover:underline"
+            style={{ minHeight: 44, color: "#5F3FE0", fontWeight: 700 }}
+          >
             Create account
           </Link>
         </div>
       </form>
 
-      <div className="mt-6 rounded-lg bg-surface2 p-3 text-xs text-muted">
-        <p className="font-medium text-ink">Demo students — password Student@1234</p>
-        <ul className="mt-2 space-y-1">
-          <li>student@demo.edu — Placed, accepted offer</li>
-          <li>fresh@demo.edu — Fresh starter, no applications yet</li>
-          <li>rounds@demo.edu — In rounds, interviews going on</li>
-          <li>offer@demo.edu — Offer pending, decide accept/decline</li>
-        </ul>
-        <p className="mt-2">Department: dept@demo.edu / Dept@1234</p>
+      {/* demo accounts: tap a row to fill the form */}
+      <div
+        style={{
+          marginTop: 22,
+          borderRadius: 24,
+          background: "#F1EDFF",
+          padding: "18px 20px",
+          boxShadow:
+            "inset 6px 6px 12px rgba(255,255,255,0.7), inset -6px -6px 12px rgba(43,33,69,0.08), 8px 10px 18px rgba(90,70,180,0.14)",
+        }}
+      >
+        <p
+          style={{
+            fontFamily: "var(--font-fredoka), sans-serif",
+            fontWeight: 600,
+            fontSize: 14.5,
+            color: "#2B2145",
+          }}
+        >
+          Demo students — password Student@1234
+        </p>
+        <div style={{ marginTop: 10, display: "grid", gap: 4 }}>
+          {[
+            ["student@demo.edu", "Placed, accepted offer"],
+            ["fresh@demo.edu", "Fresh starter, no applications yet"],
+            ["rounds@demo.edu", "In rounds, interviews going on"],
+            ["offer@demo.edu", "Offer pending, decide accept/decline"],
+          ].map(([email, label]) => (
+            <button
+              key={email}
+              type="button"
+              onClick={() => fillDemo(email, "Student@1234")}
+              className="text-left hover:underline"
+              style={{
+                minHeight: 44,
+                padding: "8px 8px",
+                borderRadius: 12,
+                background: "none",
+                border: "none",
+                cursor: "pointer",
+                fontSize: 13,
+                lineHeight: 1.45,
+                color: "#655691",
+              }}
+            >
+              <span style={{ fontWeight: 700, color: "#2B2145" }}>{email}</span> — {label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => fillDemo("dept@demo.edu", "Dept@1234")}
+          className="text-left hover:underline"
+          style={{
+            marginTop: 6,
+            minHeight: 44,
+            padding: "8px 8px",
+            borderRadius: 12,
+            background: "none",
+            border: "none",
+            cursor: "pointer",
+            fontSize: 13,
+            color: "#655691",
+          }}
+        >
+          Department: <span style={{ fontWeight: 700, color: "#2B2145" }}>dept@demo.edu</span> / Dept@1234
+        </button>
       </div>
     </AuthCard>
   );
