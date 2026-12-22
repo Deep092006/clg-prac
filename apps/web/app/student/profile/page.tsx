@@ -303,8 +303,14 @@ export default function ProfilePage() {
   if (!profile) return <Loading />;
 
   return (
-    <div style={{ color: C.ink }}>
+    <div className="profile-scope" style={{ color: C.ink }}>
       <style>{`
+        /* Deep lock: input text and chevrons sit 14px from the edge */
+        .profile-scope .astryx-text-input,
+        .profile-scope .astryx-selector {
+          padding-left: 14px !important;
+          padding-right: 14px !important;
+        }
         .clay-pop { animation: clayPop .6s ${SPRING} both; }
         .clay-pop-1 { animation-delay: .06s; }
         .clay-pop-2 { animation-delay: .12s; }
