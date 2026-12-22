@@ -14,35 +14,41 @@ import { departments, batches, skills } from "../../db/schema/index.js";
 import { AppError } from "../../middleware/error.js";
 import { AuthRequest } from "../../middleware/auth.js";
 
-// read the active departments of my college
+// read departments of my college (dept can ask all, incl inactive)
 export async function listDepartments(req: AuthRequest, res: Response) {
 
+  const all = req.query.all === "1" && req.user!.role !== "STUDENT";
   const rows = await db
     .select()
     .from(departments)
     .where(
-      and(
-        eq(departments.collegeId, req.user!.college_id!),
-        eq(departments.isActive, true),
-      ),
+      all
+        ? eq(departments.collegeId, req.user!.college_id!)
+        : and(
+            eq(departments.collegeId, req.user!.college_id!),
+            eq(departments.isActive, true),
+          ),
     );
 
   res.json({
-    data: rows.map((d) => ({ id: d.id, code: d.code, name: d.name })),
+    data: rows.map((d) => ({ id: d.id, code: d.code, name: d.name, is_active: d.isActive })),
   });
 }
 
-// read the active batches of my college
+// read batches of my college (dept can ask all, incl inactive)
 export async function listBatches(req: AuthRequest, res: Response) {
 
+  const all = req.query.all === "1" && req.user!.role !== "STUDENT";
   const rows = await db
     .select()
     .from(batches)
     .where(
-      and(
-        eq(batches.collegeId, req.user!.college_id!),
-        eq(batches.isActive, true),
-      ),
+      all
+        ? eq(batches.collegeId, req.user!.college_id!)
+        : and(
+            eq(batches.collegeId, req.user!.college_id!),
+            eq(batches.isActive, true),
+          ),
     );
 
   res.json({
@@ -50,25 +56,29 @@ export async function listBatches(req: AuthRequest, res: Response) {
       id: b.id,
       name: b.name,
       graduation_year: b.graduationYear,
+      is_active: b.isActive,
     })),
   });
 }
 
-// read the active skills of my college
+// read skills of my college (dept can ask all, incl inactive)
 export async function listSkills(req: AuthRequest, res: Response) {
 
+  const all = req.query.all === "1" && req.user!.role !== "STUDENT";
   const rows = await db
     .select()
     .from(skills)
     .where(
-      and(
-        eq(skills.collegeId, req.user!.college_id!),
-        eq(skills.isActive, true),
-      ),
+      all
+        ? eq(skills.collegeId, req.user!.college_id!)
+        : and(
+            eq(skills.collegeId, req.user!.college_id!),
+            eq(skills.isActive, true),
+          ),
     );
 
   res.json({
-    data: rows.map((s) => ({ id: s.id, name: s.name, category: s.category })),
+    data: rows.map((s) => ({ id: s.id, name: s.name, category: s.category, is_active: s.isActive })),
   });
 }
 

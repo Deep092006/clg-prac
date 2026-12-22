@@ -23,6 +23,7 @@ import {
   forgotPassword,
   resetPassword,
   me,
+  changePassword,
   createInvite,
   acceptInvite,
 } from "./authController.js";
@@ -46,6 +47,7 @@ router.post(
   asyncHandler(resetPassword),
 );
 router.get("/me", protect, asyncHandler(me));
+router.post("/change-password", protect, asyncHandler(changePassword));
 router.post(
   "/invitations",
   protect,

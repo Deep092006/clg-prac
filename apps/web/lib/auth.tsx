@@ -18,6 +18,7 @@ export interface User {
   role: "SUPER_ADMIN" | "STUDENT" | "COLLEGE_DEPARTMENT" | "COMPANY";
   college_id: string | null;
   company_id: string | null;
+  must_change_password?: boolean;
 }
 
 interface AuthState {

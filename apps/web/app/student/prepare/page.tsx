@@ -98,10 +98,8 @@ function ResourceCard({ r, onToggle }: { r: Resource; onToggle: (r: Resource) =>
       }}
     >
       <div className="flex items-start gap-3">
-        <a
-          href={r.url}
-          target="_blank"
-          rel="noreferrer"
+        <NextLink
+          href={`/student/prepare/${r.id}`}
           className="min-w-0 flex-1"
           style={{ textDecoration: "none", color: C.ink }}
         >
@@ -132,7 +130,7 @@ function ResourceCard({ r, onToggle }: { r: Resource; onToggle: (r: Resource) =>
               opacity: done ? 0.65 : 1,
             }}
           >
-            {r.title} ↗
+            {r.title}
           </span>
           <span
             style={{
@@ -148,7 +146,7 @@ function ResourceCard({ r, onToggle }: { r: Resource; onToggle: (r: Resource) =>
           >
             {purpose}
           </span>
-        </a>
+        </NextLink>
 
         <button
           type="button"

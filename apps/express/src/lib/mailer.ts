@@ -161,12 +161,14 @@ export async function sendWelcomeEmail(email: string, tempPassword: string) {
   await sendEmail(
     email,
     "Welcome to PlacePath",
-    `Welcome to PlacePath. Sign in with this temporary password: ${tempPassword}\nYou will set a new password after signing in.`,
+    `Welcome to PlacePath. Sign in here: ${appUrl()}/login\nTemporary password: ${tempPassword}\nYou will set a new password after signing in. The temp password works for 7 days.`,
     shell(
       "Welcome to PlacePath",
-      `<p>Sign in with this temporary password:</p>
+      `<p>Your placement cell added you to PlacePath.</p>
+<p><a href="${esc(appUrl())}/login" style="background:#6A45E8;color:#fff;padding:12px 24px;border-radius:999px;text-decoration:none">Sign in to PlacePath</a></p>
+<p>Sign in with this temporary password:</p>
 <p style="font-size:20px;font-weight:bold">${esc(tempPassword)}</p>
-<p>You will set a new password after signing in.</p>`,
+<p>You will set a new password after signing in. The temp password works for 7 days.</p>`,
     ),
   );
 }

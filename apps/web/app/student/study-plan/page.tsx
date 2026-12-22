@@ -8,14 +8,11 @@ import { clearDraft, loadDraft, saveDraft } from "@/lib/draft";
 import { ErrorState, Loading } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
 import { DriveSummary } from "@/lib/types";
-import { Button } from "@astryxdesign/core/Button";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
-import { DateInput } from "@astryxdesign/core/DateInput";
 import { Link } from "@astryxdesign/core/Link";
-import { NumberInput } from "@astryxdesign/core/NumberInput";
 import { ClaySelect } from "@/components/clay-select";
+import { ClayInput } from "@/components/clay-input";
 import { Text } from "@astryxdesign/core/Text";
-import { TextInput } from "@astryxdesign/core/TextInput";
 
 interface Task {
   id: string;
@@ -295,7 +292,7 @@ export default function StudyPlanPage() {
 
       {/* page header in clay type */}
       <header className="clay-pop" style={{ marginBottom: 24 }}>
-        <h1 className="pp-title" style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 34, lineHeight: 1.15 }}>
+        <h1 className="pp-title" style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 28, lineHeight: 1.15 }}>
           AI Study Plan
         </h1>
         <p className="pp-sub" style={{ fontSize: 15, color: C.muted, marginTop: 6, lineHeight: 1.55 }}>
@@ -306,10 +303,10 @@ export default function StudyPlanPage() {
       {/* generate form on a white clay panel */}
       <section className="clay-pop clay-pop-1 pp-generate" style={{ ...clay(C.white, 32), padding: "26px 28px", marginBottom: 24, position: "relative", zIndex: 40 }}>
         <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 21 }}>
-          {view ? "Naya plan banao (purana archive ho jayega)" : "Apna plan banao"}
+          {view ? "Build a new plan (the old one gets archived)" : "Build your plan"}
         </h2>
 
-        <div className="pp-generate-form mt-4 flex flex-wrap items-end gap-3">
+        <div className="pp-generate-form grid gap-3 sm:grid-cols-2 lg:grid-cols-4" style={{ marginTop: 16 }}>
           <ClaySelect
             label="Target"
             placeholder="General placement prep"
@@ -321,41 +318,51 @@ export default function StudyPlanPage() {
             }))]}
           />
 
-          <NumberInput
+          <ClayInput
             label="Hours / day"
-            value={hours}
-            min={1}
-            max={10}
-            width={96}
-            onChange={(v) => setHours(v)}
+            type="text"
+            inputMode="numeric"
+            value={String(hours)}
+            onChange={(v) => setHours(Math.min(10, Math.max(1, Number(v.replace(/[^0-9]/g, "")) || 1)))}
           />
 
-          <NumberInput
+          <ClayInput
             label="Days"
-            value={days}
-            min={3}
-            max={60}
-            width={96}
-            onChange={(v) => setDays(v)}
+            type="text"
+            inputMode="numeric"
+            value={String(days)}
+            onChange={(v) => setDays(Math.min(60, Math.max(3, Number(v.replace(/[^0-9]/g, "")) || 3)))}
           />
 
-          <DateInput
+          <ClayInput
             label="Start date"
-            value={
-              startDate as `${number}${number}${number}${number}-${number}${number}-${number}${number}`
-            }
-            onChange={(v) => {
-              if (v) setStartDate(v);
-            }}
-          />
-
-          <Button
-            label={generating ? "Building your plan..." : "Generate plan"}
-            variant="primary"
-            isLoading={generating}
-            onClick={generate}
+            type="date"
+            value={startDate}
+            onChange={(v) => { if (v) setStartDate(v); }}
           />
         </div>
+
+        <button
+          type="button"
+          onClick={generate}
+          disabled={generating}
+          style={{
+            ...clay(C.violet, 999, true),
+            width: "100%",
+            minHeight: 56,
+            marginTop: 16,
+            border: "none",
+            cursor: generating ? "wait" : "pointer",
+            opacity: generating ? 0.75 : 1,
+            color: "#FFFFFF",
+            fontFamily: fredoka,
+            fontWeight: 600,
+            fontSize: 17,
+            padding: "14px 24px",
+          }}
+        >
+          {generating ? "Building your plan..." : "✦ Generate plan"}
+        </button>
 
         <p style={{ fontSize: 13.5, color: C.muted, marginTop: 14, lineHeight: 1.55 }}>
           Your plan is built from your skill gaps, the drive deadline and real
@@ -577,24 +584,36 @@ export default function StudyPlanPage() {
 
                 <div className="flex gap-2" style={{ padding: "12px 14px 16px" }}>
                   <div className="min-w-0 flex-1">
-                    <TextInput
+                    <ClayInput
                       label="Refine message"
-                      isLabelHidden
                       value={input}
                       onChange={(v) => {
                         setInput(v);
                         saveDraft(INPUT_DRAFT_KEY, v);
                       }}
-                      onEnter={send}
-                      placeholder="Jaise: Day 4 light kar do"
+                      placeholder="Like: make Day 4 lighter"
                     />
                   </div>
-                  <Button
-                    label="Send"
-                    variant="primary"
-                    isLoading={sending}
+                  <button
+                    type="button"
                     onClick={send}
-                  />
+                    disabled={sending}
+                    style={{
+                      ...clay(C.violet, 999, true),
+                      alignSelf: "flex-end",
+                      minHeight: 52,
+                      border: "none",
+                      cursor: sending ? "wait" : "pointer",
+                      opacity: sending ? 0.75 : 1,
+                      color: "#FFFFFF",
+                      fontFamily: fredoka,
+                      fontWeight: 600,
+                      fontSize: 15,
+                      padding: "12px 22px",
+                    }}
+                  >
+                    {sending ? "..." : "Send"}
+                  </button>
                 </div>
               </div>
             </section>
@@ -603,13 +622,14 @@ export default function StudyPlanPage() {
       )}
 
       {!view && (
-        <section className="clay-pop pp-empty" style={{ ...clay(C.lavenderPale, 32), padding: "24px 28px" }}>
-          <p style={{ fontSize: 14.5, color: C.muted, lineHeight: 1.6 }}>
-            No plan yet. Fill the form above and tap Generate — or pick resources yourself from the{" "}
+        <section className="clay-pop pp-empty" style={{ ...clay(C.lavenderPale, 28), padding: "20px 24px", textAlign: "center" }}>
+          <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 17 }}>No plan yet</p>
+          <p style={{ fontSize: 14, color: C.muted, lineHeight: 1.6, marginTop: 6 }}>
+            Set your hours and days above, tap Generate plan — or start yourself from the{" "}
             <Link href="/student/prepare" as={NextLink} weight="semibold">
               Prepare library
-            </Link>{" "}
-            and start right away.
+            </Link>
+            .
           </p>
         </section>
       )}

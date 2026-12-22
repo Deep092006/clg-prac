@@ -432,6 +432,35 @@ export async function resetPassword(req: Request, res: Response) {
   res.json({ data: { reset: true } });
 }
 
+
+// change password (imported students first sign in with a temp one)
+export async function changePassword(req: AuthRequest, res: Response) {
+
+  const { current_password, password } = req.body;
+
+  if (!password || String(password).length < 8) {
+    throw new AppError(400, "VALIDATION_ERROR", "Password must be at least 8 characters");
+  }
+
+  const rows = await db.select().from(users).where(eq(users.id, req.user!.sub));
+  const user = rows[0];
+
+  if (!user || !(await bcrypt.compare(current_password ?? "", user.passwordHash))) {
+    throw new AppError(401, "INVALID_CREDENTIALS", "Current password is not right");
+  }
+
+  await db
+    .update(users)
+    .set({
+      passwordHash: await bcrypt.hash(password, 10),
+      mustChangePassword: false,
+      tempPasswordExpiresAt: null,
+    })
+    .where(eq(users.id, user.id));
+
+  res.json({ data: { changed: true } });
+}
+
 // who am i
 export async function me(req: AuthRequest, res: Response) {
 

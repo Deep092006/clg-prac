@@ -5,7 +5,7 @@ import { validate } from "../../middleware/validate.js";
 import { protect, requireRole, passwordChangeGate } from "../../middleware/auth.js";
 import { termsGate } from "../../middleware/termsGate.js";
 import { asyncHandler } from "../../middleware/error.js";
-import { getProfile, updateProfile, setSkills } from "./studentController.js";
+import { getProfile, updateProfile, setSkills, addCustomSkill } from "./studentController.js";
 import { listStudentDrives, getStudentDrive } from "./driveController.js";
 import multer from "multer";
 import { applySchema, confirmAttendanceSchema } from "@placepath/shared";
@@ -20,6 +20,7 @@ import {
 } from "./applicationController.js";
 import {
   listPrepareResources,
+  getPrepareResource,
   setPrepareProgress,
 } from "./prepareController.js";
 import {
@@ -65,6 +66,15 @@ router.put(
   termsGate,
   validate(setSkillsSchema),
   asyncHandler(setSkills),
+);
+
+router.post(
+  "/student/skills/custom",
+  protect,
+  requireRole("STUDENT"),
+  passwordChangeGate,
+  termsGate,
+  asyncHandler(addCustomSkill),
 );
 
 router.get(
@@ -192,6 +202,14 @@ router.get(
   passwordChangeGate,
   termsGate,
   asyncHandler(listPrepareResources),
+);
+router.get(
+  "/student/prepare/resources/:id",
+  protect,
+  requireRole("STUDENT"),
+  passwordChangeGate,
+  termsGate,
+  asyncHandler(getPrepareResource),
 );
 router.put(
   "/student/prepare/resources/:id/progress",

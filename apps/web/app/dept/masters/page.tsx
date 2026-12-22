@@ -47,14 +47,15 @@ export default function MastersPage() {
   const [batchName, setBatchName] = useState("");
   const [batchYear, setBatchYear] = useState("");
   const [skillName, setSkillName] = useState("");
+  const [search, setSearch] = useState("");
 
   const load = useCallback(() => {
     setError("");
-    get<Master[]>("/masters/departments")
+    get<Master[]>("/masters/departments?all=1")
       .then(setDepartments)
       .catch((err) => setError(apiError(err)));
-    get<Master[]>("/masters/batches").then(setBatches).catch(() => {});
-    get<Master[]>("/masters/skills").then(setSkills).catch(() => {});
+    get<Master[]>("/masters/batches?all=1").then(setBatches).catch(() => {});
+    get<Master[]>("/masters/skills?all=1").then(setSkills).catch(() => {});
   }, []);
 
   useEffect(load, [load]);
@@ -105,6 +106,12 @@ export default function MastersPage() {
   if (error) return <ErrorCard message={error} onRetry={load} />;
   if (!departments) return <Loading />;
 
+  // search + active first, so the list is easy to scan
+  const visible = (rows: Master[]) =>
+    rows
+      .filter((r) => (r.name + " " + (r.code ?? "")).toLowerCase().includes(search.trim().toLowerCase()))
+      .sort((a, b) => Number(b.is_active) - Number(a.is_active) || a.name.localeCompare(b.name));
+
   const activeCount = (rows: Master[]) => rows.filter((r) => r.is_active).length;
   const inactiveCount = (rows: Master[]) => rows.length - activeCount(rows);
 
@@ -152,33 +159,23 @@ export default function MastersPage() {
             {sub}
           </span>
         </span>
-        {item.is_active ? (
-          <button
-            type="button"
-            onClick={() => setActive(kind, item, false)}
-            style={{
-              minHeight: 44,
-              padding: "0 14px",
-              borderRadius: 999,
-              border: "none",
-              background: "transparent",
-              color: "#B3261E",
-              fontSize: 13.5,
-              fontWeight: 700,
-              cursor: "pointer",
-            }}
-          >
-            Deactivate
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setActive(kind, item, true)}
-            style={{ ...softBtn, minHeight: 44, padding: "0 16px", fontSize: 14 }}
-          >
-            Reactivate
-          </button>
-        )}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={item.is_active}
+          aria-label={`${item.name} active`}
+          title={item.is_active ? "Active — tap to deactivate" : "Inactive — tap to reactivate"}
+          onClick={() => setActive(kind, item, !item.is_active)}
+          style={{
+            width: 56, height: 32, borderRadius: 999, border: "none", flexShrink: 0,
+            background: item.is_active ? "#6A45E8" : "#D8D0F5", cursor: "pointer",
+            display: "flex", alignItems: "center", padding: 4,
+            justifyContent: item.is_active ? "flex-end" : "flex-start",
+            transition: "all .18s ease",
+          }}
+        >
+          <span style={{ width: 24, height: 24, borderRadius: "50%", background: "#fff", boxShadow: claySmallShadow }} />
+        </button>
       </div>
     );
   }
@@ -191,7 +188,7 @@ export default function MastersPage() {
       body: (
         <>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {departments.map((d) =>
+            {visible(departments).map((d) =>
               row("departments", d, d.code ?? "—", d.is_active ? "Active" : "Inactive · history kept"),
             )}
             {departments.length === 0 && (
@@ -233,7 +230,7 @@ export default function MastersPage() {
       body: (
         <>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {batches.map((b) =>
+            {visible(batches).map((b) =>
               row(
                 "batches",
                 b,
@@ -277,11 +274,11 @@ export default function MastersPage() {
     {
       kind: "skills",
       title: "Skills",
-      sub: "Used in drive skill matching",
+      sub: "Used in drive skill matching — add as many as you want, no limit",
       body: (
         <>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {skills.map((s) =>
+            {visible(skills).map((s) =>
               row("skills", s, s.name.slice(0, 2).toUpperCase(), s.is_active ? "Active" : "Inactive · history kept"),
             )}
             {skills.length === 0 && (
@@ -297,6 +294,7 @@ export default function MastersPage() {
                 placeholder="e.g. Kotlin"
                 value={skillName}
                 onChange={(e) => setSkillName(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && skillName.trim() && add("skills")}
               />
             </div>
             <button type="button" style={{ ...primaryBtn, width: "100%" }} onClick={() => add("skills")}>
@@ -313,6 +311,14 @@ export default function MastersPage() {
       <PageTitle
         title="Masters"
         subtitle="Departments, batches and skills used across PlacePath — one list, everywhere."
+      />
+
+      <input
+        style={{ ...inputStyle, marginBottom: 16 }}
+        placeholder="Search departments, batches, skills..."
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        aria-label="Search masters"
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

@@ -92,6 +92,72 @@ export async function listPrepareResources(req: AuthRequest, res: any) {
   res.json({ data: { resources: data, categories } });
 }
 
+// one resource of my college, for the detail page
+export async function getPrepareResource(req: AuthRequest, res: any) {
+
+  const studentId = req.user!.sub;
+  const collegeId = req.user!.college_id!;
+  const resourceId = req.params.id as string;
+
+  const rows = await db
+    .select()
+    .from(prepResources)
+    .where(
+      and(
+        eq(prepResources.id, resourceId),
+        eq(prepResources.collegeId, collegeId),
+        eq(prepResources.isActive, true),
+      ),
+    );
+
+  // another college resource looks like it does not exist
+  if (rows.length === 0) {
+    throw new AppError(404, "RESOURCE_NOT_FOUND", "Resource not found");
+  }
+
+  const r = rows[0];
+
+  const progressRows = await db
+    .select()
+    .from(prepProgress)
+    .where(
+      and(
+        eq(prepProgress.studentId, studentId),
+        eq(prepProgress.resourceId, resourceId),
+      ),
+    );
+
+  let skillName: string | null = null;
+  if (r.skillId) {
+    const skillRows = await db.select().from(skills).where(eq(skills.id, r.skillId));
+    skillName = skillRows[0]?.name ?? null;
+  }
+
+  let companyName: string | null = null;
+  if (r.companyId) {
+    const companyRows = await db.select().from(companies).where(eq(companies.id, r.companyId));
+    companyName = companyRows[0]?.name ?? null;
+  }
+
+  res.json({
+    data: {
+      id: r.id,
+      title: r.title,
+      url: r.url,
+      description: r.description,
+      category: r.category,
+      type: r.type,
+      difficulty: r.difficulty,
+      isFree: r.isFree,
+      skillId: r.skillId,
+      skillName,
+      companyId: r.companyId,
+      companyName,
+      status: progressRows[0]?.status ?? "TODO",
+    },
+  });
+}
+
 // mark a resource done or todo
 export async function setPrepareProgress(req: AuthRequest, res: any) {
 

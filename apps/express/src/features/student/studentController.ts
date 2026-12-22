@@ -344,3 +344,30 @@ export async function setSkills(req: AuthRequest, res: Response) {
   const profile = await buildProfile(userId);
   res.json({ data: { skills: profile.skills } });
 }
+
+// add my own skill: no fixed list, students can add as many as they want
+export async function addCustomSkill(req: AuthRequest, res: Response) {
+
+  const collegeId = req.user!.college_id!;
+  const name = String(req.body.name ?? "").trim().replace(/\s+/g, " ");
+
+  if (!name || name.length > 60) {
+    throw new AppError(400, "VALIDATION_ERROR", "Skill name must be 1-60 characters");
+  }
+
+  const rows = await db.select().from(skills).where(eq(skills.collegeId, collegeId));
+  let skill = rows.find((r) => r.name.toLowerCase() === name.toLowerCase());
+
+  if (!skill) {
+    const inserted = await db
+      .insert(skills)
+      .values({ collegeId, name, isActive: true })
+      .returning();
+    skill = inserted[0];
+  } else if (!skill.isActive) {
+    await db.update(skills).set({ isActive: true }).where(eq(skills.id, skill.id));
+    skill = { ...skill, isActive: true };
+  }
+
+  res.status(201).json({ data: { id: skill.id, name: skill.name, is_active: true } });
+}

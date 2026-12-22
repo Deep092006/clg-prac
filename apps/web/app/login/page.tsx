@@ -105,7 +105,6 @@ function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
   const [error, setError] = useState("");
-  const [demoBusy, setDemoBusy] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
   // bounced here by an expired session: explain it, unsaved work is kept
@@ -114,35 +113,14 @@ function LoginForm() {
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors, isSubmitting },
   } = useForm<SigninInput>({ resolver: zodResolver(signinSchema) });
-
-  // demo rows fill the form on tap, so trying a scenario is one click
-  function fillDemo(email: string, password: string) {
-    setValue("email", email, { shouldValidate: true });
-    setValue("password", password, { shouldValidate: true });
-    setError("");
-  }
-
-  // one tap demo login, one account per role
-  async function demoLogin(role: string, email: string, password: string) {
-    fillDemo(email, password);
-    setDemoBusy(role);
-    try {
-      const user = await login(email, password);
-      router.push(roleHome(user.role));
-    } catch (err) {
-      setError(apiError(err));
-      setDemoBusy("");
-    }
-  }
 
   async function onSubmit(data: SigninInput) {
     setError("");
     try {
       const user = await login(data.email, data.password);
-      router.push(roleHome(user.role));
+      router.push(user.must_change_password ? "/change-password" : roleHome(user.role));
     } catch (err) {
       setError(apiError(err));
     }
@@ -420,7 +398,7 @@ function LoginForm() {
               />
             )}
 
-            <button className="figma-btn" disabled={isSubmitting || demoBusy !== ""}>
+            <button className="figma-btn" disabled={isSubmitting}>
               {isSubmitting ? "Logging in…" : "Log in  →"}
             </button>
 
@@ -448,78 +426,6 @@ function LoginForm() {
             </p>
           </div>
 
-          {/* demo accounts: Deep asked to keep one-tap demo login on this page */}
-          <div
-            style={{
-              marginTop: 24,
-              borderRadius: 24,
-              background: "#F1EDFF",
-              padding: "18px 20px",
-              boxShadow: clay,
-            }}
-          >
-            <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 14.5 }}>Try a demo account</p>
-            <div style={{ marginTop: 10, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-              {[
-                ["Student", "student@demo.edu", "Student@1234"],
-                ["Department", "dept@demo.edu", "Dept@1234"],
-                ["Company", "hr@technova.demo", "Company@1234"],
-                ["Admin", "admin@placepath.local", "Admin@1234"],
-              ].map(([role, email, password]) => (
-                <button
-                  key={role}
-                  type="button"
-                  disabled={demoBusy !== ""}
-                  onClick={() => demoLogin(role, email, password)}
-                  style={{
-                    minHeight: 44,
-                    padding: "8px 12px",
-                    borderRadius: 999,
-                    background: "#FFFFFF",
-                    border: "none",
-                    cursor: demoBusy ? "wait" : "pointer",
-                    fontSize: 13.5,
-                    fontWeight: 700,
-                    color: "#2B2145",
-                    boxShadow: clay,
-                  }}
-                >
-                  {demoBusy === role ? "Logging in…" : role}
-                </button>
-              ))}
-            </div>
-            <p style={{ marginTop: 16, fontFamily: fredoka, fontWeight: 600, fontSize: 14.5 }}>
-              Demo students — password Student@1234
-            </p>
-            <div style={{ marginTop: 6, display: "grid" }}>
-              {[
-                ["student@demo.edu", "Placed, accepted offer"],
-                ["fresh@demo.edu", "Fresh starter, no applications yet"],
-                ["rounds@demo.edu", "In rounds, interviews going on"],
-                ["offer@demo.edu", "Offer pending, decide accept/decline"],
-              ].map(([email, label]) => (
-                <button
-                  key={email}
-                  type="button"
-                  onClick={() => fillDemo(email, "Student@1234")}
-                  className="text-left hover:underline"
-                  style={{
-                    minHeight: 44,
-                    padding: "8px",
-                    borderRadius: 12,
-                    background: "none",
-                    border: "none",
-                    cursor: "pointer",
-                    fontSize: 13,
-                    lineHeight: 1.45,
-                    color: "#655691",
-                  }}
-                >
-                  <span style={{ fontWeight: 700, color: "#2B2145" }}>{email}</span> — {label}
-                </button>
-              ))}
-            </div>
-          </div>
         </section>
       </div>
     </div>

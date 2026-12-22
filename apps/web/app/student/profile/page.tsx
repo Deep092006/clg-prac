@@ -2,7 +2,7 @@
 
 import { CSSProperties, ReactNode, useEffect, useState } from "react";
 import NextLink from "next/link";
-import { get, patch, put, apiError } from "@/lib/api";
+import { get, patch, post, put, apiError } from "@/lib/api";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/draft";
 import { ErrorState, Loading } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
@@ -172,6 +172,7 @@ export default function ProfilePage() {
   const [allSkills, setAllSkills] = useState<Master[]>([]);
   const [form, setForm] = useState<Record<string, string>>({});
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [newSkill, setNewSkill] = useState("");
   const [restored, setRestored] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -260,6 +261,21 @@ export default function ProfilePage() {
     const next = { ...form, [key]: value };
     setForm(next);
     saveDraft(DRAFT_KEY, { form: next, selectedSkills });
+  }
+
+  // dynamic skill: type any skill, add it, no fixed limit
+  async function addSkill() {
+    const name = newSkill.trim();
+    if (!name) return;
+    try {
+      const created = await post<Master>("/student/skills/custom", { name });
+      setAllSkills((prev) => prev.some((x) => x.id === created.id) ? prev : [...prev, created]);
+      if (!selectedSkills.includes(created.id)) toggleSkill(created.id);
+      setNewSkill("");
+      toast(`Skill added: ${created.name}`);
+    } catch (err) {
+      toast(apiError(err), "error");
+    }
   }
 
   function toggleSkill(id: string) {
@@ -736,6 +752,35 @@ export default function ProfilePage() {
             );
           })}
         </div>
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <input
+            value={newSkill}
+            onChange={(e) => setNewSkill(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && addSkill()}
+            placeholder="Type any skill — e.g. Docker"
+            aria-label="New skill name"
+            style={{
+              flex: "1 1 220px", height: 52, borderRadius: 18,
+              border: "2px solid #E3DCFF", padding: "0 14px", fontSize: 16, outline: "none",
+            }}
+          />
+          <button
+            type="button"
+            onClick={addSkill}
+            disabled={!newSkill.trim()}
+            style={{
+              height: 52, padding: "0 26px", borderRadius: 999, border: "none",
+              background: "#6A45E8", color: "#fff", fontFamily: fredoka,
+              fontWeight: 600, fontSize: 16, cursor: "pointer",
+              opacity: newSkill.trim() ? 1 : 0.5,
+            }}
+          >
+            + Add skill
+          </button>
+        </div>
+        <p style={{ fontSize: 13, color: "#6B6390", marginTop: 10 }}>
+          No fixed list — add as many skills as you have.
+        </p>
       </section>
 
       {/* links on a sky-tinted clay panel */}
