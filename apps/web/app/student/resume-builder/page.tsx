@@ -181,6 +181,27 @@ const clayStyles = `
     .clay-pop, .clay-dots span { animation: none !important; }
     .clay-btn { transition: none !important; }
   }
+  /* mobile-only blocks stay hidden on desktop */
+  .rb-m-only { display: none; }
+  @media (max-width: 1023px) {
+    .rb-m-only { display: block; }
+    .rb-root h1 { font-size: 24px !important; line-height: 1.2 !important; }
+    .rb-tools { display: none !important; }
+    .rb-grid { grid-template-columns: 1fr !important; gap: 16px !important; }
+    .rb-chat { height: auto !important; border-radius: 32px !important; }
+    .rb-chat-scroll { max-height: 44dvh; padding: 16px !important; }
+    .rb-input-row { flex-direction: column; align-items: stretch !important; padding: 14px !important; }
+    .rb-input-row .clay-btn { width: 100%; min-height: 52px !important; }
+    .rb-input-row input { font-size: 16px !important; min-height: 52px; border: 1.5px solid #7E6CC4 !important; border-radius: 18px !important; padding: 0 14px !important; background: #fff !important; width: 100%; box-sizing: border-box; }
+    .rb-preview { height: auto !important; border-radius: 32px !important; }
+    .rb-preview-paper { max-height: 60dvh; padding: 20px !important; }
+    .rb-see-more { font-family: var(--font-fredoka), sans-serif; font-weight: 600; font-size: 18px; margin: 22px 0 12px; }
+    .rb-row { background: #fff; border-radius: 28px; box-shadow: inset 6px 6px 12px rgba(255,255,255,.7), inset -6px -6px 12px rgba(43,33,69,.08), 12px 16px 24px rgba(90,70,180,.18); margin-bottom: 12px; overflow: hidden; }
+    .rb-row summary { list-style: none; cursor: pointer; min-height: 64px; display: flex; align-items: center; gap: 14px; padding: 14px 18px; }
+    .rb-row summary::-webkit-details-marker { display: none; }
+    .rb-row .rb-row-body { padding: 4px 18px 18px; }
+    .rb-start-card { padding: 28px 20px !important; }
+  }
 `;
 
 const INPUT_DRAFT_KEY = "resume-builder-input";
@@ -227,7 +248,7 @@ export default function ResumeBuilderPage() {
   }, []);
 
   useEffect(() => {
-    chatEnd.current?.scrollIntoView({ behavior: "smooth" });
+    chatEnd.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [view?.messages.length, sending]);
 
   async function start() {
@@ -348,13 +369,13 @@ export default function ResumeBuilderPage() {
 
   if (!view) {
     return (
-      <div style={{ color: C.ink }}>
+      <div className="rb-root" style={{ color: C.ink }}>
         <style>{clayStyles}</style>
         <PageHeader
           title="AI Resume Builder"
           subtitle="Chat with the agent, watch your resume build live, edit anything directly."
         />
-        <section className="clay-pop" style={{ ...clay(C.white, 36), padding: "40px 36px" }}>
+        <section className="clay-pop rb-start-card" style={{ ...clay(C.white, 36), padding: "40px 36px" }}>
           <div className="text-center">
             <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 22 }}>
               Your resume, built by talking
@@ -391,15 +412,17 @@ export default function ResumeBuilderPage() {
   const headingColor = template === "modern" ? "text-blue-700" : "text-neutral-900";
   const bodyText = template === "compact" ? "text-[13px]" : "text-sm";
 
+  const doneCount = ordered.filter((s) => s.done).length;
+
   return (
-    <div style={{ color: C.ink }}>
+    <div className="rb-root" style={{ color: C.ink }}>
       <style>{clayStyles}</style>
       <PageHeader
         title="AI Resume Builder"
         subtitle="Left: chat with the agent. Right: your live resume — click any line to edit it yourself."
       />
 
-      <div className="mb-5 flex flex-wrap items-center gap-3">
+      <div className="rb-tools mb-5 flex flex-wrap items-center gap-3">
         {TEMPLATES.map((t) => (
           <PuffyButton
             key={t.id}
@@ -422,11 +445,30 @@ export default function ResumeBuilderPage() {
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      
+      {/* mobile coach header, from the mobile design frame */}
+      <section className="rb-m-only clay-pop" style={{ ...clay(C.white, 32), padding: 20, marginBottom: 16 }}>
+        <div className="flex items-center gap-3">
+          <span aria-hidden style={{ ...clay(C.violet, 999, true), width: 48, height: 48, display: "inline-flex", alignItems: "center", justifyContent: "center", color: "#fff", fontFamily: fredoka, fontWeight: 600, fontSize: 15 }}>AI</span>
+          <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 17 }}>Your resume coach</p>
+          <span style={{ marginLeft: "auto" }}>
+            <PuffyChip bg={C.lavender} color={C.violetDeep}>{doneCount} of {ordered.length} done</PuffyChip>
+          </span>
+        </div>
+        <div className="flex items-center" style={{ marginTop: 16, fontSize: 13, fontWeight: 700 }}>
+          <span>Coach progress</span>
+          <span style={{ marginLeft: "auto", color: C.violetDeep }}>Step {Math.min(doneCount + 1, ordered.length)} of {ordered.length}</span>
+        </div>
+        <div aria-hidden style={{ height: 12, borderRadius: 999, background: C.lavenderPale, marginTop: 8, overflow: "hidden" }}>
+          <div style={{ height: "100%", width: `${ordered.length ? (doneCount / ordered.length) * 100 : 0}%`, borderRadius: 999, background: C.violet }} />
+        </div>
+      </section>
+
+<div className="rb-grid grid gap-5 lg:grid-cols-2">
         {/* chat side: soft clay bubbles */}
-        <section className="clay-pop" style={{ ...clay(C.white, 36), height: "70vh", overflow: "hidden" }}>
+        <section className="clay-pop rb-chat" style={{ ...clay(C.white, 36), height: "70vh", overflow: "hidden" }}>
           <div className="flex h-full flex-col">
-            <div className="flex-1 space-y-3 overflow-y-auto" style={{ padding: 20 }}>
+            <div className="rb-chat-scroll flex-1 space-y-3 overflow-y-auto" style={{ padding: 20 }}>
               {view.messages.map((m, i) =>
                 m.role === "student" ? (
                   <div
@@ -488,7 +530,7 @@ export default function ResumeBuilderPage() {
             </div>
 
             <div
-              className="flex items-center gap-3"
+              className="rb-input-row flex items-center gap-3"
               style={{ borderTop: `2px solid ${C.lavender}`, padding: 14 }}
             >
               <div className="min-w-0 flex-1">
@@ -512,9 +554,9 @@ export default function ResumeBuilderPage() {
         </section>
 
         {/* resume side: clay frame, the document inside stays clean paper */}
-        <section className="clay-pop clay-pop-1" style={{ ...clay(C.lavenderPale, 36), height: "70vh", overflow: "hidden", padding: 14 }}>
+        <section className="clay-pop clay-pop-1 rb-preview" style={{ ...clay(C.lavenderPale, 36), height: "70vh", overflow: "hidden", padding: 14 }}>
           <div
-            className="h-full overflow-y-auto"
+            className="rb-preview-paper h-full overflow-y-auto"
             style={{ background: C.white, borderRadius: 24, padding: 28 }}
           >
             <h2 className={`text-2xl font-bold ${headingColor}`}>
@@ -628,6 +670,45 @@ export default function ResumeBuilderPage() {
             )}
           </div>
         </section>
+      </div>
+
+      {/* mobile see-more rows, same controls as the desktop toolbar */}
+      <div className="rb-m-only">
+        <p className="rb-see-more">See more</p>
+        <details className="rb-row">
+          <summary>
+            <span aria-hidden style={{ ...claySmall(C.lavenderPale), width: 44, height: 44, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 18, color: "#5F3FE0" }}>●</span>
+            <span>
+              <span style={{ display: "block", fontFamily: fredoka, fontWeight: 600, fontSize: 16 }}>Templates</span>
+              <span style={{ display: "block", fontSize: 13, color: C.muted, marginTop: 2 }}>Classic · Modern · Compact</span>
+            </span>
+            <span aria-hidden style={{ marginLeft: "auto", color: "#9A3F0E", fontSize: 20 }}>›</span>
+          </summary>
+          <div className="rb-row-body">
+            <div className="flex flex-wrap gap-3">
+              {TEMPLATES.map((t) => (
+                <PuffyButton key={t.id} small tone={template === t.id ? "violet" : "soft"} onClick={() => setTemplate(t.id)}>
+                  {t.label}
+                </PuffyButton>
+              ))}
+            </div>
+          </div>
+        </details>
+        <details className="rb-row">
+          <summary>
+            <span aria-hidden style={{ ...claySmall(C.lavenderPale), width: 44, height: 44, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 18, color: "#9A3F0E" }}>↓</span>
+            <span>
+              <span style={{ display: "block", fontFamily: fredoka, fontWeight: 600, fontSize: 16 }}>Download PDF</span>
+              <span style={{ display: "block", fontSize: 13, color: C.muted, marginTop: 2 }}>Sets it active · selectable text</span>
+            </span>
+            <span aria-hidden style={{ marginLeft: "auto", color: "#9A3F0E", fontSize: 20 }}>›</span>
+          </summary>
+          <div className="rb-row-body">
+            <PuffyButton isLoading={generating} onClick={downloadPdf}>
+              {generating ? "Making PDF..." : "Download PDF"}
+            </PuffyButton>
+          </div>
+        </details>
       </div>
     </div>
   );

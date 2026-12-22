@@ -229,6 +229,67 @@ function daysLeftChip(istText: string | null) {
   return `${days} days left`;
 }
 
+
+// one calm disclosure row for mobile; summary is the full tap target
+function MobileAccordion({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="mobile-accordion" style={{ ...clay(C.white, 24), overflow: "hidden" }}>
+      <summary style={{ minHeight: 56, padding: "17px 20px", fontSize: 15, fontWeight: 600, cursor: "pointer", listStyle: "none" }}>
+        <span className="flex items-center justify-between gap-4">
+          <span>{title}</span>
+          <span aria-hidden className="mobile-chevron" style={{ color: C.muted, fontSize: 20, lineHeight: 1 }}>⌄</span>
+        </span>
+      </summary>
+      <div style={{ padding: "2px 20px 20px" }}>{children}</div>
+    </details>
+  );
+}
+
+// journey blobs sized for one phone column, labels stay readable
+function MobileJourney({
+  stages,
+}: {
+  stages: { label: string; detail: string; state: "done" | "current" | "todo" }[];
+}) {
+  return (
+    <div className="relative flex" style={{ paddingTop: 4 }}>
+      <span
+        aria-hidden
+        className="absolute"
+        style={{ left: "12.5%", right: "12.5%", top: 25, height: 8, borderRadius: 999, background: C.lavenderPale, boxShadow: "inset 2px 2px 4px rgba(43,33,69,0.1)" }}
+      />
+      {stages.map((stage, i) => (
+        <div key={stage.label} className="relative flex flex-1 flex-col items-center text-center" style={{ minWidth: 0, padding: "0 2px" }}>
+          <span
+            aria-hidden
+            className="flex items-center justify-center"
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 999,
+              fontFamily: fredoka,
+              fontWeight: 600,
+              fontSize: 17,
+              color: stage.state === "todo" ? C.muted : C.white,
+              background:
+                stage.state === "done"
+                  ? "radial-gradient(circle at 32% 28%, #7BE3A8, #2FA97C 70%)"
+                  : stage.state === "current"
+                    ? "radial-gradient(circle at 32% 28%, #9B7BFF, #6A45E8 70%)"
+                    : C.lavenderPale,
+              boxShadow: "inset 4px 4px 8px rgba(255,255,255,0.55), inset -4px -4px 8px rgba(43,33,69,0.14), 6px 8px 14px rgba(90,70,180,0.2)",
+            }}
+          >
+            {stage.state === "done" ? "✓" : i + 1}
+          </span>
+          <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 12.5, lineHeight: 1.25, marginTop: 9 }}>{stage.label}</p>
+          <p style={{ fontSize: 11.5, color: C.muted, lineHeight: 1.35, marginTop: 2 }}>{stage.detail}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 interface HomeInfo {
   ready_to_apply: boolean;
   missing_fields: string[];
@@ -406,6 +467,12 @@ export default function OffersPage() {
     });
   }
 
+  // mobile puts the round confirmation first, exactly like the Figma frame
+  const mobileSteps = [...nextSteps].sort((a, b) => {
+    const rank = (key: string) => (key === "round" ? 0 : key === "apply" ? 1 : key === "profile" ? 2 : 3);
+    return rank(a.key) - rank(b.key);
+  });
+
   return (
     <div style={{ color: C.ink }}>
       <style>{`
@@ -428,12 +495,270 @@ export default function OffersPage() {
           0%, 100% { transform: translateY(0) rotate(-3deg); }
           50% { transform: translateY(-6px) rotate(3deg); }
         }
+        .mobile-accordion summary::-webkit-details-marker { display: none; }
+        .mobile-accordion .mobile-chevron { transition: transform .18s ease; }
+        .mobile-accordion[open] .mobile-chevron { transform: rotate(180deg); }
         @media (prefers-reduced-motion: reduce) {
           .clay-pop, .clay-bob { animation: none !important; }
           .clay-btn { transition: none !important; }
         }
       `}</style>
 
+
+      {/* mobile: decision/next step first, detail in More (Figma 70:414) */}
+      <div className="lg:hidden">
+        <div className="clay-pop">
+          <h1 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 24, lineHeight: "30px" }}>Offers</h1>
+          <p style={{ fontSize: 15, lineHeight: "22px", color: C.muted, marginTop: 2 }}>
+            {accepted
+              ? `You're placed at ${accepted.drive.company}.`
+              : pending.length > 0
+                ? "One offer is waiting for your answer."
+                : "No offers yet — and that's normal."}
+          </p>
+          <div style={{ ...clay(C.lavenderPale, 26), display: "flex", alignItems: "center", justifyContent: "center", minHeight: 52, padding: "12px 16px", marginTop: 19, textAlign: "center", fontSize: 14.5, fontWeight: 600 }}>
+            {countsText}
+          </div>
+        </div>
+
+        {accepted && (
+          <>
+            <section className="clay-pop clay-pop-1 relative overflow-hidden" style={{ ...clay(C.mintTint, 30), padding: 20, marginTop: 28 }}>
+              {justAccepted === accepted.id && <Celebration />}
+              <div className="relative">
+                <div className="flex items-start" style={{ gap: 14 }}>
+                  <CompanyTile name={accepted.drive.company} size={52} />
+                  <div className="min-w-0 flex-1">
+                    <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 20, lineHeight: 1.25 }}>{accepted.drive.company}</h2>
+                    <p style={{ fontSize: 13.5, color: C.muted, marginTop: 3 }}>{accepted.drive.role_title} · {accepted.drive.title}</p>
+                  </div>
+                  <PuffyChip bg={C.mint} color={C.mintText}>ACCEPTED</PuffyChip>
+                </div>
+                <p style={{ fontSize: 34, lineHeight: 1, marginTop: 22 }} aria-hidden>🎉</p>
+                <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 24, marginTop: 10 }}>Placed at {accepted.drive.company}</p>
+                <p style={{ fontSize: 14, color: C.muted, lineHeight: 1.55, marginTop: 6 }}>You did the work — applications, rounds, nerves and all. This is yours.</p>
+                <p style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", color: C.muted, marginTop: 20 }}>PACKAGE</p>
+                <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 34, lineHeight: 1.15, color: C.violetDeep }}>₹{accepted.package_lpa} LPA</p>
+                <div className="grid grid-cols-2" style={{ gap: 12, marginTop: 16 }}>
+                  <DetailTile label="ROLE" value={accepted.drive.role_title} />
+                  <DetailTile label="STATUS" value="Accepted" />
+                </div>
+              </div>
+            </section>
+
+            <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 18, marginTop: 36 }}>More</h2>
+            <div style={{ display: "grid", gap: 12, marginTop: 11 }}>
+              <MobileAccordion title="Your offer journey">
+                <MobileJourney
+                  stages={[
+                    { label: "Offer issued", detail: "They chose you", state: "done" },
+                    { label: "Accepted", detail: "You said yes", state: "done" },
+                    { label: "Paperwork", detail: accepted.paperwork_deadline_ist ?? "Cell will confirm", state: accepted.paperwork_deadline_ist ? "current" : "todo" },
+                    { label: "Joining", detail: "Day one", state: "todo" },
+                  ]}
+                />
+              </MobileAccordion>
+              <MobileAccordion title="Your next steps">
+                <div style={{ display: "grid", gap: 14 }}>
+                  {accepted.paperwork_deadline_ist && (
+                    <div>
+                      <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 15 }}>Complete your offer paperwork</p>
+                      <p style={{ fontSize: 13.5, color: C.muted, lineHeight: 1.55, marginTop: 3 }}>
+                        Upload documents by {accepted.paperwork_deadline_ist}
+                        {accepted.paperwork_time_left ? ` · ${accepted.paperwork_time_left}` : ""}
+                      </p>
+                    </div>
+                  )}
+                  <div>
+                    <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 15 }}>Document verification</p>
+                    <p style={{ fontSize: 13.5, color: C.muted, lineHeight: 1.55, marginTop: 3 }}>Keep originals ready. The placement cell confirms your slot by email.</p>
+                  </div>
+                  <div>
+                    <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 15 }}>Prep for joining</p>
+                    <p style={{ fontSize: 13.5, color: C.muted, lineHeight: 1.55, marginTop: 3 }}>30 minutes of your core stack basics, then stop for the day.</p>
+                  </div>
+                </div>
+              </MobileAccordion>
+            </div>
+          </>
+        )}
+
+        {!accepted && pending.map((o) => {
+          const driveInfo = drives.find((d) => d.id === o.drive.id);
+          const stillInPlay = liveApps.filter(
+            (a) => a.id !== o.application_id && ["APPLIED", "SHORTLISTED", "IN_ROUNDS"].includes(a.status),
+          );
+          return (
+            <div key={o.id}>
+              <section className="clay-pop clay-pop-1" style={{ ...clay(C.white, 30), padding: 20, marginTop: 28 }}>
+                <div className="flex items-start" style={{ gap: 14 }}>
+                  <CompanyTile name={o.drive.company} size={52} />
+                  <div className="min-w-0 flex-1">
+                    <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 20, lineHeight: 1.25 }}>{o.drive.company}</h2>
+                    <p style={{ fontSize: 13.5, color: C.muted, marginTop: 3 }}>{o.drive.role_title} · {o.drive.title}</p>
+                    <span style={{ ...claySmall(C.butter), display: "inline-flex", alignItems: "center", minHeight: 36, padding: "7px 16px", marginTop: 10, fontFamily: mono, fontSize: 12.5, fontWeight: 700, color: C.butterText }}>
+                      {daysLeftChip(o.expires_ist)}
+                    </span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2" style={{ gap: 12, marginTop: 18 }}>
+                  <DetailTile label="PACKAGE" value={`₹${o.package_lpa} LPA`} violet />
+                  <DetailTile label="ROLE" value={o.drive.role_title} />
+                  {driveInfo && <DetailTile label="WORK MODE" value={`${driveInfo.work_mode}${driveInfo.location ? ` · ${driveInfo.location}` : ""}`} />}
+                  <div style={{ gridColumn: driveInfo ? undefined : "span 2" }}>
+                    <DetailTile label="EXPIRES" value={o.expires_ist} />
+                  </div>
+                </div>
+                <div style={{ display: "grid", gap: 12, marginTop: 18 }}>
+                  <button
+                    type="button"
+                    className="clay-btn"
+                    disabled={busy === o.id}
+                    onClick={() => act(o, "accept")}
+                    style={{ ...clay(C.violet, 26, true), width: "100%", minHeight: 52, border: "none", color: C.white, fontFamily: fredoka, fontWeight: 600, fontSize: 16, cursor: busy === o.id ? "wait" : "pointer", opacity: busy === o.id ? 0.65 : 1 }}
+                  >
+                    {busy === o.id ? "Working…" : "Accept offer"}
+                  </button>
+                  <button
+                    type="button"
+                    className="clay-btn"
+                    disabled={busy === o.id}
+                    onClick={() => act(o, "decline")}
+                    style={{ ...clay(C.white, 26), width: "100%", minHeight: 52, border: "none", color: C.ink, fontFamily: fredoka, fontWeight: 600, fontSize: 16, cursor: busy === o.id ? "wait" : "pointer", opacity: busy === o.id ? 0.65 : 1 }}
+                  >
+                    Decline
+                  </button>
+                </div>
+                <p style={{ fontSize: 13, color: C.muted, lineHeight: 1.55, marginTop: 14 }}>
+                  Accepting withdraws your other applications automatically. Declining is final for this offer — your other applications stay exactly as they are.
+                </p>
+              </section>
+
+              <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 18, marginTop: 36 }}>More</h2>
+              <div style={{ display: "grid", gap: 12, marginTop: 11 }}>
+                <MobileAccordion title="Your placement journey">
+                  <MobileJourney stages={journeyStages} />
+                </MobileAccordion>
+                {stillInPlay.length > 0 && (
+                  <MobileAccordion title="Still in play">
+                    <p style={{ fontSize: 13.5, color: C.muted, lineHeight: 1.55 }}>
+                      These stay live until you accept. Accepting the {o.drive.company} offer withdraws them.
+                    </p>
+                    <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
+                      {stillInPlay.map((a) => (
+                        <Link key={a.id} href={`/student/applications/${a.id}`} className="flex items-center" style={{ minHeight: 56, gap: 12, color: C.ink, textDecoration: "none" }}>
+                          <CompanyTile name={a.drive.company} size={44} />
+                          <span className="min-w-0 flex-1">
+                            <span style={{ display: "block", fontFamily: fredoka, fontWeight: 600, fontSize: 15 }}>{a.drive.company}</span>
+                            <span style={{ display: "block", fontSize: 13, color: C.muted }}>{a.drive.role_title}</span>
+                          </span>
+                          <StatusBadge status={a.status} />
+                        </Link>
+                      ))}
+                    </div>
+                  </MobileAccordion>
+                )}
+              </div>
+            </div>
+          );
+        })}
+
+        {!accepted && pending.length === 0 && (
+          <>
+            <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 18, lineHeight: "24px", marginTop: 32 }}>Your next steps</h2>
+            <div style={{ display: "grid", gap: 16, marginTop: 11 }}>
+              {mobileSteps.slice(0, 2).map((step) => (
+                <Link
+                  key={step.key}
+                  href={step.href}
+                  className="clay-row flex"
+                  style={{ ...clay(C.white, 30), minHeight: 104, padding: 20, gap: 14, color: C.ink, textDecoration: "none" }}
+                >
+                  {step.tile === "✦" || step.tile === "You" ? (
+                    <span aria-hidden className="flex shrink-0 items-center justify-center" style={{ width: 52, height: 52, borderRadius: 15, background: step.tile === "✦" ? C.violet : "#0F5E5C", color: C.white, fontFamily: fredoka, fontWeight: 600, fontSize: step.tile === "✦" ? 22 : 16 }}>
+                      {step.tile}
+                    </span>
+                  ) : (
+                    <CompanyTile name={step.tile} size={52} />
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span style={{ display: "block", fontFamily: fredoka, fontWeight: 600, fontSize: 17, lineHeight: "22px" }}>
+                      {step.key === "round" && roundApp ? `Confirm your ${roundApp.drive.company} round` : step.title}
+                    </span>
+                    <span style={{ display: "block", fontSize: 13.5, lineHeight: "19px", color: C.muted, marginTop: 4 }}>
+                      {step.key === "round" && roundApp?.next_round
+                        ? `${roundApp.drive.role_title} · ${roundApp.next_round.name}`
+                        : step.key === "apply" && openDrive
+                          ? `Eligible · By ${openDrive.deadline_ist}`
+                          : step.sub}
+                    </span>
+                    <span style={{ ...claySmall(step.chipBg), display: "inline-flex", alignItems: "center", minHeight: 36, padding: "7px 16px", marginTop: 9, fontFamily: mono, fontSize: 12.5, fontWeight: 700, color: step.chipColor }}>
+                      {step.key === "round" && roundApp?.next_round ? roundApp.next_round.scheduled_at_ist ?? step.chip : step.chip}
+                    </span>
+                  </span>
+                  <span aria-hidden style={{ color: C.muted, fontSize: 24, lineHeight: 1, paddingTop: 12 }}>›</span>
+                </Link>
+              ))}
+              {mobileSteps.length === 0 && (
+                <p style={{ fontSize: 14, color: C.muted, lineHeight: 1.6 }}>Nothing needs you right now. When a drive opens or a round is scheduled, it will show up here first.</p>
+              )}
+              <Link href="/student/drives" className="clay-btn" style={{ ...clay(C.white, 26), display: "flex", alignItems: "center", justifyContent: "center", minHeight: 52, color: C.violetDeep, fontFamily: fredoka, fontWeight: 600, fontSize: 15, textDecoration: "none" }}>
+                Browse company drives →
+              </Link>
+            </div>
+
+            <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 18, lineHeight: "24px", marginTop: 36 }}>More</h2>
+            <div style={{ display: "grid", gap: 12, marginTop: 11 }}>
+              <MobileAccordion title="Your placement journey">
+                <MobileJourney stages={journeyStages} />
+                {mobileSteps.length > 2 && (
+                  <div style={{ display: "grid", gap: 8, marginTop: 18 }}>
+                    {mobileSteps.slice(2).map((step) => (
+                      <Link key={step.key} href={step.href} className="flex items-center justify-between" style={{ minHeight: 48, gap: 12, color: C.ink, textDecoration: "none", fontFamily: fredoka, fontWeight: 600, fontSize: 14.5 }}>
+                        <span>{step.title}</span><span aria-hidden style={{ color: C.muted }}>›</span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </MobileAccordion>
+              <MobileAccordion title="When an offer arrives">
+                <div style={{ display: "grid", gap: 16 }}>
+                  {[
+                    ["A respond-by date", "Shown here in IST, with a countdown. Take your time, read every line."],
+                    ["Accepting withdraws the rest", "Your other active applications close automatically — we say so before you confirm."],
+                    ["Declining is final", "For that offer only. Your other applications stay exactly as they are."],
+                    ["Then, calm paperwork", "Documents and verification steps appear here, one at a time."],
+                  ].map(([title, body]) => (
+                    <div key={title}>
+                      <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 15 }}>{title}</p>
+                      <p style={{ fontSize: 13.5, color: C.muted, lineHeight: 1.55, marginTop: 3 }}>{body}</p>
+                    </div>
+                  ))}
+                </div>
+              </MobileAccordion>
+            </div>
+          </>
+        )}
+
+        {closedOffers.length > 0 && (
+          <div style={{ display: "grid", gap: 12, marginTop: 24 }}>
+            {closedOffers.map((o) => (
+              <section key={o.id} style={{ ...clay(C.lavenderPale, 30), padding: 20, opacity: 0.92 }}>
+                <div className="flex items-center" style={{ gap: 14 }}>
+                  <CompanyTile name={o.drive.company} size={48} />
+                  <div className="min-w-0 flex-1">
+                    <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 17 }}>{o.drive.company}</p>
+                    <p style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>{o.drive.role_title} · ₹{o.package_lpa} LPA</p>
+                  </div>
+                  <StatusBadge status={o.status} />
+                </div>
+              </section>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="hidden lg:block">
       <div className="clay-pop">
         <h1 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 34, lineHeight: 1.15 }}>Offers</h1>
         <p style={{ fontSize: 15, color: C.muted, marginTop: 6, lineHeight: 1.55 }}>
@@ -927,6 +1252,7 @@ export default function OffersPage() {
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 }

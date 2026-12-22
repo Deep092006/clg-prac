@@ -138,6 +138,50 @@ function hoursLeft(timeLeft: string) {
   return count * 24;
 }
 
+// mobile accordion row, 72px tall like Figma frame 70:632
+function MobileAccordion({
+  title,
+  sub,
+  children,
+}: {
+  title: string;
+  sub: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section style={{ ...clay(C.white, 28), padding: "14px 16px" }}>
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="flex w-full items-center"
+        style={{
+          gap: 12,
+          minHeight: 44,
+          padding: 0,
+          border: "none",
+          background: "transparent",
+          textAlign: "left",
+          color: C.ink,
+          cursor: "pointer",
+        }}
+      >
+        <span className="min-w-0 flex-1">
+          <span style={{ display: "block", fontFamily: fredoka, fontWeight: 600, fontSize: 15.5 }}>
+            {title}
+          </span>
+          <span style={{ display: "block", fontSize: 13, color: C.muted, marginTop: 2 }}>{sub}</span>
+        </span>
+        <span aria-hidden style={{ fontSize: 16, color: C.muted }}>
+          {open ? "⌃" : "⌄"}
+        </span>
+      </button>
+      {open && <div style={{ marginTop: 12 }}>{children}</div>}
+    </section>
+  );
+}
+
 export default function DriveDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const toast = useToast();
@@ -240,6 +284,9 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
   const hours = hoursLeft(drive.time_left);
   const closed = drive.status === "CLOSED" || drive.time_left === "Deadline passed";
   const urgent = hours !== null && hours < 48;
+  const firstFailedReason = drive.reasons.find((r) => !r.passed)?.message;
+  const closedLabel =
+    drive.status !== "PUBLISHED" ? "This drive is closed" : drive.time_left === "Deadline passed" ? "Deadline passed" : null;
 
   const facts: [string, string][] = [
     ["Package", packageText(drive.package_min_lpa, drive.package_max_lpa)],
@@ -274,6 +321,416 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
         }
       `}</style>
 
+      {/* mobile layout, values from Figma frame 70:632 */}
+      <div className="lg:hidden" style={{ paddingBottom: 76 }}>
+        <div className="flex items-center justify-between" style={{ gap: 12 }}>
+          <Link
+            href="/student/drives"
+            className="clay-btn"
+            style={{
+              ...claySmall(C.white),
+              display: "inline-flex",
+              alignItems: "center",
+              minHeight: 44,
+              padding: "8px 20px",
+              fontFamily: fredoka,
+              fontWeight: 600,
+              fontSize: 15,
+              color: C.violetDeep,
+              textDecoration: "none",
+            }}
+          >
+            ‹ All drives
+          </Link>
+          <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 18 }}>Drive detail</p>
+        </div>
+
+        {/* hero */}
+        <section
+          className="clay-pop"
+          style={{
+            ...clay(C.lavender, 32),
+            background:
+              "radial-gradient(420px 220px at 92% -40px, rgba(255,181,158,0.55), transparent 65%), radial-gradient(340px 200px at -40px 110%, rgba(155,232,200,0.45), transparent 65%), #EAE4FF",
+            padding: 16,
+            marginTop: 12,
+          }}
+        >
+          <div className="flex items-start" style={{ gap: 12 }}>
+            <CompanyTile name={drive.company.name} size={56} />
+            <div className="min-w-0 flex-1">
+              <h1 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 24, lineHeight: 1.25 }}>
+                {drive.company.name}
+              </h1>
+              <p style={{ fontSize: 15, color: C.muted, marginTop: 2, lineHeight: 1.4 }}>
+                {drive.role_title}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center" style={{ gap: 10, marginTop: 16 }}>
+            {applied ? (
+              <PuffyChip bg={C.mintTint} color={C.mintText}>✓ Applied</PuffyChip>
+            ) : drive.eligible ? (
+              <PuffyChip bg={C.mintTint} color={C.mintText}>✓ Eligible</PuffyChip>
+            ) : (
+              <PuffyChip bg={C.peachTint} color={C.peachText}>✗ Not eligible yet</PuffyChip>
+            )}
+            {closed ? (
+              <PuffyChip bg={C.peachTint} color={C.peachText}>
+                {drive.status === "CLOSED" ? "Closed" : "Deadline passed"}
+              </PuffyChip>
+            ) : (
+              <PuffyChip bg={urgent ? C.peachTint : C.butter} color={urgent ? C.peachText : C.butterText}>
+                {drive.time_left}
+              </PuffyChip>
+            )}
+            {drive.package_min_lpa !== null && (
+              <span
+                className="ml-auto"
+                style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 17, color: C.violetDeep }}
+              >
+                {packageText(drive.package_min_lpa, drive.package_max_lpa)}
+              </span>
+            )}
+          </div>
+        </section>
+
+        {justApplied && (
+          <section
+            className="clay-pop relative overflow-hidden"
+            style={{ ...clay("#E9F9EE", 32), padding: "24px 20px", marginTop: 16, textAlign: "center" }}
+          >
+            <Celebration />
+            <div className="relative">
+              <p style={{ fontSize: 32 }} aria-hidden>🎉</p>
+              <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 22, marginTop: 6 }}>
+                Application in. Nicely done.
+              </h2>
+              <p style={{ fontSize: 14, color: C.muted, marginTop: 6, lineHeight: 1.55 }}>
+                {drive.company.name} has your profile. Start the prep pack below — that&apos;s how shortlists happen.
+              </p>
+              <div className="flex flex-wrap justify-center" style={{ gap: 10, marginTop: 16 }}>
+                <PuffyButton href="/student/applications">Track application</PuffyButton>
+                <PuffyButton tone="soft" href="/student/prepare">Start preparing</PuffyButton>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* key facts, two columns */}
+        <section className="clay-pop clay-pop-1" style={{ ...clay(C.white, 32), padding: 16, marginTop: 16 }}>
+          <div className="grid grid-cols-2" style={{ gap: "18px 16px" }}>
+            {(
+              [
+                ["Deadline", drive.deadline_ist],
+                ["Mode · Place", drive.location ? `${drive.work_mode.charAt(0) + drive.work_mode.slice(1).toLowerCase()} · ${drive.location}` : drive.work_mode.charAt(0) + drive.work_mode.slice(1).toLowerCase()],
+                ["Openings", drive.openings !== null ? String(drive.openings) : "—"],
+                ["Resume", drive.resume_required ? "Required" : "Optional"],
+              ] as [string, string][]
+            ).map(([label, value]) => (
+              <div key={label} className="min-w-0">
+                <p style={{ fontSize: 12.5, color: C.muted }}>{label}</p>
+                <p style={{ fontSize: 14.5, fontWeight: 600, marginTop: 2, lineHeight: 1.4 }}>{value}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* eligibility brief */}
+        <section
+          className="clay-pop clay-pop-1"
+          style={{
+            ...clay(drive.eligible ? C.mintTint : C.peachTint, 32),
+            padding: 16,
+            marginTop: 16,
+          }}
+        >
+          <h2
+            style={{
+              fontFamily: fredoka,
+              fontWeight: 600,
+              fontSize: 17,
+              color: drive.eligible ? C.mintText : C.peachText,
+            }}
+          >
+            {drive.eligible ? "✓ You clear every bar" : "✗ Not eligible yet"}
+          </h2>
+          <p
+            style={{
+              fontSize: 14,
+              color: drive.eligible ? C.mintText : C.peachText,
+              marginTop: 4,
+              lineHeight: 1.5,
+            }}
+          >
+            {drive.eligible
+              ? "Department, batch, marks — all clear."
+              : drive.reasons
+                  .filter((r) => !r.passed)
+                  .map((r) => r.message)
+                  .join(" · ")}
+          </p>
+        </section>
+
+        {/* skills brief */}
+        {drive.skills.length > 0 && (
+          <section className="clay-pop clay-pop-2" style={{ ...clay(C.white, 32), padding: 16, marginTop: 16 }}>
+            <div className="flex items-center justify-between" style={{ gap: 12 }}>
+              <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 17 }}>
+                Skills · {drive.match.matched} of {drive.match.total} listed
+              </h2>
+              <span className="flex shrink-0" style={{ gap: 5 }} aria-hidden>
+                {Array.from({ length: drive.match.total }).map((_, i) => (
+                  <span
+                    key={i}
+                    style={{
+                      width: 10,
+                      height: 10,
+                      borderRadius: 999,
+                      background: i < drive.match.matched ? "#2FA97C" : C.lavender,
+                    }}
+                  />
+                ))}
+              </span>
+            </div>
+            {drive.skills.some((s) => mySkillIds.includes(s.id)) && (
+              <p style={{ fontSize: 14.5, color: C.mintText, marginTop: 10, lineHeight: 1.5 }}>
+                ✓ {drive.skills.filter((s) => mySkillIds.includes(s.id)).map((s) => s.name).join(" · ")}
+              </p>
+            )}
+            {drive.skills.some((s) => !mySkillIds.includes(s.id)) && (
+              <p style={{ fontSize: 14.5, color: C.butterText, marginTop: 4, lineHeight: 1.5 }}>
+                ○ Still to learn:{" "}
+                {drive.skills.filter((s) => !mySkillIds.includes(s.id)).map((s) => s.name).join(" · ")}
+              </p>
+            )}
+          </section>
+        )}
+
+        {/* detail accordions keep the page short */}
+        <div style={{ display: "grid", gap: 16, marginTop: 16 }}>
+          <MobileAccordion title="About the role" sub="See details — work, team & expectations">
+            {drive.description ? (
+              <p className="whitespace-pre-wrap" style={{ fontSize: 14, color: C.muted, lineHeight: 1.6 }}>
+                {drive.description}
+              </p>
+            ) : (
+              <p style={{ fontSize: 14, color: C.muted, lineHeight: 1.6 }}>
+                {drive.role_title} at {drive.company.name} — {drive.title}.{" "}
+                {drive.location ? `${drive.work_mode} in ${drive.location}.` : drive.work_mode}
+              </p>
+            )}
+          </MobileAccordion>
+
+          <MobileAccordion title="Rounds & process" sub="See details — assessment, then interviews">
+            <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 16 }}>
+              Prep for {drive.company.name}
+            </p>
+            {packError ? (
+              <div style={{ marginTop: 10 }}>
+                <p style={{ fontSize: 14, color: C.muted, lineHeight: 1.55 }}>
+                  The resources picked for {drive.company.name} didn&apos;t load.
+                </p>
+                <button
+                  type="button"
+                  className="clay-btn"
+                  onClick={() => loadPack(drive.company.id)}
+                  style={{
+                    ...claySmall(C.lavenderPale),
+                    marginTop: 10,
+                    minHeight: 44,
+                    padding: "8px 18px",
+                    border: "none",
+                    fontFamily: fredoka,
+                    fontWeight: 600,
+                    fontSize: 14,
+                    color: C.ink,
+                    cursor: "pointer",
+                  }}
+                >
+                  Try again
+                </button>
+              </div>
+            ) : pack.length > 0 ? (
+              <div style={{ marginTop: 12, display: "grid", gap: 10 }}>
+                {pack.slice(0, 3).map((r) => (
+                  <div
+                    key={r.id}
+                    className="flex items-center"
+                    style={{ ...claySmall(C.lavenderPale), borderRadius: 24, minHeight: 48, padding: "8px 12px 8px 16px", gap: 10 }}
+                  >
+                    <a
+                      href={r.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="min-w-0 flex-1"
+                      style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 14, color: C.ink, textDecoration: "none", lineHeight: 1.3 }}
+                    >
+                      {r.title}
+                    </a>
+                    <span
+                      style={{
+                        ...claySmall(r.status === "DONE" ? C.mint : C.white),
+                        padding: "6px 12px",
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: r.status === "DONE" ? C.mintText : C.muted,
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {r.status === "DONE" ? "Done" : "To do"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p style={{ fontSize: 14, color: C.muted, marginTop: 10, lineHeight: 1.55 }}>
+                {packLoaded
+                  ? `No pack picked for ${drive.company.name} yet — the full library still has your back.`
+                  : "Loading your prep pack…"}
+              </p>
+            )}
+            <div className="flex flex-wrap" style={{ gap: 10, marginTop: 16 }}>
+              <PuffyButton href="/student/ats-checker">ATS check →</PuffyButton>
+              <PuffyButton tone="soft" href="/student/mock-interview">Mock interview →</PuffyButton>
+            </div>
+            <Link
+              href="/student/prepare"
+              style={{ display: "inline-block", marginTop: 14, fontSize: 14, fontWeight: 700, color: C.violetDeep, textDecoration: "none" }}
+            >
+              Open full Prepare library →
+            </Link>
+          </MobileAccordion>
+
+          <MobileAccordion title="Full eligibility & criteria" sub="See details — every bar, checked">
+            <div style={{ display: "grid", gap: 8 }}>
+              {drive.reasons.map((r) => (
+                <div
+                  key={r.rule}
+                  className="flex items-center"
+                  style={{
+                    gap: 12,
+                    minHeight: 44,
+                    padding: "8px 16px 8px 8px",
+                    borderRadius: 999,
+                    background: r.passed ? C.mintTint : C.peachTint,
+                  }}
+                >
+                  <span
+                    aria-hidden
+                    className="flex shrink-0 items-center justify-center"
+                    style={{
+                      width: 26,
+                      height: 26,
+                      borderRadius: 999,
+                      fontSize: 13,
+                      fontWeight: 700,
+                      color: "#FFFFFF",
+                      background: r.passed
+                        ? "radial-gradient(circle at 32% 28%, #7BE3A8, #2FA97C 70%)"
+                        : "radial-gradient(circle at 32% 28%, #FFC4AC, #E0653A 70%)",
+                    }}
+                  >
+                    {r.passed ? "✓" : "✗"}
+                  </span>
+                  <span style={{ fontSize: 14, color: r.passed ? C.mintText : C.peachText }}>{r.message}</span>
+                </div>
+              ))}
+            </div>
+          </MobileAccordion>
+        </div>
+
+        <p style={{ fontSize: 13, color: C.muted, marginTop: 16, lineHeight: 1.5 }}>
+          Applying shares your profile snapshot — you&apos;ll confirm first.
+        </p>
+
+        {/* bottom apply bar: one big button only, same as Profile save bar */}
+        {!showConsent && (
+          <div
+            className="lg:hidden"
+            style={{
+              position: "fixed",
+              left: 20,
+              right: 20,
+              bottom: "calc(12px + env(safe-area-inset-bottom))",
+              zIndex: 20,
+              ...clay(C.white, 999),
+              boxShadow:
+                "inset 6px 6px 12px rgba(255,255,255,0.7), inset -6px -6px 12px rgba(43,33,69,0.08), 0 -8px 28px rgba(90,70,180,0.22), 12px 16px 24px rgba(90,70,180,0.18)",
+              padding: 8,
+            }}
+          >
+            {applied ? (
+              <Link
+                href="/student/applications"
+                className="clay-btn"
+                style={{
+                  ...clay(C.violet, 999, true),
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  width: "100%",
+                  minHeight: 52,
+                  padding: "12px 24px",
+                  fontFamily: fredoka,
+                  fontWeight: 600,
+                  fontSize: 16,
+                  color: "#FFFFFF",
+                  textDecoration: "none",
+                }}
+              >
+                Track application →
+              </Link>
+            ) : drive.can_apply ? (
+              <button
+                type="button"
+                className="clay-btn"
+                disabled={busy}
+                onClick={() => setShowConsent(true)}
+                style={{
+                  ...clay(C.violet, 999, true),
+                  width: "100%",
+                  minHeight: 52,
+                  padding: "12px 24px",
+                  border: "none",
+                  cursor: busy ? "wait" : "pointer",
+                  fontFamily: fredoka,
+                  fontWeight: 600,
+                  fontSize: 16,
+                  color: "#FFFFFF",
+                  opacity: busy ? 0.65 : 1,
+                }}
+              >
+                {busy ? "Applying…" : "Apply now →"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled
+                aria-disabled="true"
+                style={{
+                  ...clay(closedLabel ? C.lavenderPale : C.peachTint, 999),
+                  width: "100%",
+                  minHeight: 52,
+                  padding: "10px 18px",
+                  border: "none",
+                  cursor: "not-allowed",
+                  fontFamily: fredoka,
+                  fontWeight: 600,
+                  fontSize: 14.5,
+                  lineHeight: 1.3,
+                  color: closedLabel ? C.muted : C.peachText,
+                }}
+              >
+                {closedLabel ?? (firstFailedReason ? `Not eligible — ${firstFailedReason}` : "Not eligible yet")}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* desktop layout stays exactly as before */}
+      <div className="hidden lg:block">
       <Link
         href="/student/drives"
         className="clay-btn"
@@ -651,6 +1108,8 @@ export default function DriveDetail({ params }: { params: Promise<{ id: string }
             </div>
           </div>
         </section>
+      </div>
+
       </div>
 
       {/* consent modal */}

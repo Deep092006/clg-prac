@@ -3,10 +3,11 @@
 
 import { CSSProperties, ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
-import { get, apiError} from "@/lib/api";
+import { get, post, apiError } from "@/lib/api";
 import { ApplicationSummary } from "@/lib/types";
 import { ErrorState, Loading, StatusBadge } from "@/components/astryx-ui";
 import { CompanyTile, JourneyStage } from "@/components/vibe";
+import { useToast } from "@/components/toast";
 
 // clay palette
 const C = {
@@ -208,9 +209,48 @@ function cardTint(a: ApplicationSummary) {
   return C.white;
 }
 
+
+// status words and tints for the compact mobile cards
+const mobileStatus: Record<string, { label: string; bg: string; color: string }> = {
+  APPLIED: { label: "In review", bg: "#EAF5FF", color: "#1D4E79" },
+  SHORTLISTED: { label: "Shortlisted", bg: C.lavender, color: C.violetDeep },
+  IN_ROUNDS: { label: "In rounds", bg: "#FFE29A", color: "#6B4E00" },
+  OFFERED: { label: "Offer received", bg: C.mint, color: "#14532D" },
+  ACCEPTED: { label: "Placed", bg: C.mint, color: "#14532D" },
+  REJECTED: { label: "Not selected", bg: "#FFE9E1", color: "#7A2E14" },
+  WITHDRAWN: { label: "Withdrawn", bg: C.lavenderPale, color: C.muted },
+  DECLINED: { label: "Offer declined", bg: "#FFE9E1", color: "#7A2E14" },
+};
+
+function MobileChip({ status }: { status: string }) {
+  const chip = mobileStatus[status] ?? { label: status, bg: C.lavenderPale, color: C.muted };
+  return (
+    <span style={{ ...claySmall(chip.bg), display: "inline-flex", alignItems: "center", minHeight: 36, padding: "7px 16px", fontSize: 13, fontWeight: 700, color: chip.color }}>
+      {chip.label}
+    </span>
+  );
+}
+
+// one calm disclosure row; the summary itself is the 56px tap target
+function MobileAccordion({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="mobile-accordion" style={{ ...clay(C.white, 24), overflow: "hidden" }}>
+      <summary style={{ minHeight: 56, padding: "17px 20px", fontSize: 15, fontWeight: 600, cursor: "pointer", listStyle: "none" }}>
+        <span className="flex items-center justify-between gap-4">
+          <span>{title}</span>
+          <span aria-hidden className="mobile-chevron" style={{ color: C.muted, fontSize: 20, lineHeight: 1 }}>⌄</span>
+        </span>
+      </summary>
+      <div style={{ padding: "2px 20px 20px" }}>{children}</div>
+    </details>
+  );
+}
+
 export default function ApplicationsPage() {
   const [apps, setApps] = useState<ApplicationSummary[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState("");
+  const toast = useToast();
 
   function load() {
     setLoadError(null);
@@ -235,6 +275,30 @@ export default function ApplicationsPage() {
   if (!apps) return <Loading />;
 
   const live = apps.filter((a) => a.status !== "REJECTED" && a.status !== "WITHDRAWN" && a.status !== "DECLINED");
+  const closedApps = apps.filter((a) => a.status === "REJECTED" || a.status === "WITHDRAWN" || a.status === "DECLINED");
+  const actionApps = live.filter(
+    (a) => a.status === "OFFERED" || (a.next_round && !a.next_round.attendance_confirmed),
+  );
+  const calmApps = live.filter((a) => !actionApps.includes(a));
+  const inRounds = live.filter((a) => a.status === "IN_ROUNDS" || a.status === "SHORTLISTED").length;
+  const offerCount = live.filter((a) => a.status === "OFFERED" || a.status === "ACCEPTED").length;
+
+  // mobile confirm uses the same server-first flow as application detail
+  async function confirmAttendance(a: ApplicationSummary) {
+    if (!a.next_round) return;
+    setConfirming(a.id);
+    try {
+      await post(`/student/applications/${a.id}/confirm-attendance`, {
+        round_id: a.next_round.id,
+      });
+      toast("Attendance confirmed — see you there");
+      load();
+    } catch (err) {
+      toast(apiError(err), "error");
+    } finally {
+      setConfirming("");
+    }
+  }
 
   return (
     <div style={{ color: C.ink }}>
@@ -254,12 +318,139 @@ export default function ApplicationsPage() {
         }
         .clay-row { transition: transform .2s ${SPRING}; }
         .clay-row:hover { transform: translateY(-3px); }
+        .mobile-accordion summary::-webkit-details-marker { display: none; }
+        .mobile-accordion .mobile-chevron { transition: transform .18s ease; }
+        .mobile-accordion[open] .mobile-chevron { transform: rotate(180deg); }
         @media (prefers-reduced-motion: reduce) {
           .clay-pop { animation: none !important; }
           .clay-btn, .clay-row { transition: none !important; }
         }
       `}</style>
 
+
+      {/* mobile: priority first, detail tucked into More (Figma 70:5399) */}
+      <div className="lg:hidden">
+        <div className="clay-pop">
+          <h1 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 24, lineHeight: "30px" }}>My applications</h1>
+          <p style={{ fontSize: 15, lineHeight: "22px", color: C.muted, marginTop: 2 }}>
+            {live.length} applied · {inRounds} in rounds · {offerCount} offer{offerCount === 1 ? "" : "s"}
+          </p>
+        </div>
+
+        {apps.length === 0 ? (
+          <div className="clay-pop clay-pop-1" style={{ ...clay(C.white, 30), padding: 20, marginTop: 28 }}>
+            <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 18 }}>Your first application starts here</p>
+            <p style={{ fontSize: 13.5, color: C.muted, lineHeight: 1.55, marginTop: 6 }}>
+              Pick a drive that matches your profile and apply. This page will track every step.
+            </p>
+            <Link href="/student/drives" className="clay-btn" style={{ ...clay(C.violet, 26, true), display: "flex", alignItems: "center", justifyContent: "center", minHeight: 52, marginTop: 16, color: C.white, fontFamily: fredoka, fontWeight: 600, fontSize: 16, textDecoration: "none" }}>
+              Browse company drives
+            </Link>
+          </div>
+        ) : (
+          <>
+            <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 18, lineHeight: "24px", marginTop: 27 }}>Needs your move</h2>
+            <div style={{ display: "grid", gap: 20, marginTop: 11 }}>
+              {actionApps.map((a) => (
+                <section key={a.id} style={{ ...clay(C.white, 30), padding: 20 }}>
+                  <Link href={`/student/applications/${a.id}`} className="flex" style={{ gap: 14, color: C.ink, textDecoration: "none" }}>
+                    <CompanyTile name={a.drive.company} size={52} />
+                    <span className="min-w-0 flex-1">
+                      <span style={{ display: "block", fontFamily: fredoka, fontWeight: 600, fontSize: 17, lineHeight: "22px" }}>
+                        {a.drive.company} — {a.drive.role_title}
+                      </span>
+                      <span style={{ display: "block", fontSize: 13.5, lineHeight: "19px", color: C.muted, marginTop: 4 }}>
+                        {a.next_round
+                          ? `${a.next_round.name} · ${a.next_round.scheduled_at_ist ?? "date to be announced"}`
+                          : "An offer is waiting for your answer."}
+                      </span>
+                      <span style={{ display: "block", marginTop: 9 }}><MobileChip status={a.status} /></span>
+                    </span>
+                  </Link>
+                  {a.next_round && !a.next_round.attendance_confirmed ? (
+                    <button
+                      type="button"
+                      className="clay-btn"
+                      disabled={confirming === a.id}
+                      onClick={() => confirmAttendance(a)}
+                      style={{ ...clay(C.violet, 26, true), width: "100%", minHeight: 52, marginTop: 16, border: "none", color: C.white, fontFamily: fredoka, fontWeight: 600, fontSize: 16, cursor: confirming === a.id ? "wait" : "pointer", opacity: confirming === a.id ? 0.65 : 1 }}
+                    >
+                      {confirming === a.id ? "Confirming…" : "Confirm — I'll be there"}
+                    </button>
+                  ) : (
+                    <Link href="/student/offers" className="clay-btn" style={{ ...clay(C.violet, 26, true), display: "flex", alignItems: "center", justifyContent: "center", minHeight: 52, marginTop: 16, color: C.white, fontFamily: fredoka, fontWeight: 600, fontSize: 16, textDecoration: "none" }}>
+                      See your offer
+                    </Link>
+                  )}
+                </section>
+              ))}
+
+              {calmApps.map((a) => (
+                <Link key={a.id} href={`/student/applications/${a.id}`} className="clay-row flex items-center" style={{ ...clay(C.white, 30), minHeight: 92, padding: 20, gap: 14, color: C.ink, textDecoration: "none" }}>
+                  <CompanyTile name={a.drive.company} size={52} />
+                  <span className="min-w-0 flex-1">
+                    <span style={{ display: "block", fontFamily: fredoka, fontWeight: 600, fontSize: 17, lineHeight: "22px" }}>
+                      {a.drive.company} — {a.drive.role_title}
+                    </span>
+                    <span style={{ display: "block", fontSize: 13.5, lineHeight: "19px", color: C.muted, marginTop: 4 }}>
+                      {a.next_round
+                        ? `${a.next_round.name} · attendance confirmed`
+                        : a.status === "APPLIED"
+                          ? "In review · No action needed"
+                          : nextLine(a)}
+                    </span>
+                  </span>
+                  <span aria-hidden style={{ color: C.muted, fontSize: 24, lineHeight: 1 }}>›</span>
+                </Link>
+              ))}
+
+              {actionApps.length === 0 && calmApps.length === 0 && (
+                <p style={{ fontSize: 14, color: C.muted, lineHeight: 1.55 }}>Nothing needs you right now.</p>
+              )}
+            </div>
+
+            <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 18, lineHeight: "24px", marginTop: 36 }}>More</h2>
+            <div style={{ display: "grid", gap: 12, marginTop: 11 }}>
+              <MobileAccordion title="Application timelines">
+                <div style={{ display: "grid", gap: 26 }}>
+                  {live.map((a) => (
+                    <div key={a.id}>
+                      <Link href={`/student/applications/${a.id}`} style={{ display: "flex", minHeight: 44, alignItems: "center", justifyContent: "space-between", gap: 12, color: C.ink, textDecoration: "none", fontFamily: fredoka, fontWeight: 600, fontSize: 15 }}>
+                        <span>{a.drive.company}</span><span aria-hidden style={{ color: C.muted }}>›</span>
+                      </Link>
+                      <ClayJourney stages={stagesFor(a)} />
+                    </div>
+                  ))}
+                  {live.length === 0 && <p style={{ fontSize: 14, color: C.muted }}>No live application timelines.</p>}
+                </div>
+              </MobileAccordion>
+              <MobileAccordion title={`Closed applications (${closedApps.length})`}>
+                {closedApps.length === 0 ? (
+                  <p style={{ fontSize: 14, color: C.muted, lineHeight: 1.55 }}>No closed applications yet; finished drives will rest here.</p>
+                ) : (
+                  <div style={{ display: "grid", gap: 10 }}>
+                    {closedApps.map((a) => (
+                      <Link key={a.id} href={`/student/applications/${a.id}`} className="flex items-center" style={{ minHeight: 56, gap: 12, color: C.ink, textDecoration: "none" }}>
+                        <CompanyTile name={a.drive.company} size={44} />
+                        <span className="min-w-0 flex-1">
+                          <span style={{ display: "block", fontFamily: fredoka, fontWeight: 600, fontSize: 15 }}>{a.drive.company}</span>
+                          <span style={{ display: "block", fontSize: 13, color: C.muted }}>{mobileStatus[a.status]?.label ?? a.status}</span>
+                        </span>
+                        <span aria-hidden style={{ color: C.muted, fontSize: 22 }}>›</span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </MobileAccordion>
+              <Link href="/student/drives" className="clay-btn" style={{ ...clay(C.white, 26), display: "flex", alignItems: "center", justifyContent: "center", minHeight: 52, color: C.violetDeep, fontFamily: fredoka, fontWeight: 600, fontSize: 15, textDecoration: "none" }}>
+                Browse company drives →
+              </Link>
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="hidden lg:block">
       <div className="clay-pop">
         <h1 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 34, lineHeight: 1.15 }}>My applications</h1>
         <p style={{ fontSize: 15, color: C.muted, marginTop: 6, maxWidth: 560, lineHeight: 1.55 }}>
@@ -305,6 +496,7 @@ export default function ApplicationsPage() {
           })}
         </div>
       )}
+      </div>
     </div>
   );
 }

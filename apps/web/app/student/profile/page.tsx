@@ -7,6 +7,7 @@ import { clearDraft, loadDraft, saveDraft } from "@/lib/draft";
 import { ErrorState, Loading } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
 import { Selector } from "@astryxdesign/core/Selector";
+import { Check, ChevronRight, Send, Sparkles, Target, Trophy } from "lucide-react";
 import { TextInput } from "@astryxdesign/core/TextInput";
 
 interface Profile {
@@ -174,6 +175,32 @@ export default function ProfilePage() {
   const [restored, setRestored] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [openSection, setOpenSection] = useState<string | null>(null);
+  const [counts, setCounts] = useState<Record<string, number> | null>(null);
+  const [ats, setAts] = useState<{ score: number; band: string } | null>(null);
+
+  // mobile design extras: season counts + latest ATS, quiet on failure
+  useEffect(() => {
+    get<{ application_counts: Record<string, number> }>("/student/home")
+      .then((h) => setCounts(h.application_counts))
+      .catch(() => {});
+    get<{ score: number; band: string }[]>("/student/ats-check")
+      .then((reports) => {
+        if (reports[0]) setAts({ score: reports[0].score, band: reports[0].band.replaceAll("_", " ").toLowerCase().replace(/^./, (c) => c.toUpperCase()) });
+      })
+      .catch(() => {});
+  }, []);
+
+  // open one edit section on mobile and bring it into view
+  function openEdit(id: string) {
+    const next = openSection === id ? null : id;
+    setOpenSection(next);
+    if (next) {
+      setTimeout(() => {
+        document.getElementById(`profile-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
+    }
+  }
 
   async function load() {
     setLoadError(null);
@@ -329,10 +356,178 @@ export default function ProfilePage() {
           .clay-pop { animation: none !important; }
           .clay-btn { transition: none !important; }
         }
+        /* mobile: form sections open one at a time from the edit rows */
+        @media (max-width: 1023px) {
+          .profile-section { display: none; padding: 20px !important; scroll-margin-top: 84px; }
+          .profile-section.open { display: block; }
+          .profile-scope .clay-btn { min-height: 44px; }
+        }
       `}</style>
 
+
+      {/* mobile summary first, like the figma frame: ready card, counts, edit rows */}
+      <div className="lg:hidden">
+        <div className="flex items-start justify-between gap-3">
+          <h1 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 28, lineHeight: 1.15 }}>Profile</h1>
+          <span style={{ ...claySmall(C.mint), padding: "8px 14px", fontSize: 13.5, fontWeight: 700, color: "#14532D", whiteSpace: "nowrap" }}>
+            ✓ {9 - profile.missing_fields.length}/9 ready
+          </span>
+        </div>
+        <p style={{ fontSize: 15, color: C.muted, marginTop: 4 }}>What companies see when you apply.</p>
+
+        <section className="clay-pop" style={{ ...clay(C.white, 32), padding: 20, marginTop: 18 }}>
+          <div className="flex items-center gap-4">
+            <span
+              aria-hidden
+              className="flex shrink-0 flex-col items-center justify-center"
+              style={{
+                width: 96,
+                height: 96,
+                borderRadius: "50%",
+                background: "radial-gradient(circle at 32% 26%, #C9F5E0, #5FD3A5 60%, #2FA97C)",
+                boxShadow: "inset 6px 6px 12px rgba(255,255,255,0.45), inset -6px -6px 12px rgba(0,0,0,0.15), 0 0 0 10px #EAE4FF, 10px 14px 20px rgba(90,70,180,0.25)",
+                color: "#14532D",
+              }}
+            >
+              <span style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 28, lineHeight: 1 }}>{9 - profile.missing_fields.length}/9</span>
+              <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, marginTop: 3 }}>READY</span>
+            </span>
+            <div className="min-w-0">
+              <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 20 }}>
+                {profile.missing_fields.length === 0 ? "Ready to apply" : "Almost ready"}
+              </p>
+              <p style={{ fontSize: 13.5, color: C.muted, marginTop: 3 }}>
+                {profile.missing_fields.length === 0
+                  ? "Profile complete · 9 of 9 done"
+                  : `${9 - profile.missing_fields.length} of 9 done · missing ${profile.missing_fields.join(", ").replaceAll("_", " ")}`}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {profile.cgpa !== null && (
+                  <span style={{ ...claySmall(C.lavenderPale), padding: "7px 13px", fontSize: 13, fontWeight: 700, color: C.violetDeep }}>
+                    CGPA {profile.cgpa}
+                  </span>
+                )}
+                {ats && (
+                  <span style={{ ...claySmall(C.mintTint), padding: "7px 13px", fontSize: 13, fontWeight: 700, color: "#14532D" }}>
+                    ATS {ats.score}/100 {ats.band}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="clay-btn"
+            onClick={() => openEdit(openSection ?? "personal")}
+            style={{ ...clay(C.violet, 999, true), width: "100%", minHeight: 52, marginTop: 18, border: "none", cursor: "pointer", fontFamily: fredoka, fontWeight: 600, fontSize: 16, color: "#FFFFFF" }}
+          >
+            Edit profile
+          </button>
+        </section>
+
+        {counts && (
+          <section className="clay-pop clay-pop-1" style={{ ...clay(C.white, 32), padding: "18px 8px", marginTop: 16 }}>
+            <div className="grid grid-cols-3 text-center">
+              {[
+                { icon: <Send size={18} color={C.violet} />, value: Object.values(counts).reduce((a, b) => a + b, 0), label: "Applied", color: "#1D4E79" },
+                { icon: <Target size={18} color={C.violet} />, value: (counts.IN_ROUNDS ?? 0) + (counts.SHORTLISTED ?? 0), label: "In rounds", color: "#6B4E00" },
+                { icon: <Trophy size={18} color={C.violet} />, value: (counts.OFFERED ?? 0) + (counts.ACCEPTED ?? 0), label: "Offers", color: "#14532D" },
+              ].map((s, i) => (
+                <div key={s.label} style={i > 0 ? { borderLeft: `2px solid ${C.lavender}` } : undefined}>
+                  <p className="flex items-center justify-center gap-1.5" style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 24 }}>
+                    {s.icon} {s.value}
+                  </p>
+                  <p style={{ fontSize: 13, fontWeight: 600, color: s.color, marginTop: 2 }}>{s.label}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+        {counts && (
+          <p style={{ fontSize: 13.5, color: C.muted, textAlign: "center", marginTop: 10 }}>
+            {Object.values(counts).reduce((a, b) => a + b, 0)} applied · {(counts.IN_ROUNDS ?? 0) + (counts.SHORTLISTED ?? 0)} in rounds · {(counts.OFFERED ?? 0) + (counts.ACCEPTED ?? 0)} offers
+          </p>
+        )}
+
+        <div className="flex items-baseline justify-between" style={{ marginTop: 22, marginBottom: 12 }}>
+          <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 19 }}>Edit your profile</h2>
+          <span style={{ fontSize: 13, color: C.muted }}>Tap a row to edit</span>
+        </div>
+        <div className="space-y-3">
+          {[
+            {
+              id: "personal",
+              icon: <Send size={20} color={C.violet} />,
+              tint: C.lavenderPale,
+              title: "Personal details",
+              sub: [profile.full_name, profile.department?.code, profile.batch?.name].filter(Boolean).join(" · "),
+            },
+            {
+              id: "academics",
+              icon: <Check size={20} color="#14532D" />,
+              tint: C.mintTint,
+              title: "Academics",
+              sub: profile.cgpa !== null ? `CGPA ${profile.cgpa} · ${profile.active_backlogs ? `${profile.active_backlogs} backlogs` : "No backlogs"}` : "Add your CGPA and marks",
+            },
+            {
+              id: "skills",
+              icon: <Sparkles size={20} color="#6B4E00" />,
+              tint: C.butterTint,
+              title: "Skills",
+              sub: profile.skills.length
+                ? `${profile.skills.slice(0, 3).map((s) => s.name).join(", ")}${profile.skills.length > 3 ? ` +${profile.skills.length - 3} more` : ""}`
+                : "Pick the skills you have",
+            },
+            {
+              id: "links",
+              icon: <Target size={20} color={C.violet} />,
+              tint: C.lavenderPale,
+              title: "Resume & links",
+              sub: ats ? `ATS ${ats.score}/100 ${ats.band} · tap to update` : "GitHub, LinkedIn, portfolio",
+            },
+          ].map((row) => (
+            <button
+              key={row.id}
+              type="button"
+              aria-expanded={openSection === row.id}
+              onClick={() => openEdit(row.id)}
+              className="flex w-full items-center gap-3 text-left"
+              style={{ ...clay(C.white, 30), minHeight: 76, padding: "14px 18px", border: "none", cursor: "pointer", color: C.ink }}
+            >
+              <span aria-hidden className="flex shrink-0 items-center justify-center" style={{ width: 44, height: 44, borderRadius: "50%", background: row.tint }}>
+                {row.icon}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span style={{ display: "block", fontFamily: fredoka, fontWeight: 600, fontSize: 16 }}>{row.title}</span>
+                <span style={{ display: "block", fontSize: 13, color: C.muted, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.sub}</span>
+              </span>
+              <ChevronRight size={20} color={C.muted} style={{ transform: openSection === row.id ? "rotate(90deg)" : "none", transition: "transform .2s ease", flexShrink: 0 }} />
+            </button>
+          ))}
+
+          <NextLink
+            href="/student/resumes"
+            className="flex w-full items-center gap-3"
+            style={{ ...clay(C.white, 30), minHeight: 76, padding: "14px 18px", color: C.ink, textDecoration: "none" }}
+          >
+            <span aria-hidden className="flex shrink-0 items-center justify-center" style={{ width: 44, height: 44, borderRadius: "50%", background: C.peach }}>
+              <Send size={20} color="#7A2E14" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span style={{ display: "block", fontFamily: fredoka, fontWeight: 600, fontSize: 16 }}>Snapshot & preview</span>
+              <span style={{ display: "block", fontSize: 13, color: C.muted, marginTop: 2 }}>Preview what companies see</span>
+            </span>
+            <ChevronRight size={20} color={C.muted} style={{ flexShrink: 0 }} />
+          </NextLink>
+        </div>
+
+        <p style={{ fontSize: 13.5, color: C.muted, textAlign: "center", lineHeight: 1.55, marginTop: 18 }}>
+          Edits apply to future applications. Sent snapshots stay frozen.
+        </p>
+      </div>
+
       {/* page header in clay type, save stays one puffy tap away */}
-      <header className="clay-pop flex flex-wrap items-start justify-between gap-4" style={{ marginBottom: 20 }}>
+      <header className="clay-pop hidden flex-wrap items-start justify-between gap-4 lg:flex" style={{ marginBottom: 20 }}>
         <div>
           <h1 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 34, lineHeight: 1.15 }}>
             My Profile
@@ -346,7 +541,7 @@ export default function ProfilePage() {
         </PuffyButton>
       </header>
 
-      <div className="clay-pop clay-pop-1" style={{ marginBottom: 24 }}>
+      <div className="clay-pop clay-pop-1 hidden lg:block" style={{ marginBottom: 24 }}>
         <PuffyButton href="/student/resumes" tone="soft">
           My resumes →
         </PuffyButton>
@@ -403,7 +598,7 @@ export default function ProfilePage() {
       )}
 
       {/* basic details on a white clay panel */}
-      <section className="clay-pop clay-pop-1" style={{ ...clay(C.white, 32), padding: "26px 28px", marginBottom: 20 }}>
+      <section id="profile-personal" className={`profile-section clay-pop clay-pop-1 ${openSection === "personal" ? "open" : ""}`} style={{ ...clay(C.white, 32), padding: "26px 28px", marginBottom: 20 }}>
         <SectionTitle blob={C.lavender}>Basic details</SectionTitle>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           <TextInput label="Full name" value={profile.full_name} isDisabled />
@@ -465,7 +660,7 @@ export default function ProfilePage() {
       </section>
 
       {/* academics on a mint-tinted clay panel */}
-      <section className="clay-pop clay-pop-2" style={{ ...clay(C.mintTint, 32), padding: "26px 28px", marginBottom: 20 }}>
+      <section id="profile-academics" className={`profile-section clay-pop clay-pop-2 ${openSection === "academics" ? "open" : ""}`} style={{ ...clay(C.mintTint, 32), padding: "26px 28px", marginBottom: 20 }}>
         <SectionTitle blob={C.mint} hint="Eligibility checks use these numbers">
           Academics
         </SectionTitle>
@@ -516,7 +711,7 @@ export default function ProfilePage() {
       </section>
 
       {/* skills as puffy toggle pills */}
-      <section className="clay-pop clay-pop-2" style={{ ...clay(C.white, 32), padding: "26px 28px", marginBottom: 20 }}>
+      <section id="profile-skills" className={`profile-section clay-pop clay-pop-2 ${openSection === "skills" ? "open" : ""}`} style={{ ...clay(C.white, 32), padding: "26px 28px", marginBottom: 20 }}>
         <SectionTitle blob={C.peach} hint="Pick the skills you have — drives show your match">
           Skills
         </SectionTitle>
@@ -550,7 +745,7 @@ export default function ProfilePage() {
       </section>
 
       {/* links on a sky-tinted clay panel */}
-      <section className="clay-pop clay-pop-3" style={{ ...clay(C.skyTint, 32), padding: "26px 28px" }}>
+      <section id="profile-links" className={`profile-section clay-pop clay-pop-3 ${openSection === "links" ? "open" : ""}`} style={{ ...clay(C.skyTint, 32), padding: "26px 28px" }}>
         <SectionTitle blob={C.skyTint}>Links</SectionTitle>
         <div className="mt-5 grid gap-4 md:grid-cols-3">
           <TextInput
@@ -576,6 +771,29 @@ export default function ProfilePage() {
           />
         </div>
       </section>
+
+      {/* mobile save bar: always one thumb tap away, clear of the drawer hint */}
+      <div
+        className="lg:hidden"
+        style={{
+          position: "sticky",
+          bottom: 12,
+          zIndex: 20,
+          marginTop: 20,
+          ...clay(C.white, 999),
+          padding: 8,
+        }}
+      >
+        <button
+          type="button"
+          className="clay-btn"
+          disabled={busy}
+          onClick={save}
+          style={{ ...clay(C.violet, 999, true), width: "100%", minHeight: 52, border: "none", cursor: busy ? "wait" : "pointer", fontFamily: fredoka, fontWeight: 600, fontSize: 16, color: "#FFFFFF", opacity: busy ? 0.65 : 1 }}
+        >
+          {busy ? "Saving…" : "Save profile"}
+        </button>
+      </div>
     </div>
   );
 }

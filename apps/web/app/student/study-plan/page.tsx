@@ -247,11 +247,14 @@ export default function StudyPlanPage() {
   }
 
   const totalTasks = view?.days.reduce((n, d) => n + d.tasks.length, 0) ?? 0;
+  // first open task is the "next" one, highlighted on mobile like figma
+  const nextTaskId =
+    view?.days.flatMap((d) => d.tasks).find((t) => !t.done)?.id ?? null;
   const doneTasks =
     view?.days.reduce((n, d) => n + d.tasks.filter((t) => t.done).length, 0) ?? 0;
 
   return (
-    <div style={{ color: C.ink }}>
+    <div className="pp-study" style={{ color: C.ink }}>
       <style>{`
         .clay-pop { animation: clayPop .6s ${SPRING} both; }
         .clay-pop-1 { animation-delay: .06s; }
@@ -267,25 +270,46 @@ export default function StudyPlanPage() {
           .clay-pop { animation: none !important; }
           .clay-row, .clay-fill { transition: none !important; }
         }
+        /* mobile below lg: today first, generate form after the plan */
+        @media (max-width: 1023px) {
+          .pp-study { display: flex; flex-direction: column; }
+          .pp-study > header { order: 0; margin-bottom: 16px !important; }
+          .pp-study .pp-title { font-size: 24px !important; }
+          .pp-study .pp-sub { font-size: 13.5px !important; margin-top: 4px !important; }
+          .pp-study .pp-plan-grid { order: 1; }
+          .pp-study .pp-generate { order: 2; padding: 20px !important; border-radius: 32px !important; margin-bottom: 0 !important; }
+          .pp-study .pp-empty { order: 1; padding: 20px !important; border-radius: 32px !important; }
+          .pp-study .pp-generate-form { flex-direction: column; align-items: stretch !important; }
+          .pp-study .pp-generate-form > * { width: 100% !important; }
+          .pp-study .pp-generate-form button { min-height: 52px; width: 100%; }
+          .pp-study .pp-plan-summary { padding: 20px !important; border-radius: 32px !important; }
+          .pp-study .pp-day { padding: 20px !important; border-radius: 32px !important; }
+          .pp-study .pp-task { padding: 13px 14px !important; border-radius: 22px !important; }
+          .pp-study .pp-next-task { background: #FFF6DE !important; }
+          .pp-study .pp-chat { height: clamp(340px, 55dvh, 560px) !important; border-radius: 32px !important; }
+          .pp-study .pp-chat input { font-size: 16px; }
+          .pp-study .pp-chat button { min-height: 48px; flex: 0 0 auto; }
+          .pp-study input, .pp-study select { font-size: 16px; }
+        }
       `}</style>
 
       {/* page header in clay type */}
       <header className="clay-pop" style={{ marginBottom: 24 }}>
-        <h1 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 34, lineHeight: 1.15 }}>
+        <h1 className="pp-title" style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 34, lineHeight: 1.15 }}>
           AI Study Plan
         </h1>
-        <p style={{ fontSize: 15, color: C.muted, marginTop: 6, lineHeight: 1.55 }}>
+        <p className="pp-sub" style={{ fontSize: 15, color: C.muted, marginTop: 6, lineHeight: 1.55 }}>
           Your days, planned around your gaps and deadlines. Tell the chat what to change — like &apos;make Day 4 lighter&apos;.
         </p>
       </header>
 
       {/* generate form on a white clay panel */}
-      <section className="clay-pop clay-pop-1" style={{ ...clay(C.white, 32), padding: "26px 28px", marginBottom: 24 }}>
+      <section className="clay-pop clay-pop-1 pp-generate" style={{ ...clay(C.white, 32), padding: "26px 28px", marginBottom: 24 }}>
         <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 21 }}>
           {view ? "Naya plan banao (purana archive ho jayega)" : "Apna plan banao"}
         </h2>
 
-        <div className="mt-4 flex flex-wrap items-end gap-3">
+        <div className="pp-generate-form mt-4 flex flex-wrap items-end gap-3">
           <Selector
             label="Target"
             placeholder="General placement prep"
@@ -354,10 +378,10 @@ export default function StudyPlanPage() {
       </section>
 
       {view && (
-        <div className="grid gap-5 lg:grid-cols-3">
+        <div className="pp-plan-grid grid gap-5 lg:grid-cols-3">
           <div className="lg:col-span-2">
             {/* plan summary: mint clay panel with puffy progress */}
-            <section className="clay-pop clay-pop-2" style={{ ...clay(C.mintTint, 32), padding: "24px 28px", marginBottom: 20 }}>
+            <section className="clay-pop clay-pop-2 pp-plan-summary" style={{ ...clay(C.mintTint, 32), padding: "24px 28px", marginBottom: 20 }}>
               <div className="flex flex-wrap items-center gap-3">
                 <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 20 }}>
                   {view.plan.title}
@@ -387,7 +411,7 @@ export default function StudyPlanPage() {
                 const dayDone = d.tasks.filter((t) => t.done).length;
                 const allDone = d.tasks.length > 0 && dayDone === d.tasks.length;
                 return (
-                  <section key={d.id} className="clay-pop" style={{ ...clay(C.white, 32), padding: "24px 28px" }}>
+                  <section key={d.id} className="clay-pop pp-day" style={{ ...clay(C.white, 32), padding: "24px 28px" }}>
                     <div className="flex items-start gap-4">
                       <span
                         className="flex shrink-0 items-center justify-center"
@@ -434,7 +458,7 @@ export default function StudyPlanPage() {
                       {d.tasks.map((t) => (
                         <div
                           key={t.id}
-                          className="clay-row flex items-start gap-3"
+                          className={`clay-row pp-task flex items-start gap-3${t.id === nextTaskId ? " pp-next-task" : ""}`}
                           style={{
                             ...clay(t.done ? C.mintTint : C.lavenderPale, 20),
                             padding: "13px 16px",
@@ -490,7 +514,7 @@ export default function StudyPlanPage() {
           {/* refine chat: clay panel, puffy bubbles */}
           <div className="lg:sticky lg:top-4">
             <section
-              className="clay-pop clay-pop-2"
+              className="clay-pop clay-pop-2 pp-chat"
               style={{ ...clay(C.white, 32), height: "70vh", overflow: "hidden" }}
             >
               <div className="flex h-full flex-col">
@@ -579,7 +603,7 @@ export default function StudyPlanPage() {
       )}
 
       {!view && (
-        <section className="clay-pop" style={{ ...clay(C.lavenderPale, 32), padding: "24px 28px" }}>
+        <section className="clay-pop pp-empty" style={{ ...clay(C.lavenderPale, 32), padding: "24px 28px" }}>
           <p style={{ fontSize: 14.5, color: C.muted, lineHeight: 1.6 }}>
             Abhi koi plan nahi hai. Upar form bharo aur Generate dabao — ya{" "}
             <Link href="/student/prepare" as={NextLink} weight="semibold">

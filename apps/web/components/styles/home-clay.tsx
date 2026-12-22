@@ -4,9 +4,9 @@
 
 import { CSSProperties, ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Send, Sparkles, Star, Target, Zap } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, Clock3, Menu, Route, Send, Sparkles, Star, Target, Zap } from "lucide-react";
 import { CompanyTile, JourneyStage, SkillDots } from "@/components/vibe";
-import { DriveSummary } from "@/lib/types";
+import { DriveSummary, packageText } from "@/lib/types";
 import { HomeViewProps } from "./types";
 
 // clay palette
@@ -16,6 +16,8 @@ const C = {
   violet: "#6A45E8",
   violetDeep: "#5F3FE0",
   peach: "#FFB59E",
+  peachTint: "#FFE9E1",
+  peachText: "#9A3F0E",
   mint: "#9BE8C8",
   mintTint: "#E4FAF0",
   mintText: "#14532D",
@@ -297,6 +299,85 @@ function IconTile({ bg, children }: { bg: string; children: ReactNode }) {
   );
 }
 
+
+// figma date chip is short: "Wed 23 Dec · 10 AM IST"
+function shortDate(words: string | null) {
+  if (!words) return "Date coming soon";
+  return words.replace(",", " ·").replace(":00", "");
+}
+
+function weekdayLong(words: string | null | undefined) {
+  const day = words?.split(" ")[0];
+  const names: Record<string, string> = {
+    Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday",
+    Fri: "Friday", Sat: "Saturday", Sun: "Sunday",
+  };
+  return day ? names[day] ?? "today" : "today";
+}
+
+function workModeText(drive: DriveSummary) {
+  const mode = drive.work_mode.toLowerCase().replace(/^./, (c) => c.toUpperCase());
+  return drive.location ? `${mode} · ${drive.location}` : mode;
+}
+
+// one see-more row on mobile: icon circle, title, sub, chevron
+function MobileSeeRow({
+  href, icon, title, sub, iconBg = C.lavenderPale, iconColor = C.violet,
+}: {
+  href: string;
+  icon: ReactNode;
+  title: string;
+  sub: string;
+  iconBg?: string;
+  iconColor?: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className="clay-row flex items-center"
+      style={{
+        ...clay(C.white, 30),
+        minHeight: 76,
+        padding: "14px 18px",
+        gap: 16,
+        color: C.ink,
+        textDecoration: "none",
+      }}
+    >
+      <span
+        aria-hidden
+        style={{
+          ...claySmall(iconBg),
+          width: 44,
+          height: 44,
+          flexShrink: 0,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          color: iconColor,
+        }}
+      >
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span
+          className="block truncate"
+          style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 16, lineHeight: "21px" }}
+        >
+          {title}
+        </span>
+        <span
+          className="block truncate"
+          style={{ fontSize: 13, color: C.muted, lineHeight: "17px", marginTop: 7 }}
+        >
+          {sub}
+        </span>
+      </span>
+      <ChevronRight size={22} color={C.violet} style={{ flexShrink: 0 }} />
+    </Link>
+  );
+}
+
 export function HomeClay(p: HomeViewProps) {
   const {
     firstName, greeting, headline, seniorLine, heroCta, ready,
@@ -427,6 +508,497 @@ export function HomeClay(p: HomeViewProps) {
   const hasMoves =
     placed || pendingOffers.length > 0 || roundApps.length > 0 || eligibleDrives.length > 0;
 
+  // mobile home follows figma 66:132: one priority, closing drive, counts, see more
+  const unconfirmedRound = roundApps.find(
+    (a) => !(a.next_round!.attendance_confirmed || confirmedRounds.has(a.next_round!.id)),
+  );
+  const priorityDrive = eligibleDrives[0];
+  const closingDrive =
+    eligibleDrives.find((d) => d.id !== priorityDrive?.id) ?? eligibleDrives[0];
+
+  type MobilePriority = {
+    bg: string;
+    tile: ReactNode;
+    title: string;
+    sub: string;
+    chip: string;
+    chipBg: string;
+    chipColor: string;
+    button: string;
+    href?: string;
+    onClick?: () => void;
+    disabled?: boolean;
+  };
+
+  let mobilePriority: MobilePriority;
+  if (unconfirmedRound) {
+    const round = unconfirmedRound.next_round!;
+    mobilePriority = {
+      bg: C.butterTint,
+      tile: <CompanyTile name={unconfirmedRound.drive.company} size={52} />,
+      title: `Confirm ${unconfirmedRound.drive.company} round`,
+      sub: `${round.name} · ${unconfirmedRound.drive.role_title}`,
+      chip: shortDate(round.scheduled_at_ist),
+      chipBg: C.butter,
+      chipColor: C.butterText,
+      button: pendingRounds?.has(round.id) ? "Confirming…" : "Confirm I'll be there",
+      onClick: () => onConfirm(unconfirmedRound.id, round.id),
+      disabled: pendingRounds?.has(round.id),
+    };
+  } else if (pendingOffers[0]) {
+    const offer = pendingOffers[0];
+    mobilePriority = {
+      bg: C.mintTint,
+      tile: <CompanyTile name={offer.drive.company} size={52} />,
+      title: `Offer from ${offer.drive.company}`,
+      sub: `${offer.drive.role_title} · read it slowly, then decide`,
+      chip: `Respond by ${shortDate(offer.expires_ist)}`,
+      chipBg: C.mint,
+      chipColor: C.mintText,
+      button: "See your offer",
+      href: "/student/offers",
+    };
+  } else if (placed) {
+    mobilePriority = {
+      bg: C.mintTint,
+      tile: <CompanyTile name={placedCompany ?? "Offer"} size={52} />,
+      title: "Complete your offer paperwork",
+      sub: `${placedCompany ?? "Your company"} · ${placedRole ?? "your role"}`,
+      chip: acceptedOffer?.paperwork_time_left
+        ? `${acceptedOffer.paperwork_time_left} · ${shortDate(acceptedOffer.paperwork_deadline_ist)}`
+        : "Paperwork next",
+      chipBg: C.mint,
+      chipColor: C.mintText,
+      button: "See your offer",
+      href: "/student/offers",
+    };
+  } else if (!ready && nextNeededLabel) {
+    mobilePriority = {
+      bg: C.lavenderPale,
+      tile: (
+        <span
+          aria-hidden
+          style={{
+            ...claySmall(C.violet),
+            borderRadius: 15,
+            width: 52,
+            height: 52,
+            flexShrink: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            color: "#FFFFFF",
+          }}
+        >
+          <Check size={24} strokeWidth={2.6} />
+        </span>
+      ),
+      title: "Finish your profile",
+      sub: `Add your ${nextNeededLabel} and every drive opens up`,
+      chip: `${totalDone} of ${totalFields} ready`,
+      chipBg: C.lavender,
+      chipColor: C.violetDeep,
+      button: `Add ${nextNeededLabel}`,
+      href: "/student/profile",
+    };
+  } else if (priorityDrive) {
+    mobilePriority = {
+      bg: C.butterTint,
+      tile: <CompanyTile name={priorityDrive.company.name} size={52} />,
+      title: `Apply to ${priorityDrive.company.name}`,
+      sub: `${priorityDrive.role_title} · ${priorityDrive.match.matched} of ${priorityDrive.match.total} listed skills`,
+      chip: priorityDrive.time_left,
+      chipBg: C.butter,
+      chipColor: C.butterText,
+      button: "See drive and apply",
+      href: `/student/drives/${priorityDrive.id}`,
+    };
+  } else if (roundApps[0]) {
+    const app = roundApps[0];
+    mobilePriority = {
+      bg: C.mintTint,
+      tile: <CompanyTile name={app.drive.company} size={52} />,
+      title: `You're confirmed — ${app.drive.company}`,
+      sub: `${app.next_round!.name} · ${app.drive.role_title}`,
+      chip: shortDate(app.next_round!.scheduled_at_ist),
+      chipBg: C.mint,
+      chipColor: C.mintText,
+      button: "Open application",
+      href: `/student/applications/${app.id}`,
+    };
+  } else {
+    mobilePriority = {
+      bg: C.lavenderPale,
+      tile: (
+        <span
+          aria-hidden
+          style={{
+            ...claySmall(C.violet),
+            borderRadius: 15,
+            width: 52,
+            height: 52,
+            flexShrink: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            color: "#FFFFFF",
+          }}
+        >
+          <Sparkles size={23} />
+        </span>
+      ),
+      title: "You're all caught up",
+      sub: "No drives need you today. Sharpen one skill instead.",
+      chip: "Quiet day",
+      chipBg: C.lavender,
+      chipColor: C.violetDeep,
+      button: "Open prepare",
+      href: "/student/prepare",
+    };
+  }
+
+  const mobileButtonStyle: CSSProperties = {
+    ...clay(C.violet, 999, true),
+    width: "100%",
+    minHeight: 52,
+    marginTop: 12,
+    border: "none",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    fontFamily: fredoka,
+    fontWeight: 600,
+    fontSize: 16,
+    color: "#FFFFFF",
+    textDecoration: "none",
+    cursor: mobilePriority.disabled ? "wait" : "pointer",
+    opacity: mobilePriority.disabled ? 0.65 : 1,
+  };
+
+  const shortStatus: Record<string, string> = {
+    APPLIED: "in review",
+    SHORTLISTED: "shortlisted",
+    IN_ROUNDS: "in rounds",
+    OFFERED: "offer waiting",
+    ACCEPTED: "placed",
+    DECLINED: "offer declined",
+    REJECTED: "not selected",
+    WITHDRAWN: "withdrawn",
+  };
+  const statusRank: Record<string, number> = {
+    ACCEPTED: 0, OFFERED: 1, IN_ROUNDS: 2, SHORTLISTED: 3, APPLIED: 4,
+  };
+  const applicationsSub =
+    applications.length === 0
+      ? "No applications yet · drives are waiting"
+      : [...applications]
+          .sort((a, b) => (statusRank[a.status] ?? 9) - (statusRank[b.status] ?? 9))
+          .slice(0, 2)
+          .map(
+            (a) =>
+              `${a.drive.company.replace(/\s+\d{6,}$/, "")} ${shortStatus[a.status] ?? statusWords[a.status] ?? a.status}`,
+          )
+          .join(" · ");
+  const prepareDay = weekdayLong(roundApps[0]?.next_round?.scheduled_at_ist);
+
+  const mobileHome = (
+    <div>
+      <h1 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 18, lineHeight: "23px", margin: 0 }}>
+        Do this first
+      </h1>
+
+      <section
+        className="clay-pop"
+        style={{ ...clay(mobilePriority.bg, 32), padding: "20px 20px 14px", marginTop: 7 }}
+      >
+        <div className="flex items-start" style={{ gap: 14 }}>
+          {mobilePriority.tile}
+          <div className="min-w-0 flex-1">
+            <h2
+              style={{
+                fontFamily: fredoka,
+                fontWeight: 600,
+                fontSize: 17,
+                lineHeight: "22px",
+              }}
+            >
+              {mobilePriority.title}
+            </h2>
+            <p style={{ fontSize: 13.5, color: C.muted, lineHeight: "18px", marginTop: 6 }}>
+              {mobilePriority.sub}
+            </p>
+          </div>
+        </div>
+
+        <span
+          style={{
+            ...claySmall(mobilePriority.chipBg),
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 8,
+            minHeight: 36,
+            maxWidth: "100%",
+            padding: "0 14px",
+            marginTop: 10,
+            fontFamily: mono,
+            fontSize: 12,
+            fontWeight: 700,
+            color: mobilePriority.chipColor,
+          }}
+        >
+          <CalendarDays size={18} style={{ flexShrink: 0 }} />
+          <span className="truncate">{mobilePriority.chip}</span>
+        </span>
+
+        {mobilePriority.href ? (
+          <Link href={mobilePriority.href} className="clay-btn" style={mobileButtonStyle}>
+            {mobilePriority.button}
+          </Link>
+        ) : (
+          <button
+            type="button"
+            className="clay-btn"
+            style={mobileButtonStyle}
+            onClick={mobilePriority.onClick}
+            disabled={mobilePriority.disabled}
+          >
+            {mobilePriority.button}
+          </button>
+        )}
+      </section>
+
+      <h2
+        style={{
+          fontFamily: fredoka,
+          fontWeight: 600,
+          fontSize: 18,
+          lineHeight: "23px",
+          margin: "56px 0 0",
+        }}
+      >
+        Closing soon
+      </h2>
+
+      {closingDrive ? (
+        <Link
+          href={`/student/drives/${closingDrive.id}`}
+          className="clay-row block"
+          style={{ color: C.ink, textDecoration: "none", marginTop: 7 }}
+        >
+          <section style={{ ...clay(C.peachTint, 32), padding: "20px 20px 6px" }}>
+            <div className="flex items-start" style={{ gap: 14 }}>
+              <CompanyTile name={closingDrive.company.name} size={52} />
+              <div className="min-w-0 flex-1">
+                <h3
+                  className="truncate"
+                  style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 17, lineHeight: "22px" }}
+                >
+                  {closingDrive.company.name} — {closingDrive.role_title}
+                </h3>
+                <div className="flex flex-wrap items-center" style={{ gap: 10, marginTop: 6 }}>
+                  <span
+                    style={{
+                      ...claySmall(C.mint),
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      minHeight: 28,
+                      padding: "0 12px",
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      color: C.mintText,
+                    }}
+                  >
+                    <Check size={15} strokeWidth={3} /> Eligible
+                  </span>
+                  <span style={{ fontSize: 13, color: C.muted }}>{workModeText(closingDrive)}</span>
+                </div>
+              </div>
+              <ChevronRight size={22} color={C.violet} style={{ flexShrink: 0, marginTop: 12 }} />
+            </div>
+
+            <div className="flex flex-wrap items-center" style={{ gap: 14, marginTop: 20 }}>
+              <span
+                style={{
+                  fontFamily: fredoka,
+                  fontWeight: 600,
+                  fontSize: 17,
+                  lineHeight: "22px",
+                  color: C.violetDeep,
+                }}
+              >
+                {packageText(closingDrive.package_min_lpa, closingDrive.package_max_lpa)}
+              </span>
+              {closingDrive.match.total > 0 && (
+                <span className="inline-flex items-center" style={{ gap: 7 }}>
+                  {Array.from({ length: Math.min(closingDrive.match.total, 8) }).map((_, i) => (
+                    <span
+                      key={i}
+                      aria-hidden
+                      style={{
+                        width: 9,
+                        height: 9,
+                        borderRadius: "50%",
+                        background: i < closingDrive.match.matched ? "#2FA97C" : C.lavender,
+                      }}
+                    />
+                  ))}
+                  <span style={{ fontSize: 12.5, color: C.muted, marginLeft: 3 }}>
+                    {closingDrive.match.matched} of {closingDrive.match.total} skills
+                  </span>
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center" style={{ gap: 14, marginTop: 6 }}>
+              <span
+                style={{
+                  ...claySmall(urgency(closingDrive).bg),
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  minHeight: 32,
+                  padding: "0 14px",
+                  fontFamily: mono,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  color: urgency(closingDrive).color,
+                }}
+              >
+                {closingDrive.time_left}
+              </span>
+              <span
+                className="inline-flex items-center"
+                style={{ gap: 6, fontSize: 12, fontWeight: 600, color: C.peachText }}
+              >
+                <Clock3 size={17} /> Apply by {closingDrive.deadline_ist}
+              </span>
+            </div>
+          </section>
+        </Link>
+      ) : (
+        <section style={{ ...clay(C.white, 32), padding: 20, marginTop: 7 }}>
+          <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 17 }}>
+            No eligible drive is closing soon
+          </p>
+          <p style={{ fontSize: 13.5, color: C.muted, lineHeight: "19px", marginTop: 6 }}>
+            New drives land here the moment your placement cell publishes them.
+          </p>
+          <Link
+            href="/student/drives"
+            style={{
+              display: "inline-block",
+              marginTop: 12,
+              fontFamily: fredoka,
+              fontWeight: 600,
+              fontSize: 15,
+              color: C.violetDeep,
+              textDecoration: "none",
+            }}
+          >
+            See all company drives →
+          </Link>
+        </section>
+      )}
+
+      <section
+        aria-label="Your counts"
+        className="relative grid"
+        style={{
+          ...clay(C.white, 32),
+          gridTemplateColumns: "136px 130px 1fr",
+          minHeight: 96,
+          padding: "16px 0 20px",
+          marginTop: 52,
+        }}
+      >
+        <span aria-hidden className="absolute" style={{ left: 136, top: 22, width: 2, height: 52, background: C.lavender, borderRadius: 999 }} />
+        <span aria-hidden className="absolute" style={{ left: 266, top: 22, width: 2, height: 52, background: C.lavender, borderRadius: 999 }} />
+        {[
+          { icon: Send, value: appliedCount, label: "Applied", color: C.skyText, pad: 24 },
+          { icon: Target, value: inRoundsCount, label: "In rounds", color: C.butterText, pad: 18 },
+          { icon: Star, value: offersCount, label: "Offers", color: C.mintText, pad: 18 },
+        ].map((stat) => {
+          const IconComp = stat.icon;
+          return (
+            <div key={stat.label} style={{ paddingLeft: stat.pad, minWidth: 0 }}>
+              <div className="flex items-center" style={{ gap: 8 }}>
+                <IconComp size={18} color={C.violet} />
+                <span style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 26, lineHeight: "34px" }}>
+                  {stat.value}
+                </span>
+              </div>
+              <p style={{ fontSize: 13.5, fontWeight: 600, color: stat.color, lineHeight: "18px", marginTop: 4 }}>
+                {stat.label}
+              </p>
+            </div>
+          );
+        })}
+      </section>
+
+      <h2
+        style={{
+          fontFamily: fredoka,
+          fontWeight: 600,
+          fontSize: 18,
+          lineHeight: "23px",
+          margin: "54px 0 0",
+        }}
+      >
+        See more
+      </h2>
+      <div className="flex flex-col" style={{ gap: 12, marginTop: 9 }}>
+        <MobileSeeRow
+          href="/student/profile"
+          icon={<Route size={22} />}
+          title="Readiness & journey"
+          sub={`${totalDone}/${totalFields} ready · ${ready ? "profile complete" : `next: add ${nextNeededLabel ?? "your details"}`}`}
+        />
+        <MobileSeeRow
+          href="/student/applications"
+          icon={<Send size={22} />}
+          title="Your applications"
+          sub={applicationsSub}
+        />
+        <MobileSeeRow
+          href="/student/prepare"
+          icon={<Sparkles size={22} />}
+          title={`Prepare for ${prepareDay}`}
+          sub={
+            prepare
+              ? `${prepare.skill} basics for ${prepare.company}`
+              : "Technical round prep, in one place"
+          }
+          iconBg={C.butterTint}
+          iconColor={C.butterText}
+        />
+      </div>
+
+      <div className="flex justify-center" style={{ marginTop: 52 }}>
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event("placepath:open-menu"))}
+          style={{
+            ...claySmall(C.lavenderPale),
+            width: 220,
+            minHeight: 40,
+            border: "none",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 10,
+            fontSize: 13,
+            fontWeight: 600,
+            color: C.violetDeep,
+            cursor: "pointer",
+          }}
+        >
+          <Menu size={19} /> Tap ☰ for all sections
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <div style={{ color: C.ink }}>
       <style>{`
@@ -460,6 +1032,9 @@ export function HomeClay(p: HomeViewProps) {
         }
       `}</style>
 
+      <div className="lg:hidden">{mobileHome}</div>
+
+      <div className="hidden lg:block">
       {/* hero: big puffy panel with the readiness orb */}
       <section className="clay-pop p-[24px_20px_20px] sm:p-[28px_36px_22px]" style={{ ...clay(C.white, 36) }}>
         <div className="flex flex-wrap" style={{ gap: 32, alignItems: "flex-start" }}>
@@ -900,6 +1475,7 @@ export function HomeClay(p: HomeViewProps) {
             )}
           </section>
         </div>
+      </div>
       </div>
     </div>
   );

@@ -300,6 +300,22 @@ interface PrepRow {
   companyName: string | null;
 }
 
+
+// one calm disclosure row for mobile; summary is the full tap target
+function MobileAccordion({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="mobile-accordion" style={{ ...clay(C.white, 24), overflow: "hidden" }}>
+      <summary style={{ minHeight: 56, padding: "17px 20px", fontSize: 15, fontWeight: 600, cursor: "pointer", listStyle: "none" }}>
+        <span className="flex items-center justify-between gap-4">
+          <span>{title}</span>
+          <span aria-hidden className="mobile-chevron" style={{ color: C.muted, fontSize: 20, lineHeight: 1 }}>⌄</span>
+        </span>
+      </summary>
+      <div style={{ padding: "2px 20px 20px" }}>{children}</div>
+    </details>
+  );
+}
+
 export default function ApplicationDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const toast = useToast();
@@ -459,6 +475,9 @@ export default function ApplicationDetail({ params }: { params: Promise<{ id: st
         }
         .appdetail-grid { display: flex; gap: 24px; align-items: flex-start; margin-top: 24px; }
         .appdetail-rail { width: 396px; flex-shrink: 0; }
+        .mobile-accordion summary::-webkit-details-marker { display: none; }
+        .mobile-accordion .mobile-chevron { transition: transform .18s ease; }
+        .mobile-accordion[open] .mobile-chevron { transform: rotate(180deg); }
         @media (max-width: 1180px) {
           .appdetail-grid { flex-direction: column; }
           .appdetail-rail { width: 100%; }
@@ -469,6 +488,167 @@ export default function ApplicationDetail({ params }: { params: Promise<{ id: st
         }
       `}</style>
 
+
+      {/* mobile: next action first, story in More (Figma 70:2105) */}
+      <div className="lg:hidden">
+        <div className="clay-pop flex items-start" style={{ gap: 16 }}>
+          <Link
+            href="/student/applications"
+            aria-label="Back to applications"
+            className="clay-btn flex shrink-0 items-center justify-center"
+            style={{ ...clay(C.white, 24), width: 48, height: 48, color: C.violetDeep, fontSize: 18, fontWeight: 600, textDecoration: "none" }}
+          >
+            ←
+          </Link>
+          <div className="min-w-0 flex-1" style={{ paddingTop: 2 }}>
+            <h1 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 24, lineHeight: "30px" }}>{company}</h1>
+            <p style={{ fontSize: 13.5, lineHeight: "19px", color: C.muted, marginTop: 2 }}>
+              {app.drive.role_title} · {statusPills[app.status]?.label ?? app.status} · Applied {appliedShort}
+            </p>
+          </div>
+        </div>
+
+        {round ? (
+          <>
+            <section className="clay-pop clay-pop-1" style={{ ...clay(C.butterTint, 30), padding: 20, marginTop: 28 }}>
+              <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 17, lineHeight: "22px" }}>{round.name}</h2>
+              <p style={{ fontSize: 14, lineHeight: "20px", fontWeight: 600, color: C.butterText, marginTop: 4 }}>
+                {roundDate ?? "Date to be announced"}
+              </p>
+              <p style={{ fontSize: 14, lineHeight: "20px", marginTop: 6 }}>
+                {round.attendance_confirmed
+                  ? "You're confirmed. The panel is holding your slot."
+                  : countdown
+                    ? `${countdown}. Confirm so the panel holds your slot.`
+                    : "Confirm so the panel holds your slot."}
+              </p>
+            </section>
+
+            {round.attendance_confirmed ? (
+              <div style={{ ...clay(C.mint, 26, true), display: "flex", alignItems: "center", justifyContent: "center", minHeight: 52, marginTop: 20, color: C.mintText, fontFamily: fredoka, fontWeight: 600, fontSize: 16 }}>
+                ✓ You&apos;re confirmed
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="clay-btn"
+                  disabled={confirming}
+                  onClick={confirmAttendance}
+                  style={{ ...clay(C.violet, 26, true), width: "100%", minHeight: 52, marginTop: 20, border: "none", color: C.white, fontFamily: fredoka, fontWeight: 600, fontSize: 16, cursor: confirming ? "wait" : "pointer", opacity: confirming ? 0.65 : 1 }}
+                >
+                  {confirming ? "Confirming…" : `I'll be there${roundDate ? ` — ${roundDate.replace(" IST", "")}` : ""}`}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => withdraw("Can't make it? Withdrawing tells the placement cell and removes the company's access to your profile.")}
+                  style={{ minWidth: 220, minHeight: 48, marginTop: 12, padding: "12px 0", border: "none", background: "transparent", color: C.violetDeep, fontSize: 14, fontWeight: 600, textAlign: "left", cursor: busy ? "wait" : "pointer" }}
+                >
+                  {busy ? "Withdrawing…" : "Can't make it?"}
+                </button>
+              </>
+            )}
+          </>
+        ) : (
+          <section className="clay-pop clay-pop-1" style={{ ...clay(app.status === "ACCEPTED" || app.status === "OFFERED" ? C.mintTint : C.white, 30), padding: 20, marginTop: 28 }}>
+            <div className="flex items-center justify-between" style={{ gap: 12 }}>
+              <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 17 }}>{statusPills[app.status]?.label ?? app.status}</h2>
+              <StatusPill status={app.status} />
+            </div>
+            <p style={{ fontSize: 14, lineHeight: 1.55, color: C.muted, marginTop: 10 }}>
+              Next step: {app.who_acts_next}. The full story is in Timeline below.
+            </p>
+            {app.status === "OFFERED" && (
+              <Link href="/student/offers" className="clay-btn" style={{ ...clay(C.violet, 26, true), display: "flex", alignItems: "center", justifyContent: "center", minHeight: 52, marginTop: 16, color: C.white, fontFamily: fredoka, fontWeight: 600, fontSize: 16, textDecoration: "none" }}>
+                See your offer
+              </Link>
+            )}
+          </section>
+        )}
+
+        <Link
+          href="/student/prepare"
+          className="clay-row flex items-center"
+          style={{ ...clay(C.mintTint, 28), minHeight: 80, padding: 20, gap: 14, marginTop: round && !round.attendance_confirmed ? 16 : 28, color: C.ink, textDecoration: "none" }}
+        >
+          <span className="min-w-0 flex-1">
+            <span style={{ display: "block", fontFamily: fredoka, fontWeight: 600, fontSize: 16, lineHeight: "21px" }}>{prepHeading}</span>
+            <span style={{ display: "block", fontSize: 13.5, lineHeight: "19px", color: C.mintText, marginTop: 4 }}>
+              {prep[0]?.title ?? "Open your prepare library"}
+            </span>
+          </span>
+          <span aria-hidden style={{ color: C.mintText, fontSize: 24, lineHeight: 1 }}>›</span>
+        </Link>
+
+        <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 18, lineHeight: "24px", marginTop: 36 }}>More</h2>
+        <div style={{ display: "grid", gap: 12, marginTop: 11 }}>
+          <MobileAccordion title="Timeline">
+            <div>
+              {events.map((e, i) => (
+                <div key={i} className="flex gap-4">
+                  <div className="flex flex-col items-center">
+                    <span className="flex shrink-0 items-center justify-center" style={dotStyle(e.type)} aria-hidden>{dotMark(e.type)}</span>
+                    {i < events.length - 1 && (
+                      <span aria-hidden className="flex-1" style={{ width: 10, minHeight: 18, borderRadius: 999, background: C.lavenderPale, boxShadow: "inset 2px 2px 4px rgba(43,33,69,0.08)", marginTop: 4, marginBottom: 4 }} />
+                    )}
+                  </div>
+                  <div style={{ paddingBottom: 20 }}>
+                    <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 16 }}>{e.title}</p>
+                    {e.note && <p style={{ fontSize: 13.5, color: C.muted, marginTop: 3, lineHeight: 1.5 }}>{e.note}</p>}
+                    {e.at && <p style={{ fontFamily: mono, fontWeight: 700, fontSize: 11.5, color: C.muted, marginTop: 4 }}>{e.at}</p>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </MobileAccordion>
+
+          <MobileAccordion title={app.status === "WITHDRAWN" ? "What they saw" : "What they see"}>
+            <p style={{ fontSize: 14, color: C.muted, lineHeight: 1.6 }}>
+              {app.status === "WITHDRAWN"
+                ? `You withdrew, so ${company} no longer has access to your profile. The snapshot they saw was frozen on ${appliedShort}.`
+                : `Your profile snapshot and resume, frozen as they were on ${appliedShort}. Editing your profile now won't change this application.`}
+            </p>
+            {prep.length > 1 && (
+              <div style={{ display: "grid", gap: 10, marginTop: 16 }}>
+                {prep.slice(1).map((r) => (
+                  <Link key={r.id} href="/student/prepare" className="flex items-center justify-between" style={{ minHeight: 48, gap: 12, color: C.ink, textDecoration: "none", fontFamily: fredoka, fontWeight: 600, fontSize: 14 }}>
+                    <span>{r.title}</span><span aria-hidden style={{ color: C.muted }}>›</span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </MobileAccordion>
+
+          <MobileAccordion title="More actions">
+            {canWithdraw ? (
+              <>
+                <button
+                  type="button"
+                  className="clay-btn"
+                  disabled={busy}
+                  onClick={() => withdraw()}
+                  style={{ ...clay(C.white, 26), width: "100%", minHeight: 52, border: "none", color: C.ink, fontFamily: fredoka, fontWeight: 600, fontSize: 16, cursor: busy ? "wait" : "pointer", opacity: busy ? 0.65 : 1 }}
+                >
+                  {busy ? "Withdrawing…" : "Withdraw application"}
+                </button>
+                <p style={{ fontSize: 12.5, color: C.muted, marginTop: 12, lineHeight: 1.55 }}>
+                  Withdrawing removes {company}&apos; access to your profile. It can&apos;t be undone.
+                </p>
+              </>
+            ) : (
+              <p style={{ fontSize: 14, color: C.muted, lineHeight: 1.55 }}>No actions are available for this application.</p>
+            )}
+            {counts && (
+              <p style={{ fontSize: 13, color: C.muted, marginTop: 16, lineHeight: 1.6 }}>
+                {counts.total} applied · {counts.inRounds} in rounds · {counts.offers} offers. Counts stay in sync everywhere.
+              </p>
+            )}
+          </MobileAccordion>
+        </div>
+      </div>
+
+      <div className="hidden lg:block">
       <Link
         href="/student/applications"
         className="clay-btn"
@@ -718,6 +898,7 @@ export default function ApplicationDetail({ params }: { params: Promise<{ id: st
           offers. Status changes appear here and on My applications at the same time.
         </p>
       )}
+      </div>
     </div>
   );
 }

@@ -219,7 +219,7 @@ function ResourceCard({
   const done = r.status === "DONE";
   const tint = CATEGORY_TINTS[r.category] ?? { bg: C.lavender, color: C.violetDeep };
   return (
-    <div className="clay-row" style={{ ...clay(done ? C.mintTint : C.white, 28), padding: "18px 20px" }}>
+    <div className="clay-row pp-resource-card" style={{ ...clay(done ? C.mintTint : C.white, 28), padding: "18px 20px" }}>
       <div className="flex items-start gap-3">
         <CheckboxInput
           label="Mark done"
@@ -400,7 +400,7 @@ export default function PreparePage() {
   const totalPct = library.resources.length === 0 ? 0 : Math.round((totalDone / library.resources.length) * 100);
 
   return (
-    <div style={{ color: C.ink }}>
+    <div className="pp-prepare" style={{ color: C.ink }}>
       <style>{`
         .clay-pop { animation: clayPop .6s ${SPRING} both; }
         .clay-pop-1 { animation-delay: .06s; }
@@ -423,20 +423,47 @@ export default function PreparePage() {
           .clay-pop { animation: none !important; }
           .clay-btn, .clay-row, .clay-fill { transition: none !important; }
         }
+        /* desktop: wrappers disappear, original layout stays */
+        .pp-pill-row, .pp-filter-controls { display: contents; }
+        /* mobile below lg: priority first, same clay sizes as figma 430 frame */
+        @media (max-width: 1023px) {
+          .pp-prepare > header { margin-bottom: 16px !important; }
+          .pp-prepare .pp-title { font-size: 24px !important; }
+          .pp-prepare .pp-sub { font-size: 13.5px !important; margin-top: 4px !important; }
+          .pp-prepare .pp-focus { padding: 20px !important; border-radius: 36px !important; margin-bottom: 16px !important; }
+          .pp-prepare .pp-focus a, .pp-prepare .pp-gap-card a { width: 100%; min-height: 52px; }
+          .pp-prepare .pp-progress { display: none !important; }
+          .pp-prepare .pp-h2 { font-size: 18px !important; }
+          .pp-prepare .pp-gap-card { padding: 20px !important; border-radius: 32px !important; }
+          .pp-prepare .pp-filter-bar { padding: 14px !important; border-radius: 28px !important; }
+          .pp-prepare .pp-pill-row {
+            display: flex; gap: 8px; flex-wrap: nowrap; overflow-x: auto;
+            width: 100%; padding-bottom: 4px; scrollbar-width: none;
+            -webkit-overflow-scrolling: touch;
+          }
+          .pp-prepare .pp-pill-row::-webkit-scrollbar { display: none; }
+          .pp-prepare .pp-pill-row button { flex: 0 0 auto; min-height: 44px; }
+          .pp-prepare .pp-filter-controls { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; }
+          .pp-prepare .pp-filter-controls > * { flex: 1 1 150px; }
+          .pp-prepare .pp-filter-controls input { font-size: 16px; }
+          .pp-prepare .pp-resource-grid { grid-template-columns: 1fr !important; }
+          .pp-prepare .pp-resource-card { padding: 16px !important; border-radius: 28px !important; }
+          .pp-prepare .pp-cat-progress { width: 100%; }
+        }
       `}</style>
 
       {/* page header in clay type */}
       <header className="clay-pop" style={{ marginBottom: 24 }}>
-        <h1 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 34, lineHeight: 1.15 }}>
+        <h1 className="pp-title" style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 34, lineHeight: 1.15 }}>
           Prepare
         </h1>
-        <p style={{ fontSize: 15, color: C.muted, marginTop: 6, lineHeight: 1.55 }}>
+        <p className="pp-sub" style={{ fontSize: 15, color: C.muted, marginTop: 6, lineHeight: 1.55 }}>
           Close one gap at a time. Small sessions, done daily, beat panic before rounds.
         </p>
       </header>
 
       {/* study plan invite: a butter clay tile */}
-      <section className="clay-pop clay-pop-1" style={{ ...clay(C.butterTint, 32), padding: "24px 28px", marginBottom: 20 }}>
+      <section className="clay-pop clay-pop-1 pp-focus" style={{ ...clay(C.butterTint, 32), padding: "24px 28px", marginBottom: 20 }}>
         <div className="flex flex-wrap items-center gap-4">
           <div className="min-w-[220px] flex-1">
             <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 20 }}>AI Study Plan</p>
@@ -446,10 +473,23 @@ export default function PreparePage() {
           </div>
           <PuffyButton href="/student/study-plan">Mera study plan →</PuffyButton>
         </div>
+
+        {/* mobile: prep progress lives in the focus card, like figma */}
+        <div className="lg:hidden" style={{ marginTop: 18 }}>
+          <div className="flex items-center gap-3">
+            <p style={{ fontSize: 13, fontWeight: 600 }}>Prep progress</p>
+            <p className="ml-auto" style={{ fontSize: 13, fontWeight: 700, color: C.violetDeep }}>
+              {totalDone} of {library.resources.length} done
+            </p>
+          </div>
+          <div style={{ marginTop: 8 }}>
+            <PuffyProgress value={totalDone} max={library.resources.length || 1} label="Prep progress" />
+          </div>
+        </div>
       </section>
 
       {/* overall progress: big puffy bar with a percent chip */}
-      <section className="clay-pop clay-pop-2" style={{ ...clay(C.white, 32), padding: "24px 28px", marginBottom: 28 }}>
+      <section className="clay-pop clay-pop-2 pp-progress" style={{ ...clay(C.white, 32), padding: "24px 28px", marginBottom: 28 }}>
         <div className="flex flex-wrap items-center gap-3">
           <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 19 }}>
             Overall progress — {totalDone} of {library.resources.length} resources done
@@ -476,7 +516,7 @@ export default function PreparePage() {
         </div>
       )}
 
-      <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 24 }}>Your skill gaps</h2>
+      <h2 className="pp-h2" style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 24 }}>Your skill gaps</h2>
 
       <div style={{ marginTop: 14 }}>
         {gapsError ? (
@@ -499,7 +539,7 @@ export default function PreparePage() {
                 .slice(0, 3);
 
               return (
-                <section key={g.skillId} className="clay-pop" style={{ ...clay(C.peachTint, 32), padding: "24px 28px" }}>
+                <section key={g.skillId} className="clay-pop pp-gap-card" style={{ ...clay(C.peachTint, 32), padding: "24px 28px" }}>
                   <div className="flex flex-wrap items-center gap-3">
                     <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 19 }}>
                       Practise {g.skill} basics — about 30 minutes
@@ -533,15 +573,55 @@ export default function PreparePage() {
         )}
       </div>
 
-      <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 24, marginTop: 36 }}>
+      {/* mobile see-more rows, like figma: jump straight to what matters */}
+      <div className="lg:hidden" style={{ marginTop: 28 }}>
+        <h2 className="pp-h2" style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 18 }}>
+          See more
+        </h2>
+        <div className="mt-3 space-y-3">
+          <NextLink
+            href="#prepare-library"
+            className="clay-row flex items-center gap-3"
+            style={{ ...clay(C.white, 32), padding: "16px 18px", textDecoration: "none", color: C.ink }}
+          >
+            <span className="min-w-0 flex-1">
+              <span style={{ display: "block", fontFamily: fredoka, fontWeight: 600, fontSize: 16 }}>
+                Resource library
+              </span>
+              <span style={{ display: "block", fontSize: 13, color: C.muted, marginTop: 2 }}>
+                {totalDone} of {library.resources.length} done · tap for topics
+              </span>
+            </span>
+            <span aria-hidden style={{ color: C.muted, fontSize: 20 }}>›</span>
+          </NextLink>
+          <NextLink
+            href="/student/mock-interview"
+            className="clay-row flex items-center gap-3"
+            style={{ ...clay(C.white, 32), padding: "16px 18px", textDecoration: "none", color: C.ink }}
+          >
+            <span className="min-w-0 flex-1">
+              <span style={{ display: "block", fontFamily: fredoka, fontWeight: 600, fontSize: 16 }}>
+                Mock interview
+              </span>
+              <span style={{ display: "block", fontSize: 13, color: C.muted, marginTop: 2 }}>
+                Practise answers before your round
+              </span>
+            </span>
+            <span aria-hidden style={{ color: C.muted, fontSize: 20 }}>›</span>
+          </NextLink>
+        </div>
+      </div>
+
+      <h2 id="prepare-library" className="pp-h2" style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 24, marginTop: 36 }}>
         Resource library
       </h2>
 
       {/* filters sit on one white clay bar */}
       <div
-        className="clay-pop clay-pop-3 flex flex-wrap items-center gap-2.5"
+        className="clay-pop clay-pop-3 pp-filter-bar flex flex-wrap items-center gap-2.5"
         style={{ ...clay(C.white, 28), padding: "16px 18px", marginTop: 14, marginBottom: 22 }}
       >
+        <div className="pp-pill-row">
         <button
           type="button"
           className="clay-btn"
@@ -585,6 +665,9 @@ export default function PreparePage() {
           );
         })}
 
+        </div>
+
+        <div className="pp-filter-controls">
         {companies.length > 0 && (
           <Selector
             label="Company pack"
@@ -617,6 +700,7 @@ export default function PreparePage() {
             onChange={(v) => setSearch(v)}
             placeholder="Search resources..."
           />
+        </div>
         </div>
       </div>
 
@@ -655,7 +739,7 @@ export default function PreparePage() {
                     <PuffyChip bg={C.mintTint} color="#14532D">
                       {counts.done} of {counts.total} done
                     </PuffyChip>
-                    <div className="w-36">
+                    <div className="pp-cat-progress w-36">
                       <PuffyProgress
                         value={counts.done}
                         max={counts.total || 1}
@@ -666,7 +750,7 @@ export default function PreparePage() {
                 )}
               </div>
 
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="pp-resource-grid grid gap-4 md:grid-cols-2">
                 {rows.map((r) => (
                   <ResourceCard key={r.id} r={r} onToggle={toggle} />
                 ))}

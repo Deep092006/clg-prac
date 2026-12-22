@@ -192,6 +192,27 @@ function ClayStudentShell({
     setDrawerOpen(false);
   }, [pathname]);
 
+  // home hint pill can open the drawer too
+  useEffect(() => {
+    const open = () => setDrawerOpen(true);
+    window.addEventListener("placepath:open-menu", open);
+    return () => window.removeEventListener("placepath:open-menu", open);
+  }, []);
+
+  // drawer feels modal: escape closes it, page behind stays still
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDrawerOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [drawerOpen]);
+
   // profile strength for the sidebar card (silent fail hides it)
   useEffect(() => {
     let alive = true;
@@ -218,7 +239,7 @@ function ClayStudentShell({
     strength && strength.total > 0 ? Math.round((strength.done / strength.total) * 100) : 0;
   const strengthFull = strength !== null && strength.done === strength.total;
 
-  function navRow(item: (typeof clayNav)[number]["items"][number], rail: boolean) {
+  function navRow(item: (typeof clayNav)[number]["items"][number], rail: boolean, inDrawer = false) {
     const active = isActive(pathname, item.href);
     const IconComp = item.icon;
     return (
@@ -243,7 +264,7 @@ function ClayStudentShell({
           boxShadow: active ? clayDeepShadow : "none",
           color: active ? "#FFFFFF" : "#2B2145",
           fontFamily: active ? fredoka : undefined,
-          fontWeight: active ? 600 : 400,
+          fontWeight: active || inDrawer ? 600 : 400,
           fontSize: active ? 16 : 15,
         }}
       >
@@ -304,11 +325,12 @@ function ClayStudentShell({
             <button
               type="button"
               aria-label="Close menu"
+              autoFocus
               onClick={() => setDrawerOpen(false)}
               style={{
                 position: "absolute",
                 right: 16,
-                top: 22,
+                top: 18,
                 width: 44,
                 height: 44,
                 borderRadius: 999,
@@ -354,7 +376,7 @@ function ClayStudentShell({
 
         {/* nav sections */}
         {clayNav.map((section, si) => (
-          <div key={section.title} style={{ marginTop: si === 0 ? 40 : 32 }}>
+          <div key={section.title} style={{ marginTop: inDrawer ? [30, 20, 12][si] : si === 0 ? 40 : 32 }}>
             {!rail && (
               <p
                 style={{
@@ -373,17 +395,108 @@ function ClayStudentShell({
               style={{
                 display: "flex",
                 flexDirection: "column",
-                gap: 10,
-                marginTop: rail ? 0 : 8,
+                gap: inDrawer ? 4 : 10,
+                marginTop: rail ? 0 : inDrawer ? (si === 0 ? 10 : 16) : 8,
               }}
             >
-              {section.items.map((item) => navRow(item, rail))}
+              {section.items.map((item) => navRow(item, rail, inDrawer))}
             </div>
           </div>
         ))}
 
         {/* profile strength card */}
-        {strength &&
+        {strength && inDrawer ? (
+          <div style={{ marginTop: "auto", marginLeft: 16, marginRight: 16, paddingTop: 24 }}>
+            <Link
+              href="/student/profile"
+              onClick={() => setDrawerOpen(false)}
+              style={{
+                display: "block",
+                background: "#F1EDFF",
+                borderRadius: 32,
+                boxShadow: clayShadow,
+                padding: "20px 10px 20px 20px",
+                minHeight: 164,
+                color: "#2B2145",
+                textDecoration: "none",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                <span
+                  aria-hidden
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    width: 56,
+                    height: 56,
+                    flexShrink: 0,
+                    borderRadius: "50%",
+                    background: strengthFull
+                      ? "radial-gradient(circle at 32% 26%, #C9F5E0, #5FD3A5 55%, #2FA97C)"
+                      : "radial-gradient(circle at 32% 26%, #C4B0FF, #7C5CFC 55%, #5F3FE0)",
+                    boxShadow:
+                      "inset 5px 5px 9px rgba(255,255,255,0.45), inset -5px -5px 9px rgba(0,0,0,0.16), 6px 8px 14px rgba(90,70,180,0.3)",
+                    color: "#FFFFFF",
+                  }}
+                >
+                  <Check size={24} strokeWidth={3} />
+                </span>
+                <span>
+                  <span
+                    style={{
+                      display: "block",
+                      fontFamily: fredoka,
+                      fontWeight: 600,
+                      fontSize: 17,
+                      lineHeight: "22px",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    Profile strength
+                  </span>
+                  <span style={{ display: "block", fontSize: 13.5, color: "#655691", marginTop: 6 }}>
+                    {strength.done} of {strength.total} ready
+                  </span>
+                </span>
+              </div>
+              <div
+                role="progressbar"
+                aria-valuenow={strength.done}
+                aria-valuemin={0}
+                aria-valuemax={strength.total}
+                aria-label="Profile strength"
+                style={{
+                  marginTop: 22,
+                  height: 12,
+                  borderRadius: 999,
+                  background: "#EAE4FF",
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  style={{
+                    width: `${strengthPct}%`,
+                    height: "100%",
+                    borderRadius: 999,
+                    background: "#6A45E8",
+                  }}
+                />
+              </div>
+              <span
+                style={{
+                  display: "block",
+                  marginTop: 12,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: "#5F3FE0",
+                }}
+              >
+                {strengthFull ? "Ready to apply" : "Complete your profile"}
+              </span>
+            </Link>
+          </div>
+        ) : strength &&
           (rail ? (
             <div style={{ marginTop: "auto", display: "flex", justifyContent: "center", paddingTop: 24 }}>
               <span
@@ -508,15 +621,15 @@ function ClayStudentShell({
           justifyContent: "center",
         }}
       >
-        <Bell size={20} />
+        <Bell size={22} />
       </button>
       {unread > 0 && (
         <span
           aria-hidden
           style={{
             position: "absolute",
-            right: 2,
-            top: 2,
+            right: -3,
+            top: 0,
             minWidth: 18,
             height: 18,
             padding: "0 5px",
@@ -598,6 +711,9 @@ function ClayStudentShell({
             style={{ position: "absolute", inset: 0, background: "rgba(43,33,69,0.35)" }}
           />
           <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Student menu"
             style={{
               position: "absolute",
               left: 12,
@@ -626,13 +742,14 @@ function ClayStudentShell({
           borderRadius: 999,
           boxShadow: clayShadow,
           alignItems: "center",
-          gap: 4,
-          padding: "4px 8px",
+          height: 52,
+          padding: "0 21px 0 8px",
         }}
       >
         <button
           type="button"
           aria-label="Open menu"
+          aria-expanded={drawerOpen}
           onClick={() => setDrawerOpen(true)}
           style={{
             width: 44,
@@ -647,13 +764,22 @@ function ClayStudentShell({
             justifyContent: "center",
           }}
         >
-          <Menu size={20} />
+          <Menu size={22} />
         </button>
-        <span style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 19, flex: 1 }}>
+        <span
+          style={{
+            fontFamily: fredoka,
+            fontWeight: 600,
+            fontSize: 19,
+            lineHeight: "25px",
+            marginLeft: 12,
+            flex: 1,
+          }}
+        >
           PlacePath
         </span>
         {bellButton}
-        {avatarCircle}
+        <span style={{ marginLeft: 11, display: "inline-flex" }}>{avatarCircle}</span>
         <button
           type="button"
           aria-label="Log out"
@@ -671,7 +797,7 @@ function ClayStudentShell({
             justifyContent: "center",
           }}
         >
-          <LogOut size={19} />
+          <LogOut size={22} />
         </button>
       </header>
 
@@ -679,13 +805,13 @@ function ClayStudentShell({
       <main
         className="clay-main"
         style={{
-          padding: "24px 24px 48px",
           transition: "margin-left .25s cubic-bezier(0.34,1.56,0.64,1)",
         }}
       >
         <style>{`
+          .clay-main { padding: 24px 20px 44px; }
           @media (min-width: 1024px) {
-            .clay-main { margin-left: ${collapsed ? 124 : 296}px; }
+            .clay-main { margin-left: ${collapsed ? 124 : 296}px; padding: 24px 24px 48px; }
           }
         `}</style>
         <div style={{ maxWidth: 1120, margin: "0 auto" }}>

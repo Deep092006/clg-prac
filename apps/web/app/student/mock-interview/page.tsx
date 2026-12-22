@@ -258,6 +258,29 @@ const clayStyles = `
     .clay-pop, .clay-dots span { animation: none !important; }
     .clay-btn, .clay-answer { transition: none !important; }
   }
+  .mock-m-only { display: none; }
+  @media (max-width: 1023px) {
+    .mock-m-only { display: block; }
+    .mock-root { display: flex; flex-direction: column; }
+    .mock-root h1 { font-size: 24px !important; }
+    .mock-head { order: 1; margin-bottom: 16px !important; }
+    .mock-main { order: 2; margin-top: 0 !important; gap: 16px !important; }
+    .mock-see-more { order: 3; font-family: var(--font-fredoka), sans-serif; font-weight: 600; font-size: 18px; margin: 22px 0 0; }
+    .mock-setup { order: 4; padding: 20px !important; border-radius: 32px !important; margin-top: 12px; }
+    .mock-past { order: 5; padding: 20px !important; border-radius: 32px !important; margin-top: 16px !important; }
+    .mock-setup .clay-btn { min-height: 48px; }
+    .mock-select { height: 48px !important; font-size: 16px !important; max-width: 100% !important; }
+    .mock-chat { padding: 20px !important; border-radius: 32px !important; min-height: 0 !important; }
+    .mock-feedback { padding: 20px !important; border-radius: 32px !important; }
+    .mock-messages { max-height: 40dvh; }
+    .mock-messages > div { max-width: 92% !important; }
+    .clay-answer { font-size: 16px !important; height: 124px !important; padding: 14px 14px 32px !important; }
+    .mock-send-row .clay-btn { width: 100% !important; min-height: 54px; }
+    .mock-past .clay-btn { height: 44px !important; white-space: normal !important; text-align: left; }
+    .mock-report-inner { padding: 20px 14px 32px !important; }
+    .mock-report-inner h2 { font-size: 24px !important; }
+    .mock-report-inner section { padding: 20px !important; border-radius: 32px !important; }
+  }
 `;
 
 const ANSWER_DRAFT_KEY = "mock-answer";
@@ -536,11 +559,11 @@ export default function MockInterviewPage() {
     betterAnswer.length > 160 ? `${betterAnswer.slice(0, 160)}…` : betterAnswer;
 
   return (
-    <div style={{ color: C.ink }}>
+    <div className="mock-root" style={{ color: C.ink }}>
       <style>{clayStyles}</style>
 
       {/* page header from the design */}
-      <div style={{ marginBottom: 24 }}>
+      <div className="mock-head" style={{ marginBottom: 24 }}>
         <h1 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 34, color: C.ink }}>
           AI Mock Interview
         </h1>
@@ -561,8 +584,10 @@ export default function MockInterviewPage() {
         </div>
       )}
 
+      <p className="mock-m-only mock-see-more">See more</p>
+
       {/* setup strip: always visible, locks while an interview runs */}
-      <section className="clay-pop" style={{ ...clay(C.white, 32), padding: "24px 32px" }}>
+      <section className="clay-pop mock-setup" style={{ ...clay(C.white, 32), padding: "24px 32px" }}>
         <div className="flex flex-wrap items-center" style={{ gap: "12px 16px" }}>
           <div style={{ minWidth: 200 }}>
             <ClayHeading size={17}>Set up your mock</ClayHeading>
@@ -823,7 +848,7 @@ export default function MockInterviewPage() {
                 {/* messages */}
                 <div
                   ref={chatRef}
-                  className="flex-1 overflow-y-auto"
+                  className="mock-messages flex-1 overflow-y-auto"
                   style={{ marginTop: 20, paddingRight: 4, display: "flex", flexDirection: "column", gap: 14 }}
                 >
                   {numbered.map((m, i) => {
@@ -981,7 +1006,7 @@ export default function MockInterviewPage() {
                       </span>
                     </div>
 
-                    <div className="flex" style={{ justifyContent: "flex-end", marginTop: 12 }}>
+                    <div className="mock-send-row flex" style={{ justifyContent: "flex-end", marginTop: 12 }}>
                       <PuffyButton
                         isLoading={busy}
                         isDisabled={!answer.trim()}
@@ -1170,7 +1195,7 @@ export default function MockInterviewPage() {
       {interview && r && showReport && (
         <div className="fixed inset-0 z-50 overflow-y-auto" style={{ background: C.body }}>
           <style>{clayStyles}</style>
-          <div className="mx-auto max-w-5xl space-y-5 px-4 py-8" style={{ color: C.ink }}>
+          <div className="mock-report-inner mx-auto max-w-5xl space-y-5 px-4 py-8" style={{ color: C.ink }}>
             <div className="flex items-center gap-3">
               <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 30 }}>Feedback report</h2>
               <div className="ml-auto">
@@ -1358,7 +1383,7 @@ export default function MockInterviewPage() {
 
       {/* past interviews strip */}
       {pastInterviews.length > 0 && (
-        <section style={{ ...clay(C.white, 32), padding: "24px 32px", marginTop: 24 }}>
+        <section className="mock-past" style={{ ...clay(C.white, 32), padding: "24px 32px", marginTop: 24 }}>
           <div className="flex flex-wrap items-center" style={{ gap: 12 }}>
             <ClayHeading size={17}>Past interviews</ClayHeading>
             {counts && (
