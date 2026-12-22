@@ -1,31 +1,79 @@
 # PlacePath — Database
 
-Verified from `apps/express/src/db/schema/` (14 files) at `94f686d`.
+> 🎯 **The full placement lifecycle in one relational model.**
+> 40 tables covering auth, tenancy, drives, applications, offers, imports, and AI prep.
 
-**Totals:** 40 tables · 322 columns · 85 FKs (all `ON DELETE/UPDATE NO ACTION`,
-no cascades) · 2 Postgres enums · 25 CHECK constraints · 11 unique indexes +
-inline `colleges.code` unique · **no non-unique secondary indexes**.
+> **TL;DR**
+> - 40 tables · 322 columns · 85 FKs · 2 Postgres enums · 25 CHECKs.
+> - History-preserving FKs (`NO ACTION`, no cascades); 11 unique indexes + `colleges.code`; 0 non-unique secondary indexes today.
+> - Only 17 tables carry `college_id`; the rest inherit via a parent.
+> - Runtime: Drizzle + Neon HTTP driver (not a websocket pool).
+> - Verified from `apps/express/src/db/schema/` (14 files) at `94f686d`.
 
-Conventions: `id` is `uuid` PK generated in app code (`uuidv7()` defaultFn, no
-DB-side default) unless noted. `created_at`/`updated_at` are
-`timestamptz NOT NULL DEFAULT now()`; `updated_at` has no trigger — code must
-set it. Money/percentages are `numeric`, never float. Hashes only for
-passwords/OTP/tokens. Only 17 tables carry `college_id` directly; the rest
-inherit tenancy through a parent row.
+- Entry: [README.md](README.md)
+- Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
+- Rules: [BUSINESS-RULES.md](BUSINESS-RULES.md)
+- Roadmap: [ROADMAP.md](ROADMAP.md)
 
-Runtime client: Drizzle + **Neon HTTP** driver (`db/index.ts`) — not a
-websocket pool (RULES.md is stale here). LangGraph checkpoint tables are
-created by `PostgresSaver.setup()` in the same database; they are not Drizzle
-tables and not in migrations.
+---
 
-## Enums and status values
+## ✨ Schema strengths
 
-Postgres enums (only 2, in `schema/auth.ts`):
+| Strength | How it shows up |
+|---|---|
+| 🗂️ 40-table domain model | Auth → drives → applications → rounds → offers → AI, one schema |
+| ✅ CHECK constraints | 25 CHECKs pin status/type values at the database level |
+| 💰 Exact money | Packages/percentages are `numeric`, never float |
+| 📸 Snapshots | `profile_snapshot` frozen at apply; resume frozen at shortlist |
+| 🧾 Audit trail | `audit_logs`, `application_events`, `drive_change_log` keep history |
+| 🔐 Hash-only secrets | Passwords, OTP codes, and tokens stored as hashes only |
+| 🏫 Tenancy by design | 17 tables carry `college_id`; children inherit via their parent |
+| 🪜 Incremental migrations | 19 migrations (`0000`–`0018`), DDL only, each feature added cleanly |
 
-- `user_role`: `SUPER_ADMIN`, `STUDENT`, `COLLEGE_DEPARTMENT`, `COMPANY`
-- `user_status`: `PENDING_VERIFICATION`, `ACTIVE`, `DISABLED`
+## 📊 Totals
 
-CHECK-constrained varchar sets:
+| Item | Value |
+|---|---|
+| Tables | 40 |
+| Columns | 322 |
+| FKs | 85 |
+| FK delete/update | All `ON DELETE/UPDATE NO ACTION`, no cascades |
+| Postgres enums | 2 |
+| CHECK constraints | 25 |
+| Unique indexes | 11 + inline `colleges.code` unique |
+| Non-unique secondary indexes | 0 today — tracked in [ROADMAP.md](ROADMAP.md) |
+
+## 📐 Conventions
+
+- `id` is `uuid` PK, generated in app code.
+- Default: `uuidv7()` defaultFn, no DB-side default.
+- Exceptions are noted per table.
+- `created_at` / `updated_at`: `timestamptz NOT NULL DEFAULT now()`.
+- `updated_at` is set by app code today (no DB trigger).
+- Money/percentages: `numeric`, never float.
+- Hashes only for passwords/OTP/tokens.
+- Only 17 tables carry `college_id` directly.
+- The rest inherit tenancy through a parent row.
+
+## ⚙️ Runtime client
+
+- Drizzle + **Neon HTTP** driver (`db/index.ts`) — serverless-friendly, no pool to manage.
+- Note: RULES.md describes a websocket pool; the code uses the HTTP driver.
+- LangGraph checkpoint tables live in the same database.
+- They are created by `PostgresSaver.setup()`.
+- They are not Drizzle tables.
+- They are not in migrations.
+
+## 🏷️ Enums and status values
+
+### Postgres enums (only 2, in `schema/auth.ts`)
+
+| Enum | Values |
+|---|---|
+| `user_role` | `SUPER_ADMIN`, `STUDENT`, `COLLEGE_DEPARTMENT`, `COMPANY` |
+| `user_status` | `PENDING_VERIFICATION`, `ACTIVE`, `DISABLED` |
+
+### CHECK-constrained varchar sets
 
 | Column | Values |
 |---|---|
@@ -40,7 +88,8 @@ CHECK-constrained varchar sets:
 | `applications.status` | APPLIED, SHORTLISTED, REJECTED, IN_ROUNDS, OFFERED, ACCEPTED, DECLINED, WITHDRAWN |
 | `round_results.result` | PASS, FAIL, ABSENT |
 | `offers.status` | ISSUED, ACCEPTED, DECLINED, REVOKED, EXPIRED |
-| `import_jobs.type` / `.status` | STUDENTS, ROUND_RESULTS / PREVIEW, CONFIRMED |
+| `import_jobs.type` | STUDENTS, ROUND_RESULTS |
+| `import_jobs.status` | PREVIEW, CONFIRMED |
 | `import_job_rows.status` | VALID, DUPLICATE, ERROR, IMPORTED |
 | `resume_drafts.status` | BUILDING, READY |
 | `resume_sections.type` | SUMMARY, PROJECTS, SKILLS, EXPERIENCE, ACHIEVEMENTS, EDUCATION |
@@ -50,150 +99,216 @@ CHECK-constrained varchar sets:
 | `prep_progress.status` | TODO, DONE |
 | `study_plans.status` | ACTIVE, ARCHIVED |
 
-Free-text status/type columns (app-validated only, no CHECK): `otp_codes.purpose`
-(EMAIL_VERIFY/PASSWORD_RESET), `invitations.status`
-(PENDING/ACCEPTED/EXPIRED/REVOKED), `skills.category`, `drive_change_log.field`,
-`applications.flag` (INELIGIBLE_NOW), `application_events.type`,
-`notifications.type`, `audit_logs.action/target_type`, `ats_reports.band`
-(STRONG/OKAY/NEEDS_WORK), `mock_interviews.round_type`
-(TECHNICAL/HR/MIXED), `mock_interviews.status` (IN_PROGRESS/COMPLETED).
+### Free-text status/type columns
 
-## Tables
+- App-validated only, no CHECK.
+
+| Column | Values / note |
+|---|---|
+| `otp_codes.purpose` | EMAIL_VERIFY / PASSWORD_RESET |
+| `invitations.status` | PENDING / ACCEPTED / EXPIRED / REVOKED |
+| `skills.category` | Free text |
+| `drive_change_log.field` | Free text |
+| `applications.flag` | INELIGIBLE_NOW |
+| `application_events.type` | Free text |
+| `notifications.type` | Free text |
+| `audit_logs.action` | Free text |
+| `audit_logs.target_type` | Free text |
+| `ats_reports.band` | STRONG / OKAY / NEEDS_WORK |
+| `mock_interviews.round_type` | TECHNICAL / HR / MIXED |
+| `mock_interviews.status` | IN_PROGRESS / COMPLETED |
+
+## 🗺️ ER diagrams (by domain)
+
+- Diagrams show main tables/relations only.
+- Full facts for all 40 tables are in the tables below.
+- `?` in field lists below = nullable.
+
+### 1. Auth, tenancy, consents, masters, profile
+
+```mermaid
+erDiagram
+    colleges ||--o{ departments : "has"
+    colleges ||--o{ users : "has"
+    colleges ||--o{ invitations : "has"
+    colleges ||--o{ consent_texts : "has"
+    colleges ||--o{ consents : "has"
+    colleges ||--o{ batches : "has"
+    colleges ||--o{ skills : "has"
+    colleges ||--o{ companies : "has"
+    users ||--o{ otp_codes : "has"
+    users ||--o{ refresh_tokens : "has"
+    users ||--|| student_profiles : "has"
+    users ||--o{ profile_field_verifications : "has"
+    users ||--o{ student_skills : "has"
+    skills ||--o{ student_skills : "in"
+    consent_texts ||--o{ consents : "accepted in"
+    users ||--o{ consents : "gives"
+    departments ||--o{ student_profiles : "in"
+    batches ||--o{ student_profiles : "in"
+```
+
+### 2. Drives, applications, files
+
+```mermaid
+erDiagram
+    colleges ||--o{ drives : "has"
+    companies ||--o{ drives : "runs"
+    drives ||--o{ drive_departments : "allows"
+    departments ||--o{ drive_departments : "in"
+    drives ||--o{ drive_batches : "allows"
+    batches ||--o{ drive_batches : "in"
+    drives ||--o{ drive_skills : "lists"
+    skills ||--o{ drive_skills : "in"
+    drives ||--o{ drive_change_log : "changes"
+    users ||--o{ files : "owns"
+    users ||--o{ resumes : "has"
+    files ||--o{ resumes : "stored as"
+    drives ||--o{ applications : "receives"
+    users ||--o{ applications : "applies"
+    applications ||--o{ application_events : "timeline"
+    users ||--o{ notifications : "receives"
+```
+
+### 3. Operations and imports
+
+```mermaid
+erDiagram
+    drives ||--o{ rounds : "has"
+    rounds ||--o{ round_results : "has"
+    applications ||--o{ round_results : "in"
+    rounds ||--o{ round_attendance : "has"
+    applications ||--o{ round_attendance : "in"
+    applications ||--o{ offers : "gets"
+    drives ||--o{ offers : "for"
+    users ||--o{ offers : "receives"
+    colleges ||--o{ audit_logs : "has"
+    users ||--o{ audit_logs : "acts"
+    colleges ||--o{ import_jobs : "has"
+    rounds ||--o{ import_jobs : "for"
+    import_jobs ||--o{ import_job_rows : "has"
+    users ||--o{ import_job_rows : "created"
+```
+
+### 4. AI features
+
+```mermaid
+erDiagram
+    users ||--o{ resume_drafts : "has"
+    resume_drafts ||--o{ resume_sections : "has"
+    colleges ||--o{ prep_resources : "has"
+    skills ||--o{ prep_resources : "tagged"
+    companies ||--o{ prep_resources : "tagged"
+    users ||--o{ prep_progress : "tracks"
+    prep_resources ||--o{ prep_progress : "in"
+    users ||--o{ study_plans : "has"
+    drives ||--o{ study_plans : "for"
+    study_plans ||--o{ study_plan_days : "has"
+    study_plan_days ||--o{ study_plan_tasks : "has"
+    prep_resources ||--o{ study_plan_tasks : "uses"
+    users ||--o{ ats_reports : "has"
+    drives ||--o{ ats_reports : "for"
+    resumes ||--o{ ats_reports : "checks"
+    users ||--o{ mock_interviews : "has"
+    drives ||--o{ mock_interviews : "for"
+```
+
+## 🗂️ Tables (all 40)
 
 ### Auth & tenancy (`schema/auth.ts`)
 
-- **colleges** — tenant root. `name vc(200)`, `code vc(20)` unique.
-- **departments** — branches. `college_id?`, `company_id?` (anomalous, unused),
-  `name`, `code vc(20)`, `is_active` default true. Unique `(college_id, code)`.
-- **users** — all accounts. `college_id?` (null only SUPER_ADMIN),
-  `company_id?`, `email`, `password_hash`, `full_name`, `role` (enum),
-  `status` (enum, default PENDING_VERIFICATION), `email_verified_at?`,
-  `must_change_password`, `temp_password_expires_at?`. Unique
-  `(college_id, email)` — nullable college means duplicate super-admin emails
-  are not DB-prevented.
-- **otp_codes** — `user_id`, `code_hash`, `purpose vc(30)`, `expires_at`
-  (10 min), `used_at?`.
-- **refresh_tokens** — `user_id`, `token_hash` (sha256), `expires_at` (7d),
-  `revoked_at?`.
-- **invitations** — `college_id`, `company_id?`, `email`, `role` (enum; DB
-  allows any role, app restricts to dept/company), `token_hash`,
-  `status` default PENDING, `expires_at` (7d), `invited_by`.
+| Table | Key fields | Notes |
+|---|---|---|
+| `colleges` | `name vc(200)`, `code vc(20)` | Tenant root. `code` unique |
+| `departments` | `college_id?`, `company_id?`, `name`, `code vc(20)`, `is_active` default true | Branches. `company_id?` present in schema, currently unused. Unique `(college_id, code)` |
+| `users` | `college_id?`, `company_id?`, `email`, `password_hash`, `full_name`, `role` (enum), `status` (enum, default PENDING_VERIFICATION), `email_verified_at?`, `must_change_password`, `temp_password_expires_at?` | All accounts. `college_id?` null only SUPER_ADMIN. Unique `(college_id, email)`. Nullable college means duplicate super-admin emails are not DB-prevented today |
+| `otp_codes` | `user_id`, `code_hash`, `purpose vc(30)`, `expires_at`, `used_at?` | `expires_at` = 10 min |
+| `refresh_tokens` | `user_id`, `token_hash` (sha256), `expires_at`, `revoked_at?` | `expires_at` = 7d |
+| `invitations` | `college_id`, `company_id?`, `email`, `role` (enum), `token_hash`, `status` default PENDING, `expires_at`, `invited_by` | DB allows any role; app restricts to dept/company. `expires_at` = 7d |
 
 ### Consents (`schema/consents.ts`)
 
-- **consent_texts** — versioned texts per college: `college_id`, `type`,
-  `version`, `body`, `is_current`, `published_by`. No unique constraint for
-  one-current-per-type or version — app logic only.
-- **consents** — acceptance rows: `college_id`, `user_id`, `consent_text_id`,
-  `type`, `drive_id?` (**no FK** to drives), `status` default GIVEN,
-  `given_at`, `withdrawn_at?`.
+| Table | Key fields | Notes |
+|---|---|---|
+| `consent_texts` | `college_id`, `type`, `version`, `body`, `is_current`, `published_by` | Versioned texts per college. One-current-per-type and versioning are enforced in app logic today |
+| `consents` | `college_id`, `user_id`, `consent_text_id`, `type`, `drive_id?`, `status` default GIVEN, `given_at`, `withdrawn_at?` | Acceptance rows. `drive_id?` currently has no FK to drives — see [ROADMAP.md](ROADMAP.md) |
 
 ### Masters (`schema/masters.ts`)
 
-- **batches** — `college_id`, `name vc(50)`, `graduation_year`, `is_active`.
-  No unique on name/year.
-- **skills** — `college_id`, `name vc(100)`, `category?` free text,
-  `is_active`. Unique `(college_id, name)`. Masters are deactivated, never deleted.
+| Table | Key fields | Notes |
+|---|---|---|
+| `batches` | `college_id`, `name vc(50)`, `graduation_year`, `is_active` | No unique on name/year |
+| `skills` | `college_id`, `name vc(100)`, `category?` free text, `is_active` | Unique `(college_id, name)`. Masters are deactivated, never deleted |
 
 ### Profile (`schema/profile.ts`)
 
-- **student_profiles** — PK is `user_id`. `college_id`, `roll_number?`
-  (unique per college), `phone?`, `department_id?`, `batch_id?`, `section?`,
-  `gender?`, `current_semester?` (CHECK 1–8), `cgpa numeric(4,2)?`
-  (CHECK 0–10), `active_backlogs?`, `tenth/twelfth/diploma_percent?`,
-  `gap_years?`, `github/linkedin/portfolio_url?`, `placement_opt_out`
-  (stored, never enforced).
-- **profile_field_verifications** — one row per academic field:
-  `college_id`, `student_id`, `field_key`, `status` default UNVERIFIED,
-  `rejection_reason?`, `reviewed_by?`, `reviewed_at?`. Unique
-  `(student_id, field_key)`. Record-only today — nothing reads it for
-  eligibility (verification SKIP, see BUSINESS-RULES.md).
-- **student_skills** — join, composite PK `(student_id, skill_id)`, `college_id`.
+| Table | Key fields | Notes |
+|---|---|---|
+| `student_profiles` | PK is `user_id`. `college_id`, `roll_number?`, `phone?`, `department_id?`, `batch_id?`, `section?`, `gender?`, `current_semester?`, `cgpa numeric(4,2)?`, `active_backlogs?`, `tenth/twelfth/diploma_percent?`, `gap_years?`, `github/linkedin/portfolio_url?`, `placement_opt_out` | `roll_number?` unique per college. `current_semester?` CHECK 1–8. `cgpa` CHECK 0–10. `placement_opt_out` stored; enforcement tracked in [ROADMAP.md](ROADMAP.md) |
+| `profile_field_verifications` | `college_id`, `student_id`, `field_key`, `status` default UNVERIFIED, `rejection_reason?`, `reviewed_by?`, `reviewed_at?` | One row per academic field. Unique `(student_id, field_key)`. Record-only today — eligibility does not read it yet (verification SKIP, see [BUSINESS-RULES.md](BUSINESS-RULES.md)) |
+| `student_skills` | `college_id`, composite PK `(student_id, skill_id)` | Join table |
 
 ### Companies (`schema/companies.ts`)
 
-- **companies** — `college_id`, `name` (unique per college), `website?`,
-  `sector?`, `created_by`.
+| Table | Key fields | Notes |
+|---|---|---|
+| `companies` | `college_id`, `name`, `website?`, `sector?`, `created_by` | `name` unique per college |
 
 ### Drives (`schema/drives.ts`)
 
-- **drives** — `college_id`, `company_id`, `title`, `role_title`,
-  `description?`, `location?`, `work_mode` default ONSITE,
-  `package_min/max_lpa numeric(6,2)?`, `openings?`, `apply_deadline`,
-  `status` default DRAFT, `resume_required` default true, eligibility
-  (`min_cgpa?`, `max_backlogs?`, `min_tenth/twelfth_percent?`,
-  `max_gap_years?`, `gender_criterion?` — null = no rule), `created_by`,
-  `published_at?`.
-- **drive_departments / drive_batches / drive_skills** — join tables,
-  composite PKs, no timestamps. Departments+batches = who may apply;
-  skills = listed skills for the match count.
-- **drive_change_log** — `drive_id`, `changed_by`, `field` free text,
-  `old_value?`, `new_value?`, `reason?`.
+| Table | Key fields | Notes |
+|---|---|---|
+| `drives` | `college_id`, `company_id`, `title`, `role_title`, `description?`, `location?`, `work_mode` default ONSITE, `package_min/max_lpa numeric(6,2)?`, `openings?`, `apply_deadline`, `status` default DRAFT, `resume_required` default true, `created_by`, `published_at?` | Eligibility: `min_cgpa?`, `max_backlogs?`, `min_tenth/twelfth_percent?`, `max_gap_years?`, `gender_criterion?`. Null eligibility = no rule |
+| `drive_departments` | Composite PK, no timestamps | Join table. Departments+batches = who may apply |
+| `drive_batches` | Composite PK, no timestamps | Join table. Departments+batches = who may apply |
+| `drive_skills` | Composite PK, no timestamps | Join table. Skills = listed skills for the match count |
+| `drive_change_log` | `drive_id`, `changed_by`, `field` free text, `old_value?`, `new_value?`, `reason?` | Change history |
 
 ### Applications & files (`schema/applications.ts`)
 
-- **files** — file metadata, bytes outside DB: `college_id`, `owner_id`,
-  `purpose` (only RESUME), `original_name`, `stored_name`, `mime_type`
-  (client-supplied), `size_bytes`.
-- **resumes** — `student_id`, `file_id`, `is_active`, `parsed_text?`
-  (unpdf extract). One-active is app logic; no partial unique index.
-- **applications** — one per student per drive (unique
-  `(drive_id, student_id)`): `college_id`, `drive_id`, `student_id`,
-  `status` default APPLIED, `profile_snapshot jsonb` (frozen at apply),
-  `resume_file_id?`, `frozen_resume_file_id?` (set at shortlist),
-  `flag?` (INELIGIBLE_NOW), `applied_at`.
-- **application_events** — timeline: `application_id`, `type` free text,
-  `note?`, `actor_id?`.
-- **notifications** — `user_id`, `type` free text, `title`, `body?`, `is_read`.
+| Table | Key fields | Notes |
+|---|---|---|
+| `files` | `college_id`, `owner_id`, `purpose` (only RESUME), `original_name`, `stored_name`, `mime_type`, `size_bytes` | File metadata; bytes outside DB. `mime_type` is client-supplied |
+| `resumes` | `student_id`, `file_id`, `is_active`, `parsed_text?` | `parsed_text?` = unpdf extract. One-active is enforced in app logic today (no partial unique index yet) |
+| `applications` | `college_id`, `drive_id`, `student_id`, `status` default APPLIED, `profile_snapshot jsonb`, `resume_file_id?`, `frozen_resume_file_id?`, `flag?`, `applied_at` | One per student per drive: unique `(drive_id, student_id)`. `profile_snapshot` frozen at apply. `frozen_resume_file_id?` set at shortlist. `flag?` = INELIGIBLE_NOW |
+| `application_events` | `application_id`, `type` free text, `note?`, `actor_id?` | Timeline |
+| `notifications` | `user_id`, `type` free text, `title`, `body?`, `is_read` | — |
 
 ### Operations (`schema/operations.ts`)
 
-- **rounds** — `drive_id`, `name`, `scheduled_at?`. No order/status/type.
-- **round_results** — unique `(round_id, application_id)`: `result`,
-  `score numeric(5,2)?`, `note?`, `marked_by?`.
-- **round_attendance** — unique `(round_id, application_id)`, `confirmed_at`.
-- **offers** — `application_id`, `drive_id`, `student_id`,
-  `package_lpa numeric(6,2)`, `status` default ISSUED, `expires_at`,
-  `paperwork_deadline?` (migration 0018, display only), `responded_at?`.
-  No unique per application — history rows possible.
-- **audit_logs** — `college_id`, `actor_id?`, `action`, `target_type`,
-  `target_id?` (polymorphic, no FK), `details jsonb?`.
+| Table | Key fields | Notes |
+|---|---|---|
+| `rounds` | `drive_id`, `name`, `scheduled_at?` | Lean model: order/status/type not stored |
+| `round_results` | `result`, `score numeric(5,2)?`, `note?`, `marked_by?` | Unique `(round_id, application_id)` |
+| `round_attendance` | `confirmed_at` | Unique `(round_id, application_id)` |
+| `offers` | `application_id`, `drive_id`, `student_id`, `package_lpa numeric(6,2)`, `status` default ISSUED, `expires_at`, `paperwork_deadline?`, `responded_at?` | `paperwork_deadline?` from migration 0018, display only. No unique per application, so offer history rows are kept |
+| `audit_logs` | `college_id`, `actor_id?`, `action`, `target_type`, `target_id?`, `details jsonb?` | `target_id?` polymorphic, no FK |
 
 ### Imports (`schema/imports.ts`)
 
-- **import_jobs** — `college_id`, `type`, `round_id?`, `status` default
-  PREVIEW, `file_name?`, `credentials_downloaded_at?`, `credentials_file?`,
-  `created_by?`, `confirmed_at?`.
-- **import_job_rows** — `job_id`, `row_number`, `data jsonb`, `status`,
-  `message?`, `created_user_id?`.
+| Table | Key fields | Notes |
+|---|---|---|
+| `import_jobs` | `college_id`, `type`, `round_id?`, `status` default PREVIEW, `file_name?`, `credentials_downloaded_at?`, `credentials_file?`, `created_by?`, `confirmed_at?` | — |
+| `import_job_rows` | `job_id`, `row_number`, `data jsonb`, `status`, `message?`, `created_user_id?` | — |
 
 ### AI features
 
-- **resume_drafts** (`schema/resumeAgent.ts`) — `student_id`, `title`
-  default 'My resume', `status` BUILDING/READY.
-- **resume_sections** — `draft_id`, `type` (6 values), `title`,
-  `bullets jsonb` default `[]`, `done`, `sort_order`.
-- **prep_resources** (`schema/prepare.ts`) — `college_id`, `title vc(160)`
-  (unique per college), `url vc(500)`, `description?`, `category`, `type`,
-  `difficulty`, `skill_id?`, `company_id?`, `is_free`, `is_active`,
-  `sort_order`, `created_by?`.
-- **prep_progress** — unique `(student_id, resource_id)`, `status` TODO/DONE.
-- **study_plans** (`schema/studyPlan.ts`) — `student_id`, `drive_id?`,
-  `title`, `hours_per_day`, `start_date`, `status` ACTIVE/ARCHIVED.
-  Total days is not stored.
-- **study_plan_days** — `plan_id`, `day_number`, `date`, `focus`.
-- **study_plan_tasks** — `day_id`, `title`, `resource_id?`, `minutes`
-  default 30, `done`, `sort_order`.
-- **ats_reports** (`schema/atsCheck.ts`) — `student_id`, `drive_id?`,
-  `resume_id`, `score`, `band`, `report jsonb` (components + analysis +
-  aiStatus).
-- **mock_interviews** (`schema/mockInterview.ts`) — `student_id`,
-  `drive_id?`, `round_type`, `total_questions`, `status` default
-  IN_PROGRESS, `report jsonb?`, `completed_at?`.
+| Table | Schema file | Key fields | Notes |
+|---|---|---|---|
+| `resume_drafts` | `schema/resumeAgent.ts` | `student_id`, `title` default 'My resume', `status` BUILDING/READY | — |
+| `resume_sections` | `schema/resumeAgent.ts` | `draft_id`, `type` (6 values), `title`, `bullets jsonb` default `[]`, `done`, `sort_order` | — |
+| `prep_resources` | `schema/prepare.ts` | `college_id`, `title vc(160)`, `url vc(500)`, `description?`, `category`, `type`, `difficulty`, `skill_id?`, `company_id?`, `is_free`, `is_active`, `sort_order`, `created_by?` | `title` unique per college |
+| `prep_progress` | `schema/prepare.ts` | `status` TODO/DONE | Unique `(student_id, resource_id)` |
+| `study_plans` | `schema/studyPlan.ts` | `student_id`, `drive_id?`, `title`, `hours_per_day`, `start_date`, `status` ACTIVE/ARCHIVED | Total days is not stored |
+| `study_plan_days` | `schema/studyPlan.ts` | `plan_id`, `day_number`, `date`, `focus` | — |
+| `study_plan_tasks` | `schema/studyPlan.ts` | `day_id`, `title`, `resource_id?`, `minutes` default 30, `done`, `sort_order` | — |
+| `ats_reports` | `schema/atsCheck.ts` | `student_id`, `drive_id?`, `resume_id`, `score`, `band`, `report jsonb` | `report` = components + analysis + aiStatus |
+| `mock_interviews` | `schema/mockInterview.ts` | `student_id`, `drive_id?`, `round_type`, `total_questions`, `status` default IN_PROGRESS, `report jsonb?`, `completed_at?` | — |
 
-## Migrations 0000–0018
+## 🪜 Migrations 0000–0018
 
-DDL only, no data backfills. Journal + snapshots in `drizzle/meta/`.
+- DDL only, no data backfills.
+- Journal + snapshots in `drizzle/meta/`.
 
 | # | Adds/changes |
 |---|---|
@@ -217,8 +332,25 @@ DDL only, no data backfills. Journal + snapshots in `drizzle/meta/`.
 | 0017 | mock_interviews |
 | 0018 | offers.paperwork_deadline |
 
-Applying: no `db:migrate` script, nothing runs on startup. From the Muse VM,
-drizzle-kit migrate fails on SSL — generate SQL, apply via Neon `sql.query()`
-split on `--> statement-breakpoint`, insert SHA-256 into
-`drizzle.__drizzle_migrations`. Shared package rebuild needed after schema
-changes that touch shared Zod types.
+## 🚀 Applying migrations
+
+- Current flow: no `db:migrate` script yet, and nothing runs on startup.
+- A one-command migrate script is tracked in [ROADMAP.md](ROADMAP.md).
+- Note: from the Muse VM, drizzle-kit migrate fails on SSL, so the method below is used.
+
+**Working method**
+
+- [ ] Generate SQL.
+- [ ] Apply via Neon `sql.query()`.
+- [ ] Split on `--> statement-breakpoint`.
+- [ ] Insert SHA-256 into `drizzle.__drizzle_migrations`.
+
+- Rebuild shared package after schema changes that touch shared Zod types.
+- Runbook: [README.md](README.md)
+
+## 🗺️ Roadmap
+
+- Current-state notes above are tracked in [ROADMAP.md](ROADMAP.md):
+  - Non-unique secondary indexes, `db:migrate` script.
+  - `consents.drive_id` FK, DB-level one-active / one-current constraints.
+  - `placement_opt_out` enforcement, verification reads in eligibility.

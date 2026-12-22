@@ -1,133 +1,440 @@
-# PlacePath — Business Rules (as enforced)
+# ⚖️ PlacePath — Business Rules
 
-Verified from code at `94f686d`. Each rule states what the code actually
-does; where enforcement is weaker than the stated rule, that is called out.
-Original rule list: `RULES.md` §7.
+> **A placement platform where every rule explains itself.**
+> - Eligibility answers in words, never a silent reject.
+> - Skill match is an honest count — "N of M listed skills", never %.
+> - What you applied with is frozen. What you accept, closes the rest.
 
-## Eligibility
+> **📌 TL;DR**
+> - Verified from code at `94f686d`. This doc says what code actually does.
+> - Eligibility gates applying. Skill match never gates.
+> - Student verification is SKIP (Deep lock, 19 Dec 2026).
+> - Routes: [API.md](./API.md) · AI rules: [AI-FEATURES.md](./AI-FEATURES.md)
+> - Roadmap notes: [ROADMAP.md](./ROADMAP.md)
 
-- Pure function `lib/eligibility.ts:checkEligibility`. Department and batch
-  are always required (profile value must be in the drive's allowed lists).
-  Optional rules apply only when the drive sets them (null = no rule):
-  min CGPA, max backlogs, min 10th %, min 12th % (diploma fallback for
-  lateral entry), max gap years (blank profile gap counts as 0), gender.
-- **Every rule answers in words** — "CGPA 6.5 is below 7.5", missing field =
-  failed rule "not filled". Reasons are returned to the student and joined
-  into the `403 NOT_ELIGIBLE` message at apply.
-- **Skill match is a count, never a percentage**: "N of M listed skills".
-  Match never gates applying; eligibility does. `can_apply` = PUBLISHED +
-  eligible + deadline not passed (resume requirement not included).
-- **Student verification SKIP (Deep lock, 19 Dec 2026):** entered profile
-  values count for eligibility. Verification rows exist
-  (`profile_field_verifications`; import marks CGPA/backlogs/gap VERIFIED,
-  student edits reset to UNVERIFIED) but **nothing reads them** and there is
-  no dept review endpoint. RULES.md mentions an "engine flag" — no such flag
-  exists in code; flipping verification on is future work, not a toggle.
-- Eligibility edits on a PUBLISHED drive require a `reason`, then
-  applications (APPLIED/SHORTLISTED/IN_ROUNDS/OFFERED) are re-evaluated
-  against the **live profile** and flagged `INELIGIBLE_NOW` — never
-  auto-rejected, no notification. Clearing a rule back to null via PATCH is
-  impossible (schema has no null) — rules can only change value.
-- Students see own-college PUBLISHED + CLOSED drives; DRAFT/CANCELLED → 404.
+- Original rule list: `RULES.md` §7 — see [../RULES.md](../RULES.md).
 
-## Apply, snapshot, consent, withdraw
+## ✨ Design guarantees at a glance
 
-- Apply requires: own-college drive, PUBLISHED, deadline in future
-  (backend-enforced, IST display), eligibility pass, and an active resume
-  **only if `drive.resumeRequired`** (default true). RULES.md rule 11 says
-  "apply requires an active resume" unconditionally — code is conditional.
-- **Idempotent + snapshotted:** one application row per drive+student;
-  re-apply returns the existing application (200). Profile snapshot (name,
-  roll, academics, skills, links…) is frozen at apply; later edits never
-  rewrite it. Dept/company lists, exports and branch counts read the
-  snapshot. Caveat: the idempotency check runs after status/deadline checks,
-  so re-clicking after close/deadline errors instead of returning the row.
-- **Consent:** apply requires `accept_drive_share: true`; if a current
-  DRIVE_SHARE text exists a GIVEN consent row is written per apply/re-apply.
-  TERMS/PRIVACY are accepted at signup/invite and re-gated on new versions.
-  Honest limit: consent rows are **written but never checked** on company
-  views, downloads or exports — access control there is status/tenancy based.
-  No consent-withdrawal endpoint exists.
-- **Withdraw** is blocked only from ACCEPTED/REJECTED/WITHDRAWN (OFFERED and
-  DECLINED can withdraw; an ISSUED offer row can be left behind). Withdrawal
-  hides the student from company candidates/exports and revokes company
-  file-download access; dept still sees them. Re-apply after withdraw reuses
-  the row with a fresh snapshot; old timeline/offer rows remain.
-- `placement_opt_out` is stored and exposed but **never enforced**.
+| Guarantee | How it works |
+|---|---|
+| 🎯 Eligibility in words | Pure function; every rule answers in words |
+| 🧮 Honest skill match | "N of M listed skills"; never %, never gates apply |
+| 🧊 Frozen snapshot | Profile frozen at apply; edits never rewrite it |
+| 🔁 Idempotent apply | One row per drive + student; re-apply returns it |
+| 🤝 Consent model | `accept_drive_share` required; GIVEN row per apply |
+| 🕐 IST deadlines | Backend-enforced, displayed in IST, extend-only |
+| 🎉 Offer auto-withdraw | Accepting closes every other live application |
+| 🧾 Audit trail | Append-only `audit_logs` + `drive_change_log` |
+| 🏫 Tenancy | Cross-college / cross-company → `404`, never `403` |
 
-## Shortlist, rounds, reject
+**Design notes** (brief, factual — detail in [ROADMAP.md](./ROADMAP.md)):
 
-- Shortlist only from APPLIED (dept bulk silently skips others and returns
-  counts; company single → 400). **Shortlist freezes the resume**:
-  `frozenResumeFileId` = student's current active resume at shortlist time
-  (fallback: apply-time file). Dept/company/export prefer frozen.
-- Reject from APPLIED/SHORTLISTED/IN_ROUNDS; reason stored on the event, not
-  shown to the student.
-- Rounds: dept creates (name + optional schedule). Results PASS/FAIL/ABSENT
-  are upserted and correctable, only for SHORTLISTED/IN_ROUNDS.
-  PASS → IN_ROUNDS, FAIL → REJECTED, ABSENT → event only. No round ordering
-  enforcement. Attendance confirm is idempotent and notifies dept.
+- Student verification rows exist; nothing reads them yet (SKIP lock).
+- Consent rows are written per apply; views use status/tenancy checks.
+- `placement_opt_out` is stored + exposed; enforcement is roadmap.
+- Auto-close jobs don't run yet; the apply deadline check still blocks.
+- Offer paperwork deadline is display-only.
+- No placement lock after accept yet.
+- Audit covers key actions; wider coverage is roadmap.
+- Rate limiting / lockout / 2FA excluded by Deep's order (student-simple).
 
-## Drives and deadlines
+## 🎯 Eligibility — every rule answers in words
 
-- Lifecycle DRAFT → PUBLISHED → CLOSED, or → CANCELLED (reason required).
-  Publish requires a future deadline. CLOSED/CANCELLED are not editable.
-  Clone makes a fresh DRAFT copy including a possibly-past deadline.
-- **Deadlines extend only** (`400 DEADLINE_CANNOT_SHRINK`). Deadline,
-  eligibility and status changes write `drive_change_log`; plain-field edits
-  are not logged.
-- Deadlines are backend truth, displayed in IST with relative time-left.
-  Auto-close at deadline does **not** run (jobs never start — KNOWN-LIMITS);
-  apply is still blocked by the deadline check.
+- Pure function: `lib/eligibility.ts:checkEligibility`.
 
-## Offers
+### Always required
 
-- Dept issues to SHORTLISTED/IN_ROUNDS only; package > 0; expiry default
-  7 days (1–60); optional paperwork deadline is display-only, never enforced.
-  No college-configurable offer policy exists (RULES.md rule 12 is aspirational).
-- Extend: ISSUED only, +1–30 days. Revoke: ISSUED only, application → REJECTED.
-- **Accept auto-withdraws** all other APPLIED/SHORTLISTED/IN_ROUNDS/OFFERED
-  applications ("Accepted another offer") and declines their open offers.
-  Decline → application DECLINED. Expired offers stay ISSUED in lists (jobs
-  don't run) but accept/decline are blocked by the expiry check. A student
-  with an ACCEPTED application can still apply to new drives — no placement lock.
+- Department: profile value must be in the drive's allowed list.
+- Batch: profile value must be in the drive's allowed list.
 
-## Imports and temp passwords
+### Optional rules
 
-- Dept bulk import (CSV/XLSX ≤5MB): parse → alias/manual column mapping →
-  preview with per-row VALID/DUPLICATE/ERROR → confirm creates only VALID
-  rows. Student import creates ACTIVE, email-verified users with a 10-char
-  temp password, `mustChangePassword`, **7-day expiry**
-  (`403 TEMP_PASSWORD_EXPIRED` after). Academics imported are marked VERIFIED.
-  Credentials CSV is one-time download (410 after), audit-logged.
-- Known trap: there is no change-password flow and imported students get no
-  consent rows, so temp-password gate + terms gate can lock them out of
-  student routes; only forgot-password OTP reset clears the flag, and OTP
-  mail is console-only today (KNOWN-LIMITS.md).
-- Round-results import matches by roll then email, supports corrections
-  ("Will change X to Y"), applies through the same result logic.
+Optional rules apply only when the drive sets them. `null` = no rule.
 
-## Audit
+| Rule | Notes |
+|---|---|
+| Min CGPA | Only if set on the drive |
+| Max backlogs | Only if set on the drive |
+| Min 10th % | Only if set on the drive |
+| Min 12th % | Diploma fallback for lateral entry |
+| Max gap years | Blank profile gap counts as 0 |
+| Gender | Only if set on the drive |
 
-Append-only `audit_logs` (college, actor, action, target, JSON details);
-dept sees latest 100. Actually logged: bulk shortlist/reject, company
-shortlist/reject, round results, offer issue/extend/revoke, exports, import
-confirm + credentials download, prep-resource create/update/deactivate.
-**Not logged:** drive lifecycle/edits (only `drive_change_log`), company and
-masters changes, consent-text publish, invites, apply/withdraw, offer
-accept/decline, file downloads, profile edits, AI usage. RULES.md rule 13
-("every sensitive action") is stronger than the code.
+### How results are explained
 
-## Tenancy and security posture
+- **Every rule answers in words.**
+  - Example: "CGPA 6.5 is below 7.5".
+  - Missing field = failed rule: "not filled".
+- Reasons are returned to the student.
+- At apply, reasons join into the `403 NOT_ELIGIBLE` message.
 
-- Cross-college/company access is 404, never 403. Company scope is by
-  `company_id`. File download: owner, own-college dept (any file), or a
-  company the student has a non-withdrawn application with (any owner file,
-  not just the application resume — broader than intended).
-- Passwords bcrypt-hashed; OTP/tokens hash-only; uploads magic-byte checked
-  (`%PDF`), 5MB cap; CORS single-origin allowlist.
-- **Excluded by Deep's order (student-simple):** no lockout, no OTP attempt
-  blocking, no resend cooldown, no refresh-token reuse kill, no rate
-  limiting, no 2FA. Migration 0002 actively dropped the lockout columns.
-  Also absent: helmet headers, CSRF token (sameSite=lax + Bearer only),
-  password strength beyond min-8.
+### Skill match ≠ eligibility
+
+- **Skill match is a count, never a percentage.**
+  - Format: "N of M listed skills".
+- Match never gates applying. Eligibility does.
+- `can_apply` = PUBLISHED + eligible + deadline not passed.
+- Resume requirement is **not** included in `can_apply`.
+
+### Student verification: SKIP
+
+> **Deep lock, 19 Dec 2026:** entered profile values count for eligibility.
+
+- Verification rows exist: `profile_field_verifications`.
+- Import marks CGPA / backlogs / gap as VERIFIED.
+- Student edits reset fields to UNVERIFIED.
+- Design note: nothing reads these rows yet.
+- There is no dept review endpoint.
+- `RULES.md` mentions an "engine flag".
+  - No such flag exists in code.
+  - Turning verification on is future work, not a toggle.
+  - See [ROADMAP.md](./ROADMAP.md).
+
+### Editing eligibility on a live drive
+
+- Eligibility edits on a PUBLISHED drive require a `reason`.
+- Then applications are re-evaluated.
+  - States checked: APPLIED / SHORTLISTED / IN_ROUNDS / OFFERED.
+  - Checked against the **live profile**, not the snapshot.
+- Newly ineligible applications are flagged `INELIGIBLE_NOW`.
+- They are never auto-rejected.
+- No notification is sent.
+- Clearing a rule back to `null` via PATCH is impossible.
+  - The schema has no null.
+  - Rules can only change value.
+
+### Drive visibility
+
+- Students see own-college PUBLISHED + CLOSED drives.
+- DRAFT / CANCELLED drives → `404` for students.
+
+## 📝 Apply, snapshot, consent, withdraw
+
+Routes: [API.md](./API.md#student-core-20).
+
+### Apply requirements
+
+- [ ] Drive belongs to the student's college.
+- [ ] Drive is PUBLISHED.
+- [ ] Deadline is in the future.
+  - Backend-enforced. Displayed in IST.
+- [ ] Eligibility passes.
+- [ ] Active resume — **only if `drive.resumeRequired`**.
+  - Default is `true`.
+  - Note: `RULES.md` rule 11 says resume is always required.
+  - Code is conditional. Code wins here.
+
+### Apply + consent flow
+
+```mermaid
+flowchart TD
+    A["Student clicks apply"] --> B{"Own-college + PUBLISHED?"}
+    B -->|"No"| X["Error"]
+    B -->|"Yes"| C{"Deadline in future?"}
+    C -->|"No"| X
+    C -->|"Yes"| D{"Already applied?"}
+    D -->|"Yes"| E["Return existing application: 200"]
+    D -->|"No, or re-apply after withdraw"| F{"Eligible?"}
+    F -->|"No"| G["403 NOT_ELIGIBLE with reasons"]
+    F -->|"Yes"| H{"Resume required + active?"}
+    H -->|"Required, missing"| I["400 RESUME_REQUIRED"]
+    H -->|"OK"| J{"accept_drive_share is true?"}
+    J -->|"No"| X
+    J -->|"Yes"| K["Freeze profile snapshot"]
+    K --> L["Write GIVEN consent row, if current DRIVE_SHARE text exists"]
+    L --> M["Application created"]
+```
+
+Order note, shown above:
+
+- The idempotency check runs **after** status/deadline checks.
+- Re-clicking after close/deadline errors.
+- It does not return the existing row in that case.
+
+### 🔁 Idempotent + 🧊 snapshotted
+
+- One application row per drive + student.
+- Re-apply returns the existing application (`200`).
+- Profile snapshot is frozen at apply.
+  - Snapshot holds name, roll, academics, skills, links, etc.
+  - Later profile edits never rewrite it.
+- Snapshot readers:
+  - Dept lists. Company lists. Exports. Branch counts.
+
+### 🤝 Consent model
+
+- Apply requires `accept_drive_share: true`.
+- If a current DRIVE_SHARE text exists:
+  - A GIVEN consent row is written per apply / re-apply.
+- TERMS / PRIVACY are accepted at signup / invite.
+- TERMS / PRIVACY re-gate students on new versions.
+- Design note: consent rows are written; views don't check them yet.
+  - Not checked on company views, downloads, or exports.
+  - Access control there is status/tenancy based.
+  - See [ROADMAP.md](./ROADMAP.md).
+- No consent-withdrawal endpoint exists.
+
+### Withdraw
+
+- Withdraw is blocked only from:
+  - ACCEPTED, REJECTED, WITHDRAWN.
+- So OFFERED and DECLINED **can** withdraw.
+  - An ISSUED offer row can be left behind.
+- Withdrawal hides the student from:
+  - Company candidates. Company exports.
+- Withdrawal revokes company file-download access.
+- Dept still sees the withdrawn student.
+- Re-apply after withdraw reuses the same row.
+  - It takes a fresh snapshot.
+  - Old timeline rows remain.
+  - Old offer rows remain.
+
+### Design note
+
+- `placement_opt_out` is stored and exposed.
+- Enforcement is roadmap — [ROADMAP.md](./ROADMAP.md).
+
+## 🔀 Application state machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> APPLIED: apply
+    APPLIED --> SHORTLISTED: shortlist, resume frozen
+    APPLIED --> REJECTED: reject
+    SHORTLISTED --> IN_ROUNDS: round PASS
+    IN_ROUNDS --> IN_ROUNDS: round PASS again
+    SHORTLISTED --> REJECTED: reject or round FAIL
+    IN_ROUNDS --> REJECTED: reject or round FAIL
+    SHORTLISTED --> OFFERED: offer issued
+    IN_ROUNDS --> OFFERED: offer issued
+    OFFERED --> ACCEPTED: accept offer
+    OFFERED --> DECLINED: decline offer
+    OFFERED --> REJECTED: offer revoked
+    APPLIED --> WITHDRAWN: withdraw
+    SHORTLISTED --> WITHDRAWN: withdraw
+    IN_ROUNDS --> WITHDRAWN: withdraw
+    OFFERED --> WITHDRAWN: withdraw
+    DECLINED --> WITHDRAWN: withdraw
+    WITHDRAWN --> APPLIED: re-apply, fresh snapshot
+```
+
+- ABSENT round result = event only. No state move.
+- Withdraw from ACCEPTED / REJECTED / WITHDRAWN is blocked.
+
+## 🏆 Shortlist, rounds, reject
+
+### Shortlist
+
+- Shortlist only from APPLIED.
+- Dept bulk shortlist silently skips others.
+  - It returns counts: `{shortlisted,skipped}`.
+- Company single shortlist from wrong state → `400`.
+- **Shortlist freezes the resume.**
+  - `frozenResumeFileId` = student's current active resume at shortlist time.
+  - Fallback: the apply-time file.
+  - Dept / company / export prefer the frozen resume.
+
+### Reject
+
+- Reject allowed from APPLIED / SHORTLISTED / IN_ROUNDS.
+- Reject reason is stored on the event.
+- Reject reason is not shown to the student.
+
+### Rounds
+
+- Dept creates rounds: name + optional schedule.
+- Results are PASS / FAIL / ABSENT.
+- Results are upserted. They are correctable.
+- Results only for SHORTLISTED / IN_ROUNDS applications.
+- PASS → IN_ROUNDS.
+- FAIL → REJECTED.
+- ABSENT → event only, no move.
+- No round ordering enforcement.
+- Attendance confirm is idempotent.
+- Attendance confirm notifies dept.
+
+## 🚀 Drives and deadlines
+
+### Lifecycle
+
+```text
+DRAFT → PUBLISHED → CLOSED
+                  ↘ CANCELLED (reason required)
+```
+
+- Publish requires a future deadline.
+- CLOSED / CANCELLED drives are not editable.
+- Clone makes a fresh DRAFT copy.
+  - Clone can carry a possibly-past deadline.
+
+### 🕐 Deadlines
+
+- **Deadlines extend only.**
+  - Shrink attempt → `400 DEADLINE_CANNOT_SHRINK`.
+- Logged in `drive_change_log`:
+  - Deadline changes. Eligibility changes. Status changes.
+- Plain-field edits are not logged.
+- Deadlines are backend truth.
+- Deadlines display in IST, with relative time-left.
+- Design note: auto-close at deadline does not run yet.
+  - Jobs never start — [ROADMAP.md](./ROADMAP.md).
+  - Apply is still blocked by the deadline check.
+
+## 🎉 Offers
+
+### Issue
+
+- Dept issues offers to SHORTLISTED / IN_ROUNDS only.
+- Package must be > 0.
+- Expiry default: 7 days. Allowed range: 1–60 days.
+- Paperwork deadline is optional.
+  - It is display-only. Never enforced.
+- No college-configurable offer policy exists.
+  - Note: `RULES.md` rule 12 is aspirational.
+
+### Extend + revoke
+
+- Extend: ISSUED only, +1–30 days.
+- Revoke: ISSUED only.
+- Revoke moves the application → REJECTED.
+
+### Accept + decline
+
+- **Accept auto-withdraws** all other live applications.
+  - States: APPLIED / SHORTLISTED / IN_ROUNDS / OFFERED.
+  - Withdraw reason: "Accepted another offer".
+  - Their open offers are declined too.
+- Decline → application DECLINED.
+- Expired offers stay ISSUED in lists.
+  - Jobs don't run, so nothing flips them.
+  - Accept/decline are still blocked by the expiry check.
+- Design note: no placement lock yet.
+  - A student with an ACCEPTED application can still apply to new drives.
+  - See [ROADMAP.md](./ROADMAP.md).
+
+### Offer state machine
+
+Only ISSUED is named as an offer status in this doc.
+So end states below are labelled by action, not by invented status names.
+
+```mermaid
+stateDiagram-v2
+    [*] --> ISSUED: dept issues offer
+    ISSUED --> ISSUED: extend 1 to 30 days
+    ISSUED --> ACCEPTED_BY_STUDENT: student accepts
+    ISSUED --> DECLINED_BY_STUDENT: student declines
+    ISSUED --> REVOKED: dept revokes, application REJECTED
+    ISSUED --> EXPIRED_BUT_STILL_ISSUED: expiry passes, jobs do not run
+    EXPIRED_BUT_STILL_ISSUED --> EXPIRED_BUT_STILL_ISSUED: accept and decline blocked
+```
+
+## 📥 Imports and temp passwords
+
+Routes: [API.md](./API.md#imports-7).
+
+### Student import flow
+
+- [ ] Dept uploads CSV/XLSX, ≤ 5MB.
+- [ ] Parse the file.
+- [ ] Map columns: alias-guessed, or manual mapping.
+- [ ] Preview: each row is VALID / DUPLICATE / ERROR.
+- [ ] Confirm creates only VALID rows.
+
+What confirm creates:
+
+- ACTIVE users.
+- Email-verified users.
+- A 10-char temp password per student.
+- `mustChangePassword` set.
+- **7-day temp-password expiry.**
+  - After expiry: `403 TEMP_PASSWORD_EXPIRED`.
+- Imported academics are marked VERIFIED.
+- Credentials CSV is a one-time download.
+  - After download: `410`.
+  - The download is audit-logged.
+
+### Design note: imported-student lockout
+
+- There is no change-password flow yet.
+- Imported students get no consent rows.
+- So temp-password gate + terms gate can lock them out of student routes.
+- Only forgot-password OTP reset clears the flag.
+- OTP mail is console-only today — [ROADMAP.md](./ROADMAP.md).
+
+### Round-results import
+
+- Matches students by roll number, then email.
+- Supports corrections: "Will change X to Y".
+- Applies through the same result logic as manual entry.
+
+## 🧾 Audit
+
+- Append-only table: `audit_logs`.
+- Fields: college, actor, action, target, JSON details.
+- Dept sees the latest 100.
+
+| Logged ✅ | Roadmap coverage |
+|---|---|
+| Bulk shortlist / reject | Drive lifecycle / edits* |
+| Company shortlist / reject | Company changes |
+| Round results | Masters changes |
+| Offer issue / extend / revoke | Consent-text publish |
+| Exports | Invites |
+| Import confirm | Apply / withdraw |
+| Credentials download | Offer accept / decline |
+| Prep-resource create / update / deactivate | File downloads |
+| — | Profile edits |
+| — | AI usage |
+
+- \* Drive changes go to `drive_change_log` only.
+- Note: `RULES.md` rule 13 ("every sensitive action") is stronger than the code.
+- Wider coverage: [ROADMAP.md](./ROADMAP.md).
+
+## 🏫 Tenancy and security posture
+
+### Tenancy
+
+- Cross-college access → `404`, never `403`.
+- Cross-company access → `404`, never `403`.
+- Company scope is by `company_id`.
+- File download allowed for:
+  - The owner.
+  - Own-college dept — any file.
+  - A company the student has a non-withdrawn application with.
+- Design note: company file access is broader than intended.
+  - Any owner file, not just the application resume.
+  - See [ROADMAP.md](./ROADMAP.md).
+
+### Security present
+
+- [x] Passwords are bcrypt-hashed.
+- [x] OTPs / tokens are stored hash-only.
+- [x] Uploads are magic-byte checked (`%PDF`).
+- [x] Upload cap: 5MB.
+- [x] CORS: single-origin allowlist.
+
+### Security excluded by Deep's order
+
+Student-simple scope. These are deliberate omissions, not oversights:
+
+- [ ] No account lockout.
+  - Migration `0002` actively dropped the lockout columns.
+- [ ] No OTP attempt blocking.
+- [ ] No OTP resend cooldown.
+- [ ] No refresh-token reuse kill.
+- [ ] No rate limiting.
+- [ ] No 2FA.
+
+Also absent:
+
+- [ ] No helmet headers.
+- [ ] No CSRF token — `sameSite=lax` + Bearer only.
+- [ ] No password strength beyond min-8.
+
+## 🔗 See also
+
+- [API.md](./API.md) — routes that enforce these rules.
+- [AI-FEATURES.md](./AI-FEATURES.md) — AI feature rules + limits.
+- [ROADMAP.md](./ROADMAP.md) — roadmap behind design notes.
+- [../RULES.md](../RULES.md) — original rule list, §7.

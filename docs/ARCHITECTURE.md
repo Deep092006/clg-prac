@@ -1,88 +1,208 @@
 # PlacePath — Architecture
 
-Verified from source at `94f686d` (22 Dec 2026).
+> 🎯 **One campus placement platform for students, departments, and companies.**
+> Drives, applications, rounds, offers, and AI prep — one typed monorepo, end to end.
 
-## Monorepo
+> **TL;DR**
+> - Turborepo + pnpm monorepo: `apps/web`, `apps/express`, `packages/shared`.
+> - Backend: modular monolith, feature folders, Express 5 + Drizzle + Zod.
+> - Auth: 15-min access JWT + 7-day rotating refresh cookie + OTP.
+> - Tenancy: scoped by college / company / owner. Cross-tenant = 404, never 403.
+> - Verified from source at `94f686d` (22 Dec 2026).
 
-Turborepo + pnpm workspaces (`apps/*`, `packages/*`), pnpm 10.34.10 pinned.
+- Entry point: [README.md](README.md)
+- Tables: [DATABASE.md](DATABASE.md)
+- Routes: [API.md](API.md)
+- Roadmap: [ROADMAP.md](ROADMAP.md)
 
-```
+---
+
+## ✨ Architecture strengths
+
+| Strength | How it shows up |
+|---|---|
+| 🧩 Modular monolith | One Express app, feature folders — simple to run, easy to split later |
+| 🔗 Shared Zod schemas | `@placepath/shared` types + validation shared by web and API |
+| 🏫 Tenancy by design | Scoped by college / company / owner; cross-tenant = 404, never 403 |
+| 🔐 JWT + refresh | 15-min access JWT + 7-day rotating httpOnly refresh cookie + OTP |
+| 👥 Role-first design | Student, department, company, and seed-only super admin flows |
+| 🤖 AI as features | Resume agent, study plan, ATS check, mock interview beside core routes |
+| 🎨 One design system | Clay UI live for students, 18 preserved styles to switch between |
+
+## 🔄 Core workflow
+
+1. 🎓 Student signs up (OTP-verified) or is imported by the department.
+2. 🏢 Department adds companies and publishes drives with eligibility rules.
+3. 📝 Student applies — profile snapshot frozen at apply, resume frozen at shortlist.
+4. 🧪 Rounds run: attendance, results, shortlist / reject.
+5. 🏆 Offer is issued; accepting it closes the student's other applications.
+6. 🤖 Along the way: ATS check, mock interview, study plan, resume builder.
+
+## 🏗️ Monorepo
+
+- Turborepo + pnpm workspaces (`apps/*`, `packages/*`).
+- pnpm 10.34.10 pinned.
+
+| Path | What |
+|---|---|
+| `apps/web/` | Next.js 15 App Router, React 19, Tailwind v4, Astryx 0.7.30 |
+| `apps/express/` | Express 5, TypeScript strict ESM (NodeNext), Drizzle, Zod |
+| `packages/shared/` | `@placepath/shared` — Zod schemas + types, builds to `dist/` |
+| `plan/` | Phase plans (historical) |
+| `tests/` | Curl suites |
+| `RULES.md` | Build rules + code style (read before coding) |
+| `DESIGN.md` | Clay design recipe |
+| `docs/` | This folder |
+
+```text
 placepath-v2/
-  apps/
-    web/        Next.js 15 App Router, React 19, Tailwind v4, Astryx 0.7.30
-    express/    Express 5, TypeScript strict ESM (NodeNext), Drizzle, Zod
-  packages/
-    shared/     @placepath/shared — Zod schemas + types, builds to dist/
-  plan/         phase plans (historical)
-  tests/        curl suites
-  RULES.md      build rules + code style (read before coding)
-  DESIGN.md     Clay design recipe
-  docs/         this folder
+├── apps/
+│   ├── web/          # Next.js 15 student / dept / company UI
+│   └── express/      # Express 5 API, feature folders
+├── packages/
+│   └── shared/       # @placepath/shared — Zod schemas + types
+├── tests/            # Curl suites
+└── docs/             # This folder
 ```
 
-- `packages/shared` must be rebuilt (`pnpm --filter @placepath/shared build`)
-  after schema changes; both apps consume `dist/`. Relative imports in
-  express/shared need `.js` extensions (NodeNext).
-- Turbo tasks: `dev` (persistent, no cache), `build` (depends on `^build`).
-
-## Backend (`apps/express`)
-
-Modular monolith, feature folders. Entry points: `src/server.ts` (local
-listener, port 4000) and `api/index.ts` (Vercel serverless, same app).
-
-```
-src/
-  app.ts                 route mounting + CORS + error handler
-  features/<feature>/    *Routes.ts + *Controller.ts (+ agent.ts/tools.ts for AI)
-  lib/                   eligibility, applicationFlow, audit, consents, jobs,
-                         jwt, llm, checkpointer, mailer, notify, otp,
-                         reevaluate, resumePdf, storage, time, importParse
-  middleware/            auth (protect/optionalProtect/requireRole/
-                         passwordChangeGate), termsGate, validate, error
-  db/schema/             14 Drizzle schema files, re-exported from index.ts
-  db/                    seed.ts, seed-demo-students.ts, prepareSeedData.ts
-  *.test.ts              16 Vitest files beside the code they test
+```mermaid
+flowchart TD
+    ROOT["placepath-v2 - Turborepo + pnpm"]
+    WEB["apps/web - Next.js 15"]
+    API["apps/express - Express 5"]
+    SH["packages/shared - @placepath/shared"]
+    DIST["shared dist/ - built output"]
+    ROOT --> WEB
+    ROOT --> API
+    ROOT --> SH
+    SH -->|"pnpm --filter @placepath/shared build"| DIST
+    DIST --> WEB
+    DIST --> API
 ```
 
-Features: auth, consents, masters, student, department (companies, drives,
-operations, prepare), company portal, files, resumeAgent, studyPlan,
-atsCheck, mockInterview.
+**Rules**
 
-### Request flow
+- Rebuild shared after schema changes:
+  - `pnpm --filter @placepath/shared build`
+- Both apps consume `dist/`.
+- Relative imports in express/shared need `.js` extensions (NodeNext).
 
-1. CORS single-origin allowlist (`CORS_ORIGIN`, credentials on), JSON body,
-   cookie parser.
-2. Route → `validate(zodSchema)` where present (body only, first issue →
-   `400 VALIDATION_ERROR`, unknown keys stripped) → auth middleware → handler.
-3. Handlers throw `AppError(status, code, message)`; `errorHandler` renders
-   `{error:{code,message}}`. Success is `{data: …}` (binary downloads excepted).
-4. No catch-all 404: unknown paths get Express's default HTML 404.
+**Turbo tasks**
 
-Known wart: `app.ts` mounts department `companyRoutes` twice; the second
-mount is unreachable. `server.ts` imports `startJobs` but never calls it —
-background jobs do not run (see KNOWN-LIMITS.md).
+| Task | Behaviour |
+|---|---|
+| `dev` | Persistent, no cache |
+| `build` | Depends on `^build` |
 
-## Auth
+## ⚙️ Backend (`apps/express`)
 
-- **Access JWT**: 15 minutes, claims `{sub, role, college_id}`, sent as
-  `Authorization: Bearer …`. `protect` verifies then **reloads the user from
-  DB** — DB role/college/company win over token claims; `DISABLED` users lose
-  access immediately. Code has a dev fallback secret if `ACCESS_SECRET` is
-  unset — always set it outside local dev.
-- **Refresh token**: opaque random hex (not a JWT), SHA-256 hash in
-  `refresh_tokens`, 7 days, httpOnly cookie `refresh_token`
-  (`sameSite=lax`, `secure` in production, path `/api/v1/auth`). Rotated on
-  every refresh; revoked on signout and password reset. No reuse detection.
-  `REFRESH_SECRET` is read but unused.
-- **OTP**: 6 digits, hash-only, 10-minute expiry, one-time, latest code only.
-  No attempt limit or rate limiting anywhere (Deep's lock — see DECISIONS.md).
-- **Signup** is student-only (any `role` in body → 403) and requires
-  `accept_terms: true`. Dept/company accounts are invite-only.
+- Modular monolith.
+- Feature folders.
+
+| Entry point | Use |
+|---|---|
+| `src/server.ts` | Local listener, port 4000 |
+| `api/index.ts` | Vercel serverless, same app |
+
+| Path | What |
+|---|---|
+| `src/app.ts` | Route mounting + CORS + error handler |
+| `src/features/<feature>/` | `*Routes.ts` + `*Controller.ts` |
+| `src/features/<feature>/` (AI) | Plus `agent.ts` / `tools.ts` |
+| `src/lib/` | eligibility, applicationFlow, audit, consents, jobs |
+| `src/lib/` | jwt, llm, checkpointer, mailer, notify, otp |
+| `src/lib/` | reevaluate, resumePdf, storage, time, importParse |
+| `src/middleware/` | auth, termsGate, validate, error |
+| `src/middleware/` auth | `protect` / `optionalProtect` / `requireRole` / `passwordChangeGate` |
+| `src/db/schema/` | 14 Drizzle schema files, re-exported from `index.ts` |
+| `src/db/` | `seed.ts`, `seed-demo-students.ts`, `prepareSeedData.ts` |
+| `src/*.test.ts` | 16 Vitest files beside the code they test |
+
+**Features**
+
+- auth, consents, masters, student
+- department (companies, drives, operations, prepare)
+- company portal, files
+- resumeAgent, studyPlan, atsCheck, mockInterview
+
+### Request lifecycle
+
+```mermaid
+flowchart TD
+    REQ["Request"]
+    CORS["CORS - single-origin allowlist"]
+    BODY["JSON body + cookie parser"]
+    VAL["validate(zodSchema) - where present"]
+    AUTH["Auth middleware"]
+    H["Handler"]
+    OK["Success - data wrapper"]
+    ERR["AppError - errorHandler"]
+    NF["Unknown path - Express HTML 404"]
+    REQ --> CORS --> BODY --> VAL --> AUTH --> H
+    H -->|"success"| OK
+    H -->|"throw AppError"| ERR
+    REQ -.->|"no route match"| NF
+```
+
+| Step | Detail |
+|---|---|
+| 1. CORS | Single-origin allowlist (`CORS_ORIGIN`), credentials on |
+| 1. Parse | JSON body, cookie parser |
+| 2. Validate | `validate(zodSchema)` where present. Body only |
+| 2. Validate fail | First issue → `400 VALIDATION_ERROR`. Unknown keys stripped |
+| 2. Auth | Auth middleware, then handler |
+| 3. Error | Handlers throw `AppError(status, code, message)` |
+| 3. Error shape | `errorHandler` renders `{error:{code,message}}` |
+| 3. Success shape | `{data: …}`. Binary downloads excepted |
+| 4. 404 | No catch-all 404. Unknown paths get Express default HTML 404 |
+
+**Current state** — next steps in [ROADMAP.md](ROADMAP.md):
+
+- `app.ts` mounts department `companyRoutes` twice; the second mount is unreachable.
+- `server.ts` imports `startJobs` without calling it, so background jobs do not run today.
+
+## 🔐 Auth
+
+### Tokens and OTP
+
+| Item | Detail |
+|---|---|
+| Access JWT | 15 minutes. Claims `{sub, role, college_id}` |
+| Access header | `Authorization: Bearer …` |
+| `protect` | Verifies, then **reloads user from DB** |
+| DB wins | DB role/college/company win over token claims |
+| Disabled | `DISABLED` users lose access immediately |
+| Dev fallback | Code has a dev fallback secret if `ACCESS_SECRET` unset |
+| Deployment rule | Always set `ACCESS_SECRET` outside local dev |
+| Refresh token | Opaque random hex (not a JWT) |
+| Refresh storage | SHA-256 hash in `refresh_tokens`, 7 days |
+| Refresh cookie | httpOnly `refresh_token`, `sameSite=lax` |
+| Refresh cookie | `secure` in production, path `/api/v1/auth` |
+| Rotation | Rotated on every refresh |
+| Revoke | Revoked on signout and password reset |
+| Reuse detection | Not implemented today — tracked in [ROADMAP.md](ROADMAP.md) |
+| `REFRESH_SECRET` | Read but unused |
+| OTP | 6 digits, hash-only, 10-minute expiry |
+| OTP use | One-time, latest code only |
+| Rate limiting | No attempt limit or rate limiting today |
+| Rate limiting | Deep's lock — see [DECISIONS.md](DECISIONS.md); tracked in [ROADMAP.md](ROADMAP.md) |
+
+### Signup
+
+- Student-only.
+- Any `role` in body → 403.
+- Requires `accept_terms: true`.
+- Dept/company accounts are invite-only.
 
 ### Roles and invite matrix
 
-Roles: `STUDENT`, `COLLEGE_DEPARTMENT`, `COMPANY`, seed-only `SUPER_ADMIN`
-(exactly one, no college; nobody can create another via API).
+| Role | Note |
+|---|---|
+| `STUDENT` | Self-signup |
+| `COLLEGE_DEPARTMENT` | Invite-only |
+| `COMPANY` | Invite-only |
+| `SUPER_ADMIN` | Seed-only. Exactly one, no college |
+| `SUPER_ADMIN` | Nobody can create another via API |
 
 | Inviter | Can invite | College | Extra |
 |---|---|---|---|
@@ -90,59 +210,154 @@ Roles: `STUDENT`, `COLLEGE_DEPARTMENT`, `COMPANY`, seed-only `SUPER_ADMIN`
 | SUPER_ADMIN | COMPANY | from `college_code` | `company_id` required, must belong to that college |
 | COLLEGE_DEPARTMENT | COMPANY only | inviter's college | `company_id` required, own college |
 
-Invite tokens are hashed, 7-day expiry. Accepting creates an ACTIVE user and
-writes TERMS/PRIVACY consent rows.
+- Invite tokens are hashed.
+- Invite expiry: 7 days.
+- Accepting creates an ACTIVE user.
+- Accepting writes TERMS/PRIVACY consent rows.
+
+```mermaid
+flowchart TD
+    SA["SUPER_ADMIN - seed-only, one, no college"]
+    DEPT["COLLEGE_DEPARTMENT"]
+    COMP["COMPANY"]
+    STU["STUDENT - self-signup"]
+    SA -->|"invite, college_code"| DEPT
+    SA -->|"invite, college_code + company_id"| COMP
+    DEPT -->|"invite, own college + company_id"| COMP
+    SIGNUP["Public signup - accept_terms true"] --> STU
+```
 
 ### Gates
 
-- `passwordChangeGate`: imported students with a temp password are blocked
-  from student routes until the flag clears. There is **no change-password
-  endpoint/UI** — only forgot-password OTP reset clears it (KNOWN-LIMITS.md).
-- `termsGate`: student routes + masters reads require acceptance of the
-  current TERMS/PRIVACY consent texts; publishing a new version re-gates
-  students instantly. Dept/company routes, notifications, file download and
-  `/auth/me` are **not** gated. SUPER_ADMIN bypasses.
+| Gate | Rule |
+|---|---|
+| `passwordChangeGate` | Imported students with temp password are blocked from student routes |
+| `passwordChangeGate` | Blocked until the flag clears |
+| Current flow | No dedicated change-password endpoint/UI today |
+| Current flow | Forgot-password OTP reset clears it; dedicated flow in [ROADMAP.md](ROADMAP.md) |
+| `termsGate` | Student routes + masters reads need current TERMS/PRIVACY acceptance |
+| `termsGate` | Publishing a new version re-gates students instantly |
+| Not gated | Dept/company routes, notifications, file download, `/auth/me` |
+| Bypass | SUPER_ADMIN bypasses `termsGate` |
 
 ### Tenancy
 
-Everything is scoped by `college_id` (dept/student), `company_id` (company
-portal), or owner `studentId`. Cross-tenant or malformed-UUID access returns
-resource-specific **404, never 403** — existence does not leak. Note: only
-17 of 40 tables carry `college_id` directly; child/AI tables inherit tenancy
-through parents (see DATABASE.md). Auth email lookup is global by email
-(first row wins) even though the DB unique index is `(college_id, email)` —
-same email in two colleges is ambiguous for signin/OTP.
+- Everything is scoped by one of:
+  - `college_id` (dept/student)
+  - `company_id` (company portal)
+  - Owner `studentId`
+- Cross-tenant access → resource-specific **404, never 403**.
+- Malformed-UUID access → same 404.
+- Existence does not leak.
+- Only 17 of 40 tables carry `college_id` directly.
+- Child/AI tables inherit tenancy through parents.
+- Detail: [DATABASE.md](DATABASE.md)
 
-## Frontend (`apps/web`)
+> **Current state:** auth email lookup is global by email (first row wins).
+> - DB unique index is `(college_id, email)`.
+> - Same email in two colleges is ambiguous for signin/OTP today — see [ROADMAP.md](ROADMAP.md).
 
-Next.js App Router, 36 pages, all client components. Role areas:
-`/student/*`, `/dept/*`, `/company/*`, `/admin`, plus public auth pages.
+## 🎨 Frontend (`apps/web`)
 
-- **All server calls go through `lib/api.ts`** (axios): base URL from
-  `NEXT_PUBLIC_API_URL`, access token in memory only, 15s default timeout,
-  90s for AI calls/uploads/downloads, single-flight refresh on 401 with one
-  retry, terms redirect, plain-words `apiError()`. (A few pages call the
-  exported `api` instance directly for blobs — known drift from the rule.)
-- Production proxy: `next.config.ts` rewrites `/api/*` to `BACKEND_URL` so
-  the refresh cookie stays first-party.
-- `lib/auth.tsx` boots from the refresh cookie + `/auth/me`, routes by role.
-- **Shell** (`components/shell.tsx`): Clay floating sidebar for student+clay,
-  Astryx AppShell for student+other styles, plain Tailwind sidebar for
-  dept/company/admin. Wrong role → `/login`; SUPER_ADMIN can enter any shell.
-- **Styles**: 18 design styles preserved (fresh, editorial, console,
-  notebook, bento, luxe, pop, kinetic, brutal, glass, swiss, **clay =
-  default/live**, aurora, y2k, riso, banker, precision, atelier). Switch with
-  `?style=<name>` (persisted in `localStorage pp-style`); only student Home
-  and Drives list actually swap views — other student pages are hard-coded
-  Clay, dept/company ignore style. Astryx theme bundles for all 18 are
-  imported eagerly. Clay recipe: `DESIGN.md`. Fonts: Outfit body (lock),
-  Fredoka headings, JetBrains Mono; Inter for non-Clay styles.
-- Astryx rules live in `apps/web/AGENTS.md` (label props, `is*`/`has*`
-  booleans, palettes via theme `defineTheme`, never `:root` overrides).
+- Next.js App Router.
+- 36 pages, all client components.
 
-## Deployment shape
+| Area | Paths |
+|---|---|
+| Student | `/student/*` |
+| Department | `/dept/*` |
+| Company | `/company/*` |
+| Admin | `/admin` |
+| Public | Auth pages |
 
-Two Vercel projects (web + api), manual prebuilt deploys, no Git auto-deploy.
-Resume/file bytes go to `/tmp` on Vercel (ephemeral). No cron — the 60s
-background jobs (drive auto-close, offer expiry) do not run in production;
-deadlines are still enforced at apply/accept time. Runbook: README.md.
+### API client
+
+- ✅ All server calls go through `lib/api.ts` (axios).
+
+| Setting | Value |
+|---|---|
+| Base URL | From `NEXT_PUBLIC_API_URL` |
+| Access token | In memory only |
+| Default timeout | 15s |
+| AI / upload / download timeout | 90s |
+| On 401 | Single-flight refresh, one retry |
+| Terms | Terms redirect |
+| Errors | Plain-words `apiError()` |
+
+- Blob downloads: a few pages call exported `api` directly for blobs.
+
+### Proxy and auth boot
+
+- Production proxy: `next.config.ts` rewrites `/api/*` to `BACKEND_URL`.
+- Why: refresh cookie stays first-party.
+- `lib/auth.tsx` boots from refresh cookie + `/auth/me`.
+- `lib/auth.tsx` routes by role.
+
+### Shell (`components/shell.tsx`)
+
+| Case | Shell |
+|---|---|
+| Student + clay | Clay floating sidebar |
+| Student + other styles | Astryx AppShell |
+| Dept / company / admin | Plain Tailwind sidebar |
+| Wrong role | → `/login` |
+| SUPER_ADMIN | Can enter any shell |
+
+### Styles
+
+- 18 design styles preserved.
+- **clay = default/live**.
+
+| # | Style | # | Style |
+|---:|---|---:|---|
+| 1 | fresh | 10 | glass |
+| 2 | editorial | 11 | swiss |
+| 3 | console | 12 | **clay** |
+| 4 | notebook | 13 | aurora |
+| 5 | bento | 14 | y2k |
+| 6 | luxe | 15 | riso |
+| 7 | pop | 16 | banker |
+| 8 | kinetic | 17 | precision |
+| 9 | brutal | 18 | atelier |
+
+- Switch: `?style=<name>`.
+- Persisted in `localStorage` key `pp-style`.
+- Only student Home and Drives list actually swap views.
+- Other student pages are hard-coded Clay.
+- Dept/company ignore style.
+- Astryx theme bundles for all 18 are imported eagerly.
+- Clay recipe: `DESIGN.md`.
+
+| Font | Use |
+|---|---|
+| Outfit | Body (lock) |
+| Fredoka | Headings |
+| JetBrains Mono | Mono |
+| Inter | Non-Clay styles |
+
+### Astryx rules
+
+- Live in `apps/web/AGENTS.md`.
+- Label props.
+- `is*` / `has*` booleans.
+- Palettes via theme `defineTheme`.
+- Rule: no `:root` overrides.
+
+## 🚀 Deployment shape
+
+- Two Vercel projects (web + api), manual prebuilt deploys.
+- Git auto-deploy is a [ROADMAP.md](ROADMAP.md) item.
+- Resume/file bytes go to `/tmp` on Vercel today (ephemeral);
+  durable storage is tracked in [ROADMAP.md](ROADMAP.md).
+- Scheduling today: no cron, so 60s background jobs do not run in production:
+  - Drive auto-close
+  - Offer expiry
+- ✅ Deadlines are still enforced at apply/accept time.
+- Runbook: [README.md](README.md)
+
+## 🗺️ Roadmap
+
+- Current-state notes above are tracked in [ROADMAP.md](ROADMAP.md):
+  - Background jobs / cron, durable file storage, Git auto-deploy.
+  - Dedicated change-password flow, per-college email lookup.
+  - Refresh-token reuse detection, rate limiting.
