@@ -350,7 +350,7 @@ export default function StudyPlanPage() {
           />
 
           <Button
-            label={generating ? "Plan ban raha hai..." : "Generate plan"}
+            label={generating ? "Building your plan..." : "Generate plan"}
             variant="primary"
             isLoading={generating}
             onClick={generate}
@@ -358,8 +358,8 @@ export default function StudyPlanPage() {
         </div>
 
         <p style={{ fontSize: 13.5, color: C.muted, marginTop: 14, lineHeight: 1.55 }}>
-          Plan tumhari skill gaps, drive deadline aur Prepare library ke asli
-          resources dekh kar banta hai. Thoda time lag sakta hai.
+          Your plan is built from your skill gaps, the drive deadline and real
+          resources from the Prepare library. It can take a little time.
         </p>
 
         {drivesError && (
@@ -520,10 +520,10 @@ export default function StudyPlanPage() {
               <div className="flex h-full flex-col">
                 <div style={{ padding: "18px 20px 12px" }}>
                   <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 18 }}>
-                    Plan refine karo
+                    Refine your plan
                   </p>
                   <p style={{ fontSize: 12.5, color: C.muted, marginTop: 2 }}>
-                    Bol do kya badalna hai, plan khud adjust ho jayega.
+                    Tell the agent what to change and the plan will adjust.
                   </p>
                 </div>
 
@@ -568,7 +568,7 @@ export default function StudyPlanPage() {
                         color: C.muted,
                       }}
                     >
-                      Agent plan adjust kar raha hai...
+                      The agent is adjusting your plan...
                     </div>
                   )}
 
@@ -605,11 +605,11 @@ export default function StudyPlanPage() {
       {!view && (
         <section className="clay-pop pp-empty" style={{ ...clay(C.lavenderPale, 32), padding: "24px 28px" }}>
           <p style={{ fontSize: 14.5, color: C.muted, lineHeight: 1.6 }}>
-            Abhi koi plan nahi hai. Upar form bharo aur Generate dabao — ya{" "}
+            No plan yet. Fill the form above and tap Generate — or pick resources yourself from the{" "}
             <Link href="/student/prepare" as={NextLink} weight="semibold">
               Prepare library
             </Link>{" "}
-            se khud resources chun kar shuru karo.
+            and start right away.
           </p>
         </section>
       )}

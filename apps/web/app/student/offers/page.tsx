@@ -585,7 +585,7 @@ export default function OffersPage() {
           </>
         )}
 
-        {!accepted && pending.map((o) => {
+        {pending.map((o) => {
           const driveInfo = drives.find((d) => d.id === o.drive.id);
           const stillInPlay = liveApps.filter(
             (a) => a.id !== o.application_id && ["APPLIED", "SHORTLISTED", "IN_ROUNDS"].includes(a.status),
@@ -665,7 +665,7 @@ export default function OffersPage() {
           );
         })}
 
-        {!accepted && pending.length === 0 && (
+        {pending.length === 0 && !accepted && (
           <>
             <h2 style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 18, lineHeight: "24px", marginTop: 32 }}>Your next steps</h2>
             <div style={{ display: "grid", gap: 16, marginTop: 11 }}>
@@ -958,8 +958,7 @@ export default function OffersPage() {
       )}
 
       {/* pending offers: decide calmly */}
-      {!accepted &&
-        pending.map((o) => {
+      {pending.map((o) => {
           const driveInfo = drives.find((d) => d.id === o.drive.id);
           const stillInPlay = liveApps.filter(
             (a) => a.id !== o.application_id && ["APPLIED", "SHORTLISTED", "IN_ROUNDS"].includes(a.status),
@@ -1061,7 +1060,7 @@ export default function OffersPage() {
         })}
 
       {/* empty state: the designer frame */}
-      {!accepted && pending.length === 0 && (
+      {pending.length === 0 && !accepted && (
         <>
           <section
             className="clay-pop clay-pop-1"
@@ -1224,9 +1223,6 @@ export default function OffersPage() {
             </section>
           </div>
 
-          <p style={{ fontSize: 12.5, color: C.muted, marginTop: 24 }}>
-            Counts match Home and Applications — one source of truth.
-          </p>
         </>
       )}
 

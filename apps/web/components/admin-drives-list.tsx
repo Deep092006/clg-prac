@@ -111,7 +111,7 @@ export function AdminDrivesList({
 
       {/* filter pills + search */}
       <div className="mb-5 flex flex-wrap items-center gap-2">
-        <div className="flex w-full min-w-0 gap-2 overflow-x-auto py-1 lg:w-auto">
+        <div className="flex w-full min-w-0 gap-2 overflow-x-auto py-1 lg:w-auto" style={{ maskImage: "linear-gradient(to right, black calc(100% - 36px), transparent)", WebkitMaskImage: "linear-gradient(to right, black calc(100% - 36px), transparent)", paddingRight: 36 }}>
           {FILTERS.map((f) => {
             const count =
               f === "ALL" ? drives.length : drives.filter((d) => d.status === f).length;

@@ -214,7 +214,7 @@ export default function DeptPreparePage() {
             href={r.url}
             target="_blank"
             rel="noreferrer"
-            className="block truncate text-[15px] font-bold lg:text-[15.5px]"
+            className="block text-[15px] font-bold leading-snug lg:text-[15.5px]"
             style={{ color: ink }}
           >
             {r.title} ↗
@@ -249,7 +249,7 @@ export default function DeptPreparePage() {
           style={{ ...softBtn, minHeight: 44, background: "#fff" }}
         >
           <Pencil size={15} />
-          Edit
+          <span className="hidden sm:inline">Edit</span>
         </button>
       </div>
     );

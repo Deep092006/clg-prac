@@ -1,5 +1,6 @@
 // shared small components: badges, headers, empty states
 import { ReactNode } from "react";
+import { PageSkeleton } from "./page-skeleton";
 
 // status pill with the right color
 export function StatusBadge({ status }: { status: string }) {
@@ -71,11 +72,7 @@ export function EmptyState({ title, hint }: { title: string; hint?: string }) {
 }
 
 export function Loading() {
-  return (
-    <div className="flex items-center justify-center py-20">
-      <p className="text-sm text-muted">Loading…</p>
-    </div>
-  );
+  return <PageSkeleton />;
 }
 
 // role alert so screen readers announce the error as soon as it shows

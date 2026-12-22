@@ -678,10 +678,6 @@ export function DriveDetail({ id, basePath }: { id: string; basePath: string }) 
             </>
           )}
 
-          <p style={{ fontSize: 12, color: muted, marginTop: 18, lineHeight: 1.55 }}>
-            Reject and cancel open a dialog that says who is affected and what
-            they are told — no browser pop-ups, no silent changes.
-          </p>
         </div>
       </section>
 

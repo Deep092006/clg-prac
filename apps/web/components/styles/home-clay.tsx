@@ -115,7 +115,9 @@ function PuffyChip({ bg, color, children }: { bg: string; color: string; childre
         fontSize: 13,
         fontWeight: 700,
         color,
-        whiteSpace: "nowrap",
+        whiteSpace: "normal",
+        lineHeight: 1.35,
+        maxWidth: "100%",
       }}
     >
       {children}
@@ -132,15 +134,16 @@ function MonoChip({ bg, color, children }: { bg: string; color: string; children
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        minWidth: 134,
-        height: 34,
+        minHeight: 34,
         padding: "0 14px",
         fontFamily: mono,
         fontSize: 12.5,
         fontWeight: 700,
         color,
-        whiteSpace: "nowrap",
-        flexShrink: 0,
+        whiteSpace: "normal",
+        lineHeight: 1.35,
+        textAlign: "center",
+        maxWidth: "100%",
       }}
     >
       {children}

@@ -1,6 +1,6 @@
 // seed: three demo students, one per scenario (fresh / in rounds / offer pending)
 // safe to re-run: each student's scenario rows are rebuilt from scratch
-import { eq, and, inArray } from "drizzle-orm";
+import { eq, and, inArray, like } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { uuidv7 } from "uuidv7";
 import db from "./index.js";
@@ -67,7 +67,7 @@ async function findDrive(companyName: string, roleTitle: string): Promise<Drive>
         eq(drives.companyId, companyRows[0].id),
         eq(drives.roleTitle, roleTitle),
         eq(drives.status, "PUBLISHED"),
-        eq(drives.title, "Campus Drive 2027"),
+        like(drives.title, "%Campus Drive%"),
       ),
     );
 

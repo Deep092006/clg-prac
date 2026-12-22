@@ -303,7 +303,7 @@ export default function PreparePage() {
       {/* one row of topic pills */}
       <div
         className="pp-pill-row flex gap-2"
-        style={{ overflowX: "auto", flexWrap: "nowrap", marginTop: 14, paddingBottom: 4 }}
+        style={{ overflowX: "auto", flexWrap: "nowrap", marginTop: 14, paddingBottom: 4, maskImage: "linear-gradient(to right, black calc(100% - 36px), transparent)", WebkitMaskImage: "linear-gradient(to right, black calc(100% - 36px), transparent)", paddingRight: 36 }}
       >
         {["ALL", ...CATEGORY_ORDER].map((c) => {
           const active = category === c;

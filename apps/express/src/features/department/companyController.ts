@@ -20,6 +20,7 @@ function companyShape(c: typeof companies.$inferSelect) {
     name: c.name,
     website: c.website,
     sector: c.sector,
+    is_active: c.isActive,
   };
 }
 
@@ -116,6 +117,10 @@ export async function updateCompany(req: AuthRequest, res: Response) {
 
   if (req.body.sector !== undefined) {
     changes.sector = req.body.sector;
+  }
+
+  if (req.body.is_active !== undefined) {
+    changes.isActive = req.body.is_active;
   }
 
   changes.updatedAt = new Date();

@@ -229,7 +229,7 @@ export default function ImportsPage() {
       />
 
       <StepsBar
-        labels={["Upload", "Map & preview", "Import & credentials"]}
+        labels={["Upload", "Map & preview", "Import"]}
         current={step as 1 | 2 | 3}
       />
 

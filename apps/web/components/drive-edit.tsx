@@ -13,6 +13,7 @@ import {
   formToBody,
 } from "@/components/drive-form";
 import { C, ClayButton, MobileActionBar, clay, claySmall, fredoka } from "@/components/drive-clay";
+import { PageSkeleton } from "@/components/page-skeleton";
 
 // shared edit-drive page for dept, company and admin
 export function EditDrive({ id, basePath }: { id: string; basePath: string }) {
@@ -68,11 +69,7 @@ export function EditDrive({ id, basePath }: { id: string; basePath: string }) {
   }
 
   if (!drive || !values) {
-    return (
-      <p className="py-16 text-center text-[15px]" style={{ color: C.muted }}>
-        Loading drive…
-      </p>
-    );
+    return <PageSkeleton />;
   }
 
   const published = drive.status === "PUBLISHED";

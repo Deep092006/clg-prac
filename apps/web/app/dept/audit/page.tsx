@@ -125,7 +125,7 @@ export default function AuditPage() {
     <div>
       <PageTitle
         title="Audit logs"
-        subtitle="Who did what, for sensitive actions — in plain words, not raw data."
+        subtitle="Who did what, for sensitive actions."
         action={
           <button type="button" onClick={exportCsv} style={softBtn}>
             <Download size={17} /> Export CSV
@@ -323,10 +323,10 @@ export default function AuditPage() {
         </span>
         <div style={{ flex: 1, minWidth: 240 }}>
           <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 19, color: ink }}>
-            If the log can't load, you will see an error — never a fake “no entries”
+            Export the audit log
           </p>
           <p style={{ fontSize: 14, color: muted, marginTop: 4 }}>
-            Entries name who acted and what changed, in plain words.
+            Download every entry as a CSV file.
           </p>
         </div>
         <button type="button" onClick={exportCsv} style={primaryBtn}>

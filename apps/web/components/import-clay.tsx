@@ -92,7 +92,7 @@ export function StepsBar({
               {done ? <Check size={16} strokeWidth={3} /> : step}
             </span>
             <span
-              className="truncate text-[12.5px] lg:text-[15px]"
+              className="text-[12.5px] leading-tight lg:text-[15px]"
               style={{
                 fontFamily: fredoka,
                 fontWeight: 600,

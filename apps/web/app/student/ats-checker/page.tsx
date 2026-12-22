@@ -203,6 +203,7 @@ function fmtDate(iso: string) {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: "Asia/Kolkata",
   });
 }
 
@@ -604,10 +605,10 @@ export default function AtsCheckerPage() {
           style={{ display: "block", fontSize: 13, fontWeight: 700, color: C.muted, marginBottom: 10 }}
         >
           <span className="ats-d-only">
-            Which role should we check against?
+            New check against which role?
             {activeResumeName ? ` · Active: ${activeResumeName}` : ""}
           </span>
-          <span className="ats-m-only">Check against</span>
+          <span className="ats-m-only">New check against</span>
           {activeResumeName && <span className="ats-m-only ats-active-resume">Active resume · {activeResumeName}</span>}
         </label>
 
@@ -665,7 +666,7 @@ export default function AtsCheckerPage() {
                 {bandChip && (
                   <span className="ats-m-only ats-band-range">
                     <PuffyChip bg={bandChip.bg} color={bandChip.color}>
-                      ✓ {bandRange}
+                      {selected.band === "STRONG" ? "✓ " : ""}{bandRange}
                     </PuffyChip>
                   </span>
                 )}
@@ -690,7 +691,7 @@ export default function AtsCheckerPage() {
                   </span>
                 )}
                 <p className="ats-checked" style={{ fontSize: 13.5, fontWeight: 700, color: C.muted, marginTop: 12 }}>
-                  Checked against {targetText} · {fmtDate(selected.createdAt)}
+                  This report was checked against {targetText} · {fmtDate(selected.createdAt)}
                 </p>
                 <p className="ats-verdict" style={{ fontSize: 15, lineHeight: 1.55, marginTop: 8, maxWidth: 560 }}>
                   {a?.verdict ??

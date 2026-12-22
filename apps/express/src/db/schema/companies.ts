@@ -4,6 +4,7 @@ import {
   uuid,
   varchar,
   timestamp,
+  boolean,
   uniqueIndex,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
@@ -20,6 +21,7 @@ export const companies = pgTable(
     name: varchar("name", { length: 200 }).notNull(),
     website: varchar("website", { length: 300 }),
     sector: varchar("sector", { length: 100 }),
+    isActive: boolean("is_active").notNull().default(true),
     createdBy: uuid("created_by")
       .notNull()
       .references((): AnyPgColumn => users.id),

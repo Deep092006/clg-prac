@@ -29,6 +29,7 @@ import { auroraTheme } from "../themes/aurora.js";
 import { precisionTheme } from "../themes/precision.js";
 import "../themes/console-sidebar.css";
 import { useDesignStyle } from "./style-context";
+import { PageSkeleton } from "./page-skeleton";
 
 import {
   Bell,
@@ -828,7 +829,7 @@ function ClayStudentShell({
         }}
       >
         <style>{`
-          .clay-main { padding: 24px 20px 44px; }
+          .clay-main { padding: 24px 20px 124px; }
           @media (min-width: 1024px) {
             .clay-main { margin-left: ${collapsed ? 124 : 296}px; padding: 24px 24px 48px; }
           }
@@ -1058,7 +1059,7 @@ function ClayAdminShell({
                   PlacePath
                 </span>
                 <span style={{ display: "block", fontSize: 13, color: "#655691" }}>
-                  Admin · Placements
+                  {roleLabel} · Placements
                 </span>
               </span>
             )}
@@ -1255,7 +1256,7 @@ function ClayAdminShell({
         .clay-nav-row { transition: background .15s ease; }
         .clay-nav-row:hover { background: #F1EDFF; }
         .clay-nav-row[aria-current="page"]:hover { background: #6A45E8; }
-        .admin-main { padding: 20px 20px 118px; }
+        .admin-main { padding: 20px 20px 132px; }
         @media (min-width: 1024px) {
           .admin-main { margin-left: ${collapsed ? 116 : 280}px; padding: 24px 24px 48px; }
         }
@@ -1294,7 +1295,7 @@ function ClayAdminShell({
           <aside
             role="dialog"
             aria-modal="true"
-            aria-label="Admin menu"
+            aria-label={`${roleLabel} menu`}
             style={{
               position: "absolute",
               left: 12,
@@ -1415,7 +1416,7 @@ function ClayAdminShell({
       {/* mobile bottom nav from the figma dashboard frame */}
       <nav
         className="flex lg:hidden"
-        aria-label="Admin"
+        aria-label={roleLabel}
         style={{
           position: "fixed",
           left: 12,
@@ -1588,9 +1589,21 @@ export function Shell({
   }, [user, pathname]);
 
   if (loading || !user) {
+    // shell shape skeleton: nav ki jagah khaali nahi dikhti
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <p className="text-sm text-muted">Loading…</p>
+      <div style={{ background: "#F3F0FF", minHeight: "100vh", padding: 20 }} role="status" aria-busy="true" aria-label="Loading">
+        <span className="sr-only">Loading…</span>
+        <div style={{ display: "flex", gap: 20 }}>
+          <div className="hidden lg:block" style={{ width: 252, height: "calc(100vh - 40px)", background: "#FFFFFF", borderRadius: 36, boxShadow: clayShadow, padding: 24 }}>
+            <div style={{ width: 150, height: 30, borderRadius: 999, background: "#EAE4FF" }} />
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div key={i} style={{ width: "85%", height: 44, borderRadius: 999, background: "#F1EDFF", marginTop: 18 }} />
+            ))}
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <PageSkeleton />
+          </div>
+        </div>
       </div>
     );
   }

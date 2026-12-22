@@ -296,7 +296,13 @@ export default function StudentHome() {
     neededTotal: neededFields.length,
     nextNeededLabel: nextNeeded?.label ?? null,
     stages,
-    stats: { applied: applications.length, inRounds: inRounds.length, offers: offers.length },
+    stats: {
+      applied: applications.filter(
+        (a) => a.status !== "REJECTED" && a.status !== "WITHDRAWN" && a.status !== "DECLINED",
+      ).length,
+      inRounds: inRounds.length,
+      offers: pendingOffers.length + acceptedOffers.length,
+    },
     pendingOffers,
     acceptedOffer: acceptedOffers[0] ?? null,
     roundApps,

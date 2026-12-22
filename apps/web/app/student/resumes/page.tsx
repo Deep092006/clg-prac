@@ -292,7 +292,7 @@ export default function ResumesPage() {
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
                 <PuffyChip bg={C.mint} color="#14532D">✓ Active</PuffyChip>
                 <span style={{ fontSize: 13, color: C.muted }}>
-                  Updated {new Date(active.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} · PDF
+                  Updated {new Date(active.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })} · PDF
                 </span>
               </div>
             </div>
@@ -357,7 +357,7 @@ export default function ResumesPage() {
                 <div key={r.id} className="flex items-center gap-3">
                   <div className="min-w-0 flex-1">
                     <p style={{ fontWeight: 600, fontSize: 14.5, overflowWrap: "anywhere" }}>{r.original_name}</p>
-                    <p style={{ fontSize: 13, color: C.muted }}>{(r.size_bytes / 1024).toFixed(0)} KB · {new Date(r.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p>
+                    <p style={{ fontSize: 13, color: C.muted }}>{(r.size_bytes / 1024).toFixed(0)} KB · {new Date(r.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}</p>
                   </div>
                   <PuffyButton tone="soft" onClick={() => download(r)}>Download</PuffyButton>
                 </div>
@@ -379,7 +379,7 @@ export default function ResumesPage() {
             <div>
               <p style={{ fontSize: 14, overflowWrap: "anywhere" }}><strong>{active.original_name}</strong></p>
               <p style={{ fontSize: 13.5, color: C.muted, marginTop: 4 }}>
-                {(active.size_bytes / 1024).toFixed(0)} KB · uploaded {new Date(active.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                {(active.size_bytes / 1024).toFixed(0)} KB · uploaded {new Date(active.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}
               </p>
               <div className="mt-3">
                 <PuffyButton tone="soft" onClick={() => download(active)}>Download & check</PuffyButton>
@@ -506,7 +506,7 @@ export default function ResumesPage() {
                   </p>
                   <p style={{ fontSize: 13.5, color: C.muted, marginTop: 3 }}>
                     {(r.size_bytes / 1024).toFixed(0)} KB ·{" "}
-                    {new Date(r.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                    {new Date(r.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}
                   </p>
                 </div>
                 <div className="flex items-center gap-3">

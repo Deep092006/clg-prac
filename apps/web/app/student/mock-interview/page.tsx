@@ -1399,7 +1399,7 @@ export default function MockInterviewPage() {
                   whiteSpace: "nowrap",
                 }}
               >
-                {`${typeLabel(h.roundType)} · ${h.totalQuestions}Q · ${h.status === "COMPLETED" && h.band ? BAND_LABEL[h.band] : "In progress"} · ${new Date(h.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`}
+                {`${typeLabel(h.roundType)} · ${h.totalQuestions}Q · ${h.status === "COMPLETED" && h.band ? BAND_LABEL[h.band] : "In progress"} · ${new Date(h.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}`}
               </button>
             ))}
           </div>

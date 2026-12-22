@@ -22,7 +22,9 @@ function tileColor(name: string) {
 }
 
 function initials(name: string) {
-  const parts = name.replace(/[^A-Za-z ]/g, "").split(" ").filter(Boolean);
+  // camelCase naam se bhi sahi initials: TechNova -> TN, DataWorks -> DW
+  const spaced = name.replace(/([a-z])([A-Z])/g, "$1 $2");
+  const parts = spaced.replace(/[^A-Za-z ]/g, "").split(" ").filter(Boolean);
   if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
   return name.slice(0, 2).toUpperCase();
 }

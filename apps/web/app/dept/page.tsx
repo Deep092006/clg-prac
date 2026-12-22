@@ -238,9 +238,6 @@ export default function DeptDashboard() {
               ))}
             </div>
           )}
-          <p style={{ fontSize: 13.5, color: muted, marginTop: 18 }}>
-            Counts match accepted offers above — one source of truth, no contradictions.
-          </p>
         </div>
 
         <div style={cardStyle}>
@@ -384,37 +381,6 @@ export default function DeptDashboard() {
         </div>
       </div>
 
-      <div
-        style={{
-          ...cardStyle,
-          display: "flex",
-          alignItems: "center",
-          gap: 14,
-          padding: "16px 24px",
-          marginTop: 20,
-        }}
-      >
-        <span
-          aria-hidden
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: 36,
-            height: 36,
-            borderRadius: "50%",
-            background: "#E4FAF0",
-            color: "#14532D",
-            flexShrink: 0,
-          }}
-        >
-          <Check size={18} strokeWidth={3} />
-        </span>
-        <p style={{ fontSize: 13.5, color: muted }}>
-          All data loaded. If a section fails, it stays here with the reason and a Retry —
-          never a blank dashboard.
-        </p>
-      </div>
     </div>
   );
 }
