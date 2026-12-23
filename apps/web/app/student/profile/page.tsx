@@ -1,8 +1,8 @@
 "use client";
 
-import { CSSProperties, ReactNode, useEffect, useState } from "react";
+import { CSSProperties, ReactNode, useEffect, useRef, useState } from "react";
 import NextLink from "next/link";
-import { get, patch, post, put, apiError } from "@/lib/api";
+import { api, get, patch, post, put, apiError } from "@/lib/api";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/draft";
 import { ErrorState, Loading } from "@/components/astryx-ui";
 import { useToast } from "@/components/toast";
@@ -37,6 +37,15 @@ interface Master {
   id: string;
   name: string;
   code?: string;
+}
+
+interface ResumeRow {
+  id: string;
+  file_id: string;
+  original_name: string;
+  is_active: boolean;
+  is_auto: boolean;
+  preview_text: string | null;
 }
 
 // number input value: empty string means not filled
@@ -179,6 +188,11 @@ export default function ProfilePage() {
   const [openSection, setOpenSection] = useState<string | null>(null);
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [ats, setAts] = useState<{ score: number; band: string } | null>(null);
+  const [resumes, setResumes] = useState<ResumeRow[]>([]);
+  const [autoBusy, setAutoBusy] = useState(false);
+  const [autoError, setAutoError] = useState("");
+  const [showPreview, setShowPreview] = useState(false);
+  const autoTried = useRef(false);
 
   // mobile design extras: season counts + latest ATS, quiet on failure
   useEffect(() => {
@@ -203,6 +217,65 @@ export default function ProfilePage() {
     }
   }
 
+  // enough profile for a resume: basic + academics + skills
+  function profileEnough(p: Profile) {
+    return Boolean(p.phone && p.department && p.batch && p.cgpa !== null && p.skills.length > 0);
+  }
+
+  // build or refresh the auto resume, student does nothing
+  async function generateAuto() {
+    if (autoBusy) return;
+    setAutoBusy(true);
+    setAutoError("");
+    try {
+      const made = await post<ResumeRow>("/student/resumes/auto-generate");
+      setResumes((prev) => {
+        const rest = prev.map((r) =>
+          made.is_active ? { ...r, is_active: false } : r,
+        ).filter((r) => !r.is_auto);
+        return [made, ...rest];
+      });
+      toast("Resume ready — made from your profile");
+    } catch (err) {
+      setAutoError(apiError(err));
+    } finally {
+      setAutoBusy(false);
+    }
+  }
+
+  async function downloadAuto(resume: ResumeRow) {
+    try {
+      const res = await api.get(`/files/${resume.file_id}/download`, {
+        responseType: "blob",
+      });
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = resume.original_name;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      toast(apiError(err), "error");
+    }
+  }
+
+  // jump straight to the next missing thing, no hunting
+  function goNext() {
+    const steps = [
+      { done: Boolean(form.phone), section: "personal", field: "profile-phone" },
+      { done: Boolean(form.department_id && form.batch_id), section: "personal", field: "" },
+      { done: form.cgpa !== "" && form.cgpa !== undefined, section: "academics", field: "profile-cgpa" },
+      { done: selectedSkills.length > 0, section: "skills", field: "" },
+    ];
+    const next = steps.find((s) => !s.done);
+    if (!next) return;
+    setOpenSection(next.section);
+    setTimeout(() => {
+      document.getElementById(`profile-${next.section}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (next.field) document.getElementById(next.field)?.focus({ preventScroll: true });
+    }, 80);
+  }
+
   async function load() {
     setLoadError(null);
 
@@ -217,6 +290,17 @@ export default function ProfilePage() {
       setDepartments(deps);
       setBatches(bats);
       setAllSkills(skills);
+
+      // resume builds itself once the profile is enough, no button needed
+      get<ResumeRow[]>("/student/resumes")
+        .then((rows) => {
+          setResumes(rows);
+          if (!autoTried.current && profileEnough(p) && !rows.some((r) => r.is_auto)) {
+            autoTried.current = true;
+            generateAuto();
+          }
+        })
+        .catch(() => {});
 
       const fetchedForm = {
         roll_number: p.roll_number ?? "",
@@ -323,6 +407,12 @@ export default function ProfilePage() {
       const fresh = await get<Profile>("/student/profile");
       setProfile(fresh);
       toast("Profile saved");
+
+      // profile changed, so the auto resume refreshes itself right here
+      if (profileEnough(fresh)) {
+        autoTried.current = true;
+        generateAuto();
+      }
     } catch (err) {
       // toast announces it; the banner keeps it on screen until the next save
       setSaveError(apiError(err));
@@ -344,6 +434,108 @@ export default function ProfilePage() {
   }
 
   if (!profile) return <Loading />;
+
+  const autoResume = resumes.find((r) => r.is_auto) ?? null;
+  const manualActive = resumes.some((r) => r.is_active && !r.is_auto);
+  const steps = [
+    { label: "Basic details", done: Boolean(form.phone && form.department_id && form.batch_id) },
+    { label: "Academics", done: Boolean(form.cgpa) },
+    { label: "Skills", done: selectedSkills.length > 0 },
+    { label: "Resume", done: Boolean(autoResume) },
+  ];
+  const stepsDone = steps.filter((s) => s.done).length;
+
+  // one card, same on mobile and desktop: finish profile, resume appears
+  function autoResumeCard() {
+    return (
+      <section className="clay-pop" style={{ ...clay(C.mintTint, 32), padding: "22px 24px", marginTop: 16, marginBottom: 20 }}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p style={{ fontFamily: fredoka, fontWeight: 600, fontSize: 20 }}>
+              {autoResume ? "✓ Resume ready" : "Your resume builds itself"}
+            </p>
+            <p style={{ fontSize: 13.5, color: C.muted, marginTop: 3, lineHeight: 1.5 }}>
+              {autoBusy
+                ? "Building your resume from your profile…"
+                : autoResume
+                  ? manualActive
+                    ? "Auto version is ready beside your uploaded resume — that one stays active."
+                    : "Made from your profile. Companies will get this one."
+                  : "Fill basic details, academics and skills — no separate resume form, no leaving this page."}
+            </p>
+          </div>
+          <span style={{ ...claySmall(C.white), padding: "8px 14px", fontSize: 13.5, fontWeight: 700, color: "#14532D", whiteSpace: "nowrap" }}>
+            {stepsDone}/4 steps
+          </span>
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {steps.map((s) => (
+            <span
+              key={s.label}
+              style={{
+                ...claySmall(s.done ? C.mint : C.white),
+                padding: "8px 14px",
+                fontSize: 13,
+                fontWeight: 700,
+                color: s.done ? "#14532D" : C.muted,
+              }}
+            >
+              {s.done ? "✓ " : ""}{s.label}
+            </span>
+          ))}
+        </div>
+
+        {autoError && (
+          <p role="alert" style={{ fontSize: 13.5, color: "#7A2E14", marginTop: 12 }}>{autoError}</p>
+        )}
+
+        <div className="mt-4 flex flex-wrap gap-3">
+          {!autoResume && stepsDone < 3 && (
+            <PuffyButton onClick={goNext}>Next: finish your profile</PuffyButton>
+          )}
+          {!autoResume && stepsDone >= 3 && (
+            <PuffyButton isDisabled={autoBusy} onClick={generateAuto}>
+              {autoBusy ? "Building…" : "Build my resume"}
+            </PuffyButton>
+          )}
+          {autoResume && (
+            <>
+              <PuffyButton onClick={() => downloadAuto(autoResume)}>Download resume</PuffyButton>
+              <PuffyButton tone="soft" onClick={() => setShowPreview(!showPreview)}>
+                {showPreview ? "Hide preview" : "Preview"}
+              </PuffyButton>
+              <button
+                type="button"
+                onClick={generateAuto}
+                disabled={autoBusy}
+                style={{ background: "none", border: "none", cursor: "pointer", fontSize: 13.5, fontWeight: 700, color: C.violetDeep, padding: "8px 4px" }}
+              >
+                {autoBusy ? "Refreshing…" : "Refresh from profile"}
+              </button>
+            </>
+          )}
+        </div>
+
+        {autoResume && showPreview && autoResume.preview_text && (
+          <pre
+            style={{
+              ...clay(C.white, 24),
+              padding: "18px 20px",
+              marginTop: 16,
+              fontSize: 13.5,
+              lineHeight: 1.6,
+              whiteSpace: "pre-wrap",
+              fontFamily: "inherit",
+              color: C.ink,
+            }}
+          >
+            {autoResume.preview_text}
+          </pre>
+        )}
+      </section>
+    );
+  }
 
   return (
     <div className="profile-scope" style={{ color: C.ink }}>
@@ -434,6 +626,8 @@ export default function ProfilePage() {
             Edit profile
           </button>
         </section>
+
+        {autoResumeCard()}
 
         {counts && (
           <section className="clay-pop clay-pop-1" style={{ ...clay(C.white, 32), padding: "18px 8px", marginTop: 16 }}>
@@ -551,11 +745,13 @@ export default function ProfilePage() {
         </PuffyButton>
       </header>
 
-      <div className="clay-pop clay-pop-1 hidden lg:block" style={{ marginBottom: 24 }}>
+      <div className="clay-pop clay-pop-1 hidden lg:block" style={{ marginBottom: 8 }}>
         <PuffyButton href="/student/resumes" tone="soft">
           My resumes →
         </PuffyButton>
       </div>
+
+      <div className="hidden lg:block">{autoResumeCard()}</div>
 
       {restored && (
         <section
@@ -620,6 +816,7 @@ export default function ProfilePage() {
             placeholder="e.g. 21CSE045"
           />
           <ClayInput
+            id="profile-phone"
             label="Phone"
             type="tel"
             value={form.phone}
@@ -676,6 +873,7 @@ export default function ProfilePage() {
         </SectionTitle>
         <div className="mt-5 grid gap-4 md:grid-cols-3">
           <ClayInput
+            id="profile-cgpa"
             label="CGPA"
             inputMode="decimal"
             value={form.cgpa}

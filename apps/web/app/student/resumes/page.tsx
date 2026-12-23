@@ -13,6 +13,7 @@ interface Resume {
   original_name: string;
   size_bytes: number;
   is_active: boolean;
+  is_auto?: boolean;
   created_at: string;
 }
 
@@ -505,6 +506,7 @@ export default function ResumesPage() {
                     {r.original_name}
                   </p>
                   <p style={{ fontSize: 13.5, color: C.muted, marginTop: 3 }}>
+                    {r.is_auto ? "Auto from profile · " : ""}
                     {(r.size_bytes / 1024).toFixed(0)} KB ·{" "}
                     {new Date(r.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}
                   </p>

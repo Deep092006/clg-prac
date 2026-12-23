@@ -13,6 +13,7 @@ export function ClayInput({
   type = "text",
   inputMode,
   isDisabled = false,
+  id: givenId,
 }: {
   label: string;
   value: string;
@@ -21,8 +22,10 @@ export function ClayInput({
   type?: string;
   inputMode?: "numeric" | "decimal" | "tel" | "email" | "url";
   isDisabled?: boolean;
+  id?: string;
 }) {
-  const id = useId();
+  const autoId = useId();
+  const id = givenId ?? autoId;
   const [focused, setFocused] = useState(false);
   return (
     <div style={{ minWidth: 0 }}>

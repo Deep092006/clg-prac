@@ -9,7 +9,7 @@ import { getProfile, updateProfile, setSkills, addCustomSkill } from "./studentC
 import { listStudentDrives, getStudentDrive } from "./driveController.js";
 import multer from "multer";
 import { applySchema, confirmAttendanceSchema } from "@placepath/shared";
-import { uploadResume, listResumes } from "./resumeController.js";
+import { uploadResume, listResumes, generateAutoResume } from "./resumeController.js";
 import {
   applyToDrive,
   listApplications,
@@ -110,6 +110,14 @@ router.get(
   passwordChangeGate,
   termsGate,
   asyncHandler(listResumes),
+);
+router.post(
+  "/student/resumes/auto-generate",
+  protect,
+  requireRole("STUDENT"),
+  passwordChangeGate,
+  termsGate,
+  asyncHandler(generateAutoResume),
 );
 router.post(
   "/student/drives/:id/apply",

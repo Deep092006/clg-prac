@@ -154,8 +154,10 @@ function buildDocDefinition(
       }
     } else {
 
+      // copy the list: pdfmake rewrites ul items in place into objects,
+      // which would poison the plain text built from the same bullets
       content.push({
-        ul: section.bullets,
+        ul: [...section.bullets],
         fontSize: t.bodySize,
         margin: [8, 0, 0, 2],
       });

@@ -5,15 +5,26 @@ import { neon } from "@neondatabase/serverless";
 const sql = neon(process.env.DATABASE_URL!);
 
 // ye accounts, companies aur departments hi demo me rahenge
+// Deep lock: Deep naam wala data bilkul touch nahi hota, isliye
+// Deep ke saare accounts aur unke applied drives keep set me hain
 const keepEmails = [
+  "admin@placepath.local",
   "dept@demo.edu",
   "student@demo.edu",
   "hr@technova.demo",
   "fresh@demo.edu",
   "rounds@demo.edu",
   "offer@demo.edu",
+  "scratch.student.2212@demo.edu",
+  "deepsurati94@gmail.com",
+  "deepsurati02@gmail.com",
+  "deeptsx09@gmail.com",
+  "deepsurati94+student1@gmail.com",
+  "deepsurati02+student2@gmail.com",
+  "deeptsx09+student3@gmail.com",
 ];
-const keepCompanies = ["TechNova", "FinEdge", "Nimbus Labs", "DataWorks"];
+// 5 companies: 4 campus wali + ScratchLabs (scratch student wahi placed hai)
+const keepCompanies = ["TechNova", "FinEdge", "Nimbus Labs", "DataWorks", "ScratchLabs"];
 const keepDepartments = ["CSE", "ECE", "ME", "CE"];
 
 async function counts(label: string) {
@@ -64,10 +75,17 @@ export async function cleanDemo() {
   );
   const keepCompanyIds = keepCompanyRows.map((r) => r.id as string);
 
+  // campus drives + ScratchLabs drive + jin drives par Deep ne apply kiya
   const keepDriveRows = await sql.query(
     `select d.id from drives d
      where d.college_id = $1 and d.company_id = any($2)
-       and d.title like '%Campus Drive%' and d.status = 'PUBLISHED'`,
+       and d.status = 'PUBLISHED'
+       and (d.title like '%Campus Drive%'
+         or d.title = 'ScratchLabs SDE Drive'
+         or d.id in (
+           select a.drive_id from applications a
+           join users u on u.id = a.student_id
+           where u.full_name ilike '%deep%' or u.email ilike '%deep%'))`,
     [collegeId, keepCompanyIds],
   );
   const keepDrives = keepDriveRows.map((r) => r.id as string);
@@ -76,17 +94,20 @@ export async function cleanDemo() {
     `keeping ${keepUsers.length} users, ${keepCompanyIds.length} companies, ${keepDrives.length} drives`,
   );
 
-  if (keepUsers.length !== keepEmails.length || keepDrives.length !== 4) {
+  // admin DEMO college ke bahar hai, isliye keep users 13 (14 - admin)
+  // drives 7: 4 campus + ScratchLabs + Deep ke 2 applied Ops drives
+  if (keepUsers.length !== keepEmails.length - 1 || keepDrives.length !== 7) {
     throw new Error("keep set incomplete hai, clean roka gaya");
   }
 
   // delete order FK ke hisaab se hai: pehle bachche, phir parents
   const steps: [string, string, unknown[]][] = [
-    // notifications demo me poori saaf, purane duplicate events the
+    // notifications sirf test users ki, keep/Deep walo ki rehti hain
     [
-      "notifications",
-      `delete from notifications where user_id in (select id from users where college_id = $1)`,
-      [collegeId],
+      "notifications test",
+      `delete from notifications where user_id <> all($1)
+         and user_id in (select id from users where college_id = $2)`,
+      [keepUsers, collegeId],
     ],
     [
       "audit test rows",
@@ -177,16 +198,7 @@ export async function cleanDemo() {
          and (drive_id <> all($2) or student_id <> all($3))`,
       [collegeId, keepDrives, keepUsers],
     ],
-    [
-      "import rows",
-      `delete from import_job_rows where job_id in (select id from import_jobs where college_id = $1)`,
-      [collegeId],
-    ],
-    [
-      "import jobs",
-      `delete from import_jobs where college_id = $1`,
-      [collegeId],
-    ],
+    // import jobs nahi chhute: 3 imported Deep students ka record hai wahan
     [
       "rounds test",
       `delete from rounds where drive_id in (select id from drives where college_id = $1) and drive_id <> all($2)`,
@@ -335,13 +347,14 @@ export async function cleanDemo() {
     // terms ke 21 purane test versions, current wala rakho
     [
       "consents old terms",
-      `delete from consents where consent_text_id in (
+      `delete from consents where user_id <> all($2) and consent_text_id in (
          select id from consent_texts where college_id = $1 and not is_current)`,
-      [collegeId],
+      [collegeId, keepUsers],
     ],
     [
       "consent texts old",
-      `delete from consent_texts where college_id = $1 and not is_current`,
+      `delete from consent_texts t where t.college_id = $1 and not t.is_current
+         and not exists (select 1 from consents c where c.consent_text_id = t.id)`,
       [collegeId],
     ],
     [
@@ -430,19 +443,24 @@ export async function cleanDemo() {
          when 'TechNova' then interval '19 days'
          else interval '21 days' end
      from companies c
-     where c.id = d.company_id and d.id = any($1)`,
+     where c.id = d.company_id and d.id = any($1)
+       and d.title like '%Campus Drive%'`,
     [keepDrives],
   );
 
-  // pending offer aur rounds bhi future me rakho
+  // pending offer aur rounds bhi future me rakho, sirf campus drives par
+  // (Deep ke applied Ops drives bilkul nahi badalte)
   await sql.query(
     `update offers set expires_at = greatest(expires_at, now() + interval '14 days')
-     where status = 'ISSUED' and drive_id = any($1)`,
+     where status = 'ISSUED' and drive_id in (
+       select id from drives where id = any($1) and title like '%Campus Drive%')`,
     [keepDrives],
   );
   await sql.query(
     `update rounds set scheduled_at = now() + interval '4 days'
-     where drive_id = any($1) and (scheduled_at is null or scheduled_at < now())`,
+     where drive_id in (
+       select id from drives where id = any($1) and title like '%Campus Drive%')
+       and (scheduled_at is null or scheduled_at < now())`,
     [keepDrives],
   );
 
