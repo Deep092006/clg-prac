@@ -9,5 +9,14 @@
   "devDependencies": {
     "turbo": "^2.0.0"
   },
-  "pnpm": {}
+  "pnpm": {},
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@aws-sdk/s3-presigned-post": "^3.1197.0",
+    "@aws-sdk/s3-request-presigner": "^3.1197.0",
+    "@neon/config": "^1.20.0",
+    "@neon/env": "^2.2.1",
+    "@smithy/fetch-http-handler": "^5.8.1",
+    "files-sdk": "^3.3.0"
+  }
 }
