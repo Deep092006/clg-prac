@@ -7,7 +7,6 @@ import db from "../../db/index.js";
 import {
   users,
   drives,
-  companies,
   applications,
   files,
   rounds,

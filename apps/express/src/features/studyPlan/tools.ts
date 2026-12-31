@@ -1,7 +1,7 @@
 // study plan tools: the agent writes the plan through these, never raw sql
 import { tool } from "langchain";
 import { z } from "zod";
-import { eq, and, asc } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import db from "../../db/index.js";
 import {
   studyPlans,

@@ -3,8 +3,6 @@ import {
   pgTable,
   uuid,
   varchar,
-  text,
-  integer,
   numeric,
   timestamp,
   jsonb,

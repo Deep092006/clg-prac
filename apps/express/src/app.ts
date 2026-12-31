@@ -1,5 +1,5 @@
 // express app: routes and middleware live here
-import express from "express";
+import express, { Router } from "express";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import authRoutes from "./features/auth/authRoutes.js";
@@ -16,11 +16,9 @@ import mockRoutes from "./features/mockInterview/mockRoutes.js";
 import companyPortalRoutes from "./features/company/companyRoutes.js";
 import resumeAgentRoutes from "./features/resumeAgent/resumeAgentRoutes.js";
 import adminRoutes from "./features/admin/adminRoutes.js";
-import { Router } from "express";
 import { protect } from "./middleware/auth.js";
-import { asyncHandler } from "./middleware/error.js";
+import { asyncHandler, errorHandler } from "./middleware/error.js";
 import { downloadFile } from "./features/files/fileController.js";
-import { errorHandler } from "./middleware/error.js";
 
 const app = express();
 

@@ -12,32 +12,27 @@ import {
 
 const router = Router();
 
+// same gates on every route below
+const deptAdmin = [protect, requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"), withScope];
+
 router.get(
   "/dept/prepare/resources",
-  protect,
-  requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"),
-  withScope,
+  ...deptAdmin,
   asyncHandler(listDeptResources),
 );
 router.post(
   "/dept/prepare/resources",
-  protect,
-  requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"),
-  withScope,
+  ...deptAdmin,
   asyncHandler(createDeptResource),
 );
 router.patch(
   "/dept/prepare/resources/:id",
-  protect,
-  requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"),
-  withScope,
+  ...deptAdmin,
   asyncHandler(updateDeptResource),
 );
 router.delete(
   "/dept/prepare/resources/:id",
-  protect,
-  requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"),
-  withScope,
+  ...deptAdmin,
   asyncHandler(deleteDeptResource),
 );
 

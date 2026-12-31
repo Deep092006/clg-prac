@@ -22,63 +22,50 @@ import {
 
 const router = Router();
 
+// same gates on every route below
+const deptCompanyAdmin = [protect, requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"), withScope];
+
 router.post(
   "/dept/drives",
-  protect,
-  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
-  withScope,
+  ...deptCompanyAdmin,
   validate(createDriveSchema),
   asyncHandler(createDrive),
 );
 router.get(
   "/dept/drives",
-  protect,
-  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
-  withScope,
+  ...deptCompanyAdmin,
   asyncHandler(listDrives),
 );
 router.get(
   "/dept/drives/:id",
-  protect,
-  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
-  withScope,
+  ...deptCompanyAdmin,
   asyncHandler(getDrive),
 );
 router.patch(
   "/dept/drives/:id",
-  protect,
-  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
-  withScope,
+  ...deptCompanyAdmin,
   validate(updateDriveSchema),
   asyncHandler(updateDrive),
 );
 router.post(
   "/dept/drives/:id/publish",
-  protect,
-  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
-  withScope,
+  ...deptCompanyAdmin,
   asyncHandler(publishDrive),
 );
 router.post(
   "/dept/drives/:id/close",
-  protect,
-  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
-  withScope,
+  ...deptCompanyAdmin,
   asyncHandler(closeDrive),
 );
 router.post(
   "/dept/drives/:id/cancel",
-  protect,
-  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
-  withScope,
+  ...deptCompanyAdmin,
   validate(cancelDriveSchema),
   asyncHandler(cancelDrive),
 );
 router.post(
   "/dept/drives/:id/clone",
-  protect,
-  requireRole("COLLEGE_DEPARTMENT", "COMPANY", "SUPER_ADMIN"),
-  withScope,
+  ...deptCompanyAdmin,
   asyncHandler(cloneDrive),
 );
 

@@ -3,7 +3,6 @@ import {
   pgTable,
   uuid,
   varchar,
-  text,
   numeric,
   smallint,
   boolean,

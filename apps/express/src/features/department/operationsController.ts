@@ -15,11 +15,9 @@ import {
 import { AppError } from "../../middleware/error.js";
 import { AuthRequest } from "../../middleware/auth.js";
 import { audit } from "../../lib/audit.js";
-import { notify } from "../../lib/notify.js";
 import { assertOwnDrive, assertCanSeeApplication } from "../../lib/scope.js";
 import { consentedStudentIds } from "../../lib/consents.js";
 import {
-  addEvent,
   shortlistApplication,
   rejectApplication,
   applyRoundResult,

@@ -114,18 +114,9 @@ async function resolveScope(req: AuthRequest) {
     user.company_id = null;
 }
 
-// dept-style routes: admin auto-uses the single college
+// dept/company routes: admin auto-uses the single college,
+// and ?company_id=.. narrows admin to one company
 export const withScope = asyncHandler(
-  async (req: AuthRequest, res: Response, next: NextFunction) => {
-
-    await resolveScope(req);
-    next();
-  },
-);
-
-// company-portal routes: admin sees every company of the college,
-// unless ?company_id=.. narrows it to one
-export const withCompanyScope = asyncHandler(
   async (req: AuthRequest, res: Response, next: NextFunction) => {
 
     await resolveScope(req);

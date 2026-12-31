@@ -16,26 +16,23 @@ import {
 
 const router = Router();
 
+// same gates on every route below
+const deptAdmin = [protect, requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"), withScope];
+
 router.post(
   "/dept/companies",
-  protect,
-  requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"),
-  withScope,
+  ...deptAdmin,
   validate(createCompanySchema),
   asyncHandler(createCompany),
 );
 router.get(
   "/dept/companies",
-  protect,
-  requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"),
-  withScope,
+  ...deptAdmin,
   asyncHandler(listCompanies),
 );
 router.patch(
   "/dept/companies/:id",
-  protect,
-  requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"),
-  withScope,
+  ...deptAdmin,
   validate(updateCompanySchema),
   asyncHandler(updateCompany),
 );

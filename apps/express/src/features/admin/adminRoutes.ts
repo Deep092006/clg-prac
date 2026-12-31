@@ -6,16 +6,16 @@ import { listColleges, listCollegeCompanies } from "./adminController.js";
 
 const router = Router();
 
+const adminOnly = [protect, requireRole("SUPER_ADMIN")];
+
 router.get(
   "/admin/colleges",
-  protect,
-  requireRole("SUPER_ADMIN"),
+  ...adminOnly,
   asyncHandler(listColleges),
 );
 router.get(
   "/admin/colleges/:id/companies",
-  protect,
-  requireRole("SUPER_ADMIN"),
+  ...adminOnly,
   asyncHandler(listCollegeCompanies),
 );
 

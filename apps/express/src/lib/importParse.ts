@@ -26,20 +26,6 @@ export const requiredStudentColumns = [
   "batch",
 ];
 
-// every field the import understands, in display order
-export const studentImportFields = [
-  "full_name",
-  "email",
-  "roll_number",
-  "department",
-  "batch",
-  "cgpa",
-  "backlogs",
-  "gap_years",
-  "phone",
-  "skills",
-];
-
 // "Roll No." -> "rollno"
 function cleanHeader(header: string) {
   return header.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -144,15 +130,6 @@ const roundHeaderAliases: Record<string, string[]> = {
   score: ["score", "marks", "mark"],
   note: ["note", "remark", "remarks", "comment"],
 };
-
-// every field a round results import understands
-export const roundImportFields = [
-  "roll_number",
-  "email",
-  "result",
-  "score",
-  "note",
-];
 
 // round results mapping guess: result plus roll or email are required
 export function suggestRoundMapping(headers: string[]) {

@@ -25,57 +25,49 @@ import {
 
 const router = Router();
 
+// same gates on every route below
+const mastersRead = [protect, termsGate, withScope];
+const deptAdmin = [protect, requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"), withScope];
+
 // everyone reads
-router.get("/masters/departments", protect, termsGate, withScope, asyncHandler(listDepartments));
-router.get("/masters/batches", protect, termsGate, withScope, asyncHandler(listBatches));
-router.get("/masters/skills", protect, termsGate, withScope, asyncHandler(listSkills));
+router.get("/masters/departments", ...mastersRead, asyncHandler(listDepartments));
+router.get("/masters/batches", ...mastersRead, asyncHandler(listBatches));
+router.get("/masters/skills", ...mastersRead, asyncHandler(listSkills));
 
 // department manages
 router.post(
   "/dept/masters/departments",
-  protect,
-  requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"),
-  withScope,
+  ...deptAdmin,
   validate(createDepartmentSchema),
   asyncHandler(createDepartment),
 );
 router.post(
   "/dept/masters/batches",
-  protect,
-  requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"),
-  withScope,
+  ...deptAdmin,
   validate(createBatchSchema),
   asyncHandler(createBatch),
 );
 router.post(
   "/dept/masters/skills",
-  protect,
-  requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"),
-  withScope,
+  ...deptAdmin,
   validate(createSkillSchema),
   asyncHandler(createSkill),
 );
 router.patch(
   "/dept/masters/departments/:id",
-  protect,
-  requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"),
-  withScope,
+  ...deptAdmin,
   validate(setActiveSchema),
   asyncHandler(setDepartmentActive),
 );
 router.patch(
   "/dept/masters/batches/:id",
-  protect,
-  requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"),
-  withScope,
+  ...deptAdmin,
   validate(setActiveSchema),
   asyncHandler(setBatchActive),
 );
 router.patch(
   "/dept/masters/skills/:id",
-  protect,
-  requireRole("COLLEGE_DEPARTMENT", "SUPER_ADMIN"),
-  withScope,
+  ...deptAdmin,
   validate(setActiveSchema),
   asyncHandler(setSkillActive),
 );

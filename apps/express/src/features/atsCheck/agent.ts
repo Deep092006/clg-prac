@@ -3,9 +3,9 @@ import {
   createAgent,
   modelFallbackMiddleware,
   modelRetryMiddleware,
+  tool,
 } from "langchain";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
-import { tool } from "langchain";
 import { z } from "zod";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { getChatModel } from "../../lib/llm.js";

@@ -172,21 +172,3 @@ export async function sendWelcomeEmail(email: string, tempPassword: string) {
     ),
   );
 }
-
-// send the offer mail (ready to wire where offers are issued)
-export async function sendOfferEmail(
-  email: string,
-  companyName: string,
-  packageLpa: number,
-) {
-  await sendEmail(
-    email,
-    `Offer from ${companyName} on PlacePath`,
-    `Good news. ${companyName} has offered you ${packageLpa} LPA. Open PlacePath to accept or decline before the deadline.`,
-    shell(
-      `Offer from ${companyName}`,
-      `<p>Good news. <b>${esc(companyName)}</b> has offered you <b>${packageLpa} LPA</b>.</p>
-<p>Open PlacePath to accept or decline before the deadline.</p>`,
-    ),
-  );
-}

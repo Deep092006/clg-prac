@@ -4,9 +4,9 @@ import {
   dynamicSystemPromptMiddleware,
   modelFallbackMiddleware,
   modelRetryMiddleware,
+  tool,
 } from "langchain";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
-import { tool } from "langchain";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";

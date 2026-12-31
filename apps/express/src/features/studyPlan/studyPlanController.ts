@@ -202,16 +202,6 @@ export async function generateStudyPlan(req: AuthRequest, res: any) {
   const previousPlanId = previousRows[0]?.id ?? null;
 
   // old active plans step aside, the new one takes over
-  const previousActive = await db
-    .select()
-    .from(studyPlans)
-    .where(
-      and(
-        eq(studyPlans.studentId, studentId),
-        eq(studyPlans.status, "ACTIVE"),
-      ),
-    );
-
   await db
     .update(studyPlans)
     .set({ status: "ARCHIVED", updatedAt: new Date() })
